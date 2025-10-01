@@ -39,10 +39,8 @@ namespace ArbeitszeitBericht.Classes
           DateTime targetMonthStart = new DateTime(previousDate.Year, previousDate.Month, 1).AddMonths(prevOrNext);
           return (targetMonthStart, targetMonthStart.AddDays(DateTime.DaysInMonth(targetMonthStart.Year, targetMonthStart.Month) - 1));
         case "eEvo Monat":
-          DateTime eEvoMonthStart = previousDate.Day >= 20
-              ? new DateTime(previousDate.Year, previousDate.Month, 20)
-              : new DateTime(previousDate.Year, previousDate.Month, 20).AddMonths(prevOrNext);
-          return (eEvoMonthStart, eEvoMonthStart.AddMonths(1).AddDays(prevOrNext));
+          DateTime eEvoMonthStart = new DateTime(previousDate.Year, previousDate.Month, 20).AddMonths(prevOrNext);
+          return (eEvoMonthStart, eEvoMonthStart.AddMonths(1).AddDays(-1));
         case "Jahr":
           DateTime targetYearStart = new DateTime(previousDate.Year, 1, 1).AddYears(prevOrNext);
           return (targetYearStart, new DateTime(targetYearStart.Year, 12, 31));
@@ -51,29 +49,9 @@ namespace ArbeitszeitBericht.Classes
       }
     }
 
-    public static TimeSpan ChangePeriodUsingTimeSpan(DatePreset? selectedPreset, DateTime previousDate)
-    {
-      switch (selectedPreset?.Name)
-      {
-        case "Tag":
-          return TimeSpan.FromDays(1);
-        case "Woche":
-          return TimeSpan.FromDays(7);
-        case "Monat":
-        case "eEvo Monat":
-          return TimeSpan.FromDays(DateTime.DaysInMonth(previousDate.Year, previousDate.Month));
-        case "Jahr":
-          return DateTime.IsLeapYear(DateTime.Today.Year)
-            ? TimeSpan.FromDays(366)
-            : TimeSpan.FromDays(365);
-        default:
-          return TimeSpan.Zero;
-      }
-    }
-
     public static TimeSpan ReadDailyFile(DateTime date, List<SummaryObject> projects, TimeSpan previousTime, string previousName)
     {
-      string filePath = $@"C:\Users\papp\Documents\Arbeitszeiten\{date:yyyyMMdd}_AZ.txt";
+      string filePath = $@"C:\Users\Neo\Documents\Arbeit\ArbeitszeitenFürArbeitszeitBericht\{date:yyyyMMdd}_AZ.txt";
 
       if (!File.Exists(filePath))
       {
