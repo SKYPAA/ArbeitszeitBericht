@@ -1,0 +1,146 @@
+using ArbeitszeitBericht.Classes;
+using ArbeitszeitBericht.Daten;
+
+namespace ArbeitszeitBericht
+{
+  public partial class frmMain : Form
+  {
+    public frmMain()
+    {
+      this.InitializeComponent();
+      this.InitializeForm();
+    }
+
+    private void InitializeForm()
+    {
+      this.AddPresetsToCombobox();
+    }
+
+    private void AddPresetsToCombobox()
+    {
+      this.ComboBoxPresets.DataSource = DatePreset.Presets;
+      this.ComboBoxPresets.DisplayMember = "Name";
+    }
+
+    private void BindDataToDataGridView(DataGridView dataGridView, List<SummaryObject> dataList)
+    {
+      dataGridView.DataSource = Utils.ToDataTable(dataList);
+      dataGridView.Columns["Duration"].Visible = false;
+      dataGridView.Columns["Dauer"].AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+      dataGridView.Columns["Dauer"].Width = 65;
+
+      foreach (DataGridViewColumn col in dataGridView.Columns)
+      {
+        if (col.Name != "Dauer")
+        {
+          col.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+        }
+      }
+    }
+
+    private void ReadDataFromDateRange()
+    {
+      var projects = new List<SummaryObject>();
+      var dailySummaries = new List<SummaryObject>();
+
+      DateTime fromDate = this.DateTimePickerFromDate.Value.Date;
+      DateTime toDate = this.DateTimePickerToDate.Value.Date;
+      if (fromDate > toDate)
+      {
+        MessageBox.Show("Das Startdatum muss vor dem Enddatum liegen.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        return;
+      }
+
+      TimeSpan previousTime = TimeSpan.Zero;
+      string previousName = string.Empty;
+      int workedDays = 0;
+      TimeSpan totalTime = TimeSpan.Zero;
+
+      for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
+      {
+        var dailyTotal = Utils.ReadDailyFile(date, projects, previousTime, previousName);
+
+        if (dailyTotal != TimeSpan.Zero)
+        {
+          dailySummaries.Add(new SummaryObject(date.ToString("ddd dd.MM.yyyy"), dailyTotal));
+          totalTime += dailyTotal;
+          workedDays++;
+        }
+      }
+
+      if (dailySummaries.Count == 0)
+      {
+        MessageBox.Show("Keine Arbeitszeiten im ausgewählten Zeitraum gefunden.", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+      }
+
+      this.UpdateSummaryLabels(totalTime, workedDays);
+      this.BindDataToDataGridView(this.DataGridViewDaily, dailySummaries);
+      this.BindDataToDataGridView(this.DataGridViewProjects, projects);
+    }
+
+    private void UpdateSummaryLabels(TimeSpan totalTime, int workedDays)
+    {
+      this.LabelAdditionalInfo.Text = string.Empty;
+
+      if (workedDays > 0)
+      {
+        var averageTime = new TimeSpan(totalTime.Ticks / workedDays);
+        var overtime = totalTime - TimeSpan.FromHours(8 * workedDays);
+
+        this.LabelAdditionalInfo.Text += $"\u03A3  {Utils.FormatTimeSpan(totalTime)} h an {workedDays} Tagen\n" +
+                                         $"Ø {Utils.FormatTimeSpan(averageTime)} h pro Tag\n" +
+                                         $"\u03A3  {Utils.FormatTimeSpan(overtime)} h Überstunden";
+      }
+    }
+
+    private void ButtonGenerateReport_Click(object sender, EventArgs e)
+    {
+      this.ReadDataFromDateRange();
+    }
+
+    private void ButtonNextPeriod_Click(object sender, EventArgs e)
+    {
+      DatePreset? selectedPreset = this.ComboBoxPresets.SelectedItem as DatePreset;
+      DateTime previousDate = this.DateTimePickerFromDate.Value;
+
+      (DateTime fromDate, DateTime toDate) = Utils.ChangePeriodUsingDateTime(selectedPreset, previousDate, 1);
+
+      this.DateTimePickerFromDate.Value = fromDate;
+      this.DateTimePickerToDate.Value = toDate;
+    }
+
+    private void ButtonPreviousPeriod_Click(object sender, EventArgs e)
+    {
+      DatePreset? selectedPreset = this.ComboBoxPresets.SelectedItem as DatePreset;
+      DateTime previousDate = this.DateTimePickerFromDate.Value;
+      (DateTime fromDate, DateTime toDate) = Utils.ChangePeriodUsingDateTime(selectedPreset, previousDate, -1);
+
+      this.DateTimePickerFromDate.Value = fromDate;
+      this.DateTimePickerToDate.Value = toDate;
+    }
+
+    private void ComboboxPresets_SelectedIndexChanged(object sender, EventArgs e)
+    {
+      DatePreset? selectedPreset = this.ComboBoxPresets.SelectedItem as DatePreset;
+      if (selectedPreset is null)
+      {
+        MessageBox.Show("Ungültiges Preset ausgewählt.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        return;
+      }
+
+      this.DateTimePickerFromDate.Value = selectedPreset.FromDate;
+      this.DateTimePickerToDate.Value = selectedPreset.ToDate;
+    }
+
+    private void DataGridViewDaily_CellDoubleClick(object sender, EventArgs e)
+    {
+      DateTime date = DateTime.Parse(this.DataGridViewDaily.CurrentRow.Cells[0].Value.ToString()!);
+
+      var projects = new List<SummaryObject>();
+
+      Utils.ReadDailyFile(date, projects, TimeSpan.Zero, string.Empty);
+      this.BindDataToDataGridView(this.DataGridViewProjects, projects);
+    }
+  }
+}
