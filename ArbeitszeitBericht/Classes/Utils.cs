@@ -1,10 +1,13 @@
 ﻿using ArbeitszeitBericht.Daten;
 using System.Data;
+using System.Text.RegularExpressions;
 
 namespace ArbeitszeitBericht.Classes
 {
   public static class Utils
   {
+    public static string? dataPath;
+
     private static void AddOrUpdateProject(List<SummaryObject> projects, string projectName, TimeSpan duration)
     {
       var existingProject = projects.FirstOrDefault(p => p.Name == projectName);
@@ -51,7 +54,7 @@ namespace ArbeitszeitBericht.Classes
 
     public static TimeSpan ReadDailyFile(DateTime date, List<SummaryObject> projects, TimeSpan previousTime, string previousName)
     {
-      string filePath = $@"C:\Users\Neo\Documents\Arbeit\ArbeitszeitenFürArbeitszeitBericht\{date:yyyyMMdd}_AZ.txt";
+      string filePath = $@"{dataPath}\{date:yyyyMMdd}_AZ.txt";
 
       if (!File.Exists(filePath))
       {
@@ -85,6 +88,21 @@ namespace ArbeitszeitBericht.Classes
       }
 
       return dailyTotal;
+    }
+
+    public static bool ProcessDataPath(string path)
+    {
+      string pattern = @"^[a-zA-Z]:\\(?:[^\\/:*?""<>|\r\n]+\\)*[^\\/:*?""<>|\r\n]+$";
+
+      if (Regex.IsMatch(path, pattern) && Directory.Exists(path))
+      {
+        dataPath = path;
+        return true;
+      }
+      else
+      {
+        return false;
+      }
     }
 
     public static DataTable ToDataTable(IEnumerable<SummaryObject> items)
