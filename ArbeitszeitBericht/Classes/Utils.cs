@@ -1,6 +1,5 @@
 ﻿using ArbeitszeitBericht.Daten;
 using System.Data;
-using System.Text.RegularExpressions;
 
 namespace ArbeitszeitBericht.Classes
 {
@@ -54,7 +53,7 @@ namespace ArbeitszeitBericht.Classes
 
     public static TimeSpan ReadDailyFile(DateTime date, List<SummaryObject> projects, TimeSpan previousTime, string previousName)
     {
-      string filePath = $@"{dataPath}\{date:yyyyMMdd}_AZ.txt";
+      string filePath = Path.Combine(dataPath!, $"{date:yyyyMMdd}_AZ.txt");
 
       if (!File.Exists(filePath))
       {
@@ -92,9 +91,7 @@ namespace ArbeitszeitBericht.Classes
 
     public static bool ProcessDataPath(string path)
     {
-      string pattern = @"^[a-zA-Z]:\\(?:[^\\/:*?""<>|\r\n]+\\)*[^\\/:*?""<>|\r\n]+$";
-
-      if (Regex.IsMatch(path, pattern) && Directory.Exists(path))
+      if (Directory.Exists(path))
       {
         dataPath = path;
         return true;

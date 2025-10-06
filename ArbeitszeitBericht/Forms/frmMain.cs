@@ -38,11 +38,6 @@ namespace ArbeitszeitBericht
       }
     }
 
-    private static void ProcessDataPath(string path)
-    {
-      bool validPath = Utils.ProcessDataPath(path);
-    }
-
     private void ReadDataFromDateRange()
     {
       var projects = new List<SummaryObject>();
@@ -101,14 +96,11 @@ namespace ArbeitszeitBericht
 
     private void ButtonGenerateReport_Click(object sender, EventArgs e)
     {
-      ProcessDataPath(this.TextBoxDataPath.Text);
-
-      if (Utils.dataPath == string.Empty)
+      if (!Utils.ProcessDataPath(this.TextBoxDataPath.Text))
       {
-        MessageBox.Show("Bitte zuerst den Pfad zu den Arbeitszeitdateien auswählen.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        MessageBox.Show("Ungültiger Dateipfad", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
         return;
       }
-
       this.ReadDataFromDateRange();
     }
 
