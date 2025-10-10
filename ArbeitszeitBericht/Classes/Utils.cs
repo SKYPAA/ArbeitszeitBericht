@@ -1,4 +1,5 @@
 ﻿using ArbeitszeitBericht.Daten;
+using Serilog;
 using System.Data;
 
 namespace ArbeitszeitBericht.Classes
@@ -78,6 +79,7 @@ namespace ArbeitszeitBericht.Classes
           if (!string.IsNullOrEmpty(previousName) && previousName != "Pause" && previousName != "Feierabend")
           {
             dailyTotal += duration;
+
             AddOrUpdateProject(projects, previousName, duration);
           }
         }
@@ -94,6 +96,7 @@ namespace ArbeitszeitBericht.Classes
       if (Directory.Exists(path))
       {
         dataPath = path;
+        Log.Information($"Datenpfad gesetzt auf: {dataPath}");
         return true;
       }
       else

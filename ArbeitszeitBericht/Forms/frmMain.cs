@@ -1,17 +1,20 @@
 using ArbeitszeitBericht.Classes;
 using ArbeitszeitBericht.Daten;
+using ArbeitszeitBericht.Services;
 
 namespace ArbeitszeitBericht
 {
   public partial class frmMain : Form
   {
+
     public frmMain()
     {
       this.InitializeComponent();
-      this.InitializeForm();
+      this.InitializePresets();
+      LoggingService.InitializeLogger(this.AppendLogToTextBox);
     }
 
-    private void InitializeForm()
+    private void InitializePresets()
     {
       this.AddPresetsToCombobox();
     }
@@ -20,6 +23,19 @@ namespace ArbeitszeitBericht
     {
       this.ComboBoxPresets.DataSource = DatePreset.Presets;
       this.ComboBoxPresets.DisplayMember = "Name";
+    }
+
+    private void AppendLogToTextBox(string logMessage)
+    {
+      if (this.RichTextBoxLog.InvokeRequired)
+      {
+        this.RichTextBoxLog.Invoke(new Action(() => this.RichTextBoxLog.AppendText(logMessage)));
+      }
+      else
+      {
+        this.RichTextBoxLog.AppendText(logMessage);
+        this.RichTextBoxLog.ScrollToCaret();
+      }
     }
 
     private void BindDataToDataGridView(DataGridView dataGridView, List<SummaryObject> dataList)
@@ -155,6 +171,11 @@ namespace ArbeitszeitBericht
       {
         this.TextBoxDataPath.Text = this.FolderBrowserDialog.SelectedPath;
       }
+    }
+
+    private void ToolStripMenuItemViewLog_Click(object sender, EventArgs e)
+    {
+      this.RichTextBoxLog.Visible = this.ToolStripMenuItemViewLog.Checked;
     }
   }
 }
