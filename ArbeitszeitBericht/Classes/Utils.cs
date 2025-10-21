@@ -7,6 +7,7 @@ namespace ArbeitszeitBericht.Classes
   public static class Utils
   {
     public static string? dataPath;
+    private static readonly List<string> excludedProjects = new() { "Pause", "Feierabend" };
 
     private static void AddOrUpdateProject(List<SummaryObject> projects, string projectName, TimeSpan duration)
     {
@@ -14,10 +15,12 @@ namespace ArbeitszeitBericht.Classes
       if (existingProject != null)
       {
         existingProject.Duration += duration;
+        Log.Debug($"Projekt aktualisiert: (+{FormatTimeSpan(duration)}) (\u03A3{FormatTimeSpan(existingProject.Duration)}) {projectName}");
       }
       else
       {
         projects.Add(new SummaryObject(projectName, duration));
+        Log.Debug($"Neues Projekt: ({FormatTimeSpan(duration)}) {projectName}");
       }
     }
 
@@ -48,7 +51,7 @@ namespace ArbeitszeitBericht.Classes
           DateTime targetYearStart = new DateTime(previousDate.Year, 1, 1).AddYears(prevOrNext);
           return (targetYearStart, new DateTime(targetYearStart.Year, 12, 31));
         default:
-          return (new DateTime(1970, 1, 1), previousDate);
+          throw new ArgumentOutOfRangeException("Ungültiger Zeitraum");
       }
     }
 
@@ -61,13 +64,16 @@ namespace ArbeitszeitBericht.Classes
         return TimeSpan.Zero;
       }
 
+      Log.Debug($"Lese Datei: {filePath}");
       TimeSpan dailyTotal = TimeSpan.Zero;
 
       string[] lines = File.ReadAllLines(filePath);
       foreach (string line in lines.Skip(1))
       {
         if (line.Length < 4)
+        {
           continue;
+        }
 
         var currentTime = TimeSpan.ParseExact(line.Substring(0, 4), "hhmm", null);
         string projectName = line.Length > 5 ? line.Substring(5).Trim() : string.Empty;
@@ -76,7 +82,7 @@ namespace ArbeitszeitBericht.Classes
         {
           var duration = currentTime - previousTime;
 
-          if (!string.IsNullOrEmpty(previousName) && previousName != "Pause" && previousName != "Feierabend")
+          if (!string.IsNullOrEmpty(previousName) && !excludedProjects.Contains(previousName))
           {
             dailyTotal += duration;
 
@@ -93,16 +99,14 @@ namespace ArbeitszeitBericht.Classes
 
     public static bool ProcessDataPath(string path)
     {
-      if (Directory.Exists(path))
-      {
-        dataPath = path;
-        Log.Information($"Datenpfad gesetzt auf: {dataPath}");
-        return true;
-      }
-      else
+      if (!Directory.Exists(path))
       {
         return false;
       }
+
+      dataPath = path;
+      Log.Information($"Datenpfad: {dataPath}");
+      return true;
     }
 
     public static DataTable ToDataTable(IEnumerable<SummaryObject> items)

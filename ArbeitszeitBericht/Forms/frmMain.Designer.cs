@@ -41,7 +41,6 @@
       this.LabelAdditionalInfo = new Label();
       this.ButtonPreviousPeriod = new Button();
       this.ButtonNextPeriod = new Button();
-      this.PanelOverviews = new Panel();
       this.GroupBoxDailyOverview = new GroupBox();
       this.GroupBoxProjectOverview = new GroupBox();
       this.GroupBoxSettings = new GroupBox();
@@ -55,14 +54,15 @@
       this.ToolStripDropDownButtonView = new ToolStripDropDownButton();
       this.ToolStripMenuItemViewLog = new ToolStripMenuItem();
       this.RichTextBoxLog = new RichTextBox();
+      this.tableLayoutPanel1 = new TableLayoutPanel();
       ((System.ComponentModel.ISupportInitialize)this.DataGridViewDaily).BeginInit();
       ((System.ComponentModel.ISupportInitialize)this.DataGridViewProjects).BeginInit();
-      this.PanelOverviews.SuspendLayout();
       this.GroupBoxDailyOverview.SuspendLayout();
       this.GroupBoxProjectOverview.SuspendLayout();
       this.GroupBoxSettings.SuspendLayout();
       this.GroupBoxSummary.SuspendLayout();
       this.toolStrip1.SuspendLayout();
+      this.tableLayoutPanel1.SuspendLayout();
       this.SuspendLayout();
       // 
       // DateTimePickerFromDate
@@ -135,7 +135,7 @@
       this.DataGridViewDaily.ReadOnly = true;
       this.DataGridViewDaily.RowHeadersVisible = false;
       this.DataGridViewDaily.RowHeadersWidth = 51;
-      this.DataGridViewDaily.Size = new Size(536, 199);
+      this.DataGridViewDaily.Size = new Size(529, 194);
       this.DataGridViewDaily.TabIndex = 6;
       this.DataGridViewDaily.CellDoubleClick += this.DataGridViewDaily_CellDoubleClick;
       // 
@@ -153,13 +153,13 @@
       this.DataGridViewProjects.ReadOnly = true;
       this.DataGridViewProjects.RowHeadersVisible = false;
       this.DataGridViewProjects.RowHeadersWidth = 51;
-      this.DataGridViewProjects.Size = new Size(536, 199);
+      this.DataGridViewProjects.Size = new Size(529, 194);
       this.DataGridViewProjects.TabIndex = 7;
       // 
       // ButtonGenerateReport
       // 
-      this.ButtonGenerateReport.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-      this.ButtonGenerateReport.Location = new Point(15, 189);
+      this.ButtonGenerateReport.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+      this.ButtonGenerateReport.Location = new Point(15, 192);
       this.ButtonGenerateReport.Name = "ButtonGenerateReport";
       this.ButtonGenerateReport.Size = new Size(149, 23);
       this.ButtonGenerateReport.TabIndex = 5;
@@ -196,25 +196,15 @@
       this.ButtonNextPeriod.UseVisualStyleBackColor = true;
       this.ButtonNextPeriod.Click += this.ButtonNextPeriod_Click;
       // 
-      // PanelOverviews
-      // 
-      this.PanelOverviews.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-      this.PanelOverviews.Controls.Add(this.GroupBoxDailyOverview);
-      this.PanelOverviews.Controls.Add(this.GroupBoxProjectOverview);
-      this.PanelOverviews.Location = new Point(175, 60);
-      this.PanelOverviews.Margin = new Padding(3, 2, 3, 2);
-      this.PanelOverviews.Name = "PanelOverviews";
-      this.PanelOverviews.Size = new Size(541, 440);
-      this.PanelOverviews.TabIndex = 14;
-      // 
       // GroupBoxDailyOverview
       // 
       this.GroupBoxDailyOverview.Controls.Add(this.DataGridViewDaily);
-      this.GroupBoxDailyOverview.Location = new Point(0, 0);
+      this.GroupBoxDailyOverview.Dock = DockStyle.Fill;
+      this.GroupBoxDailyOverview.Location = new Point(3, 2);
       this.GroupBoxDailyOverview.Margin = new Padding(3, 2, 3, 2);
       this.GroupBoxDailyOverview.Name = "GroupBoxDailyOverview";
       this.GroupBoxDailyOverview.Padding = new Padding(3, 2, 3, 2);
-      this.GroupBoxDailyOverview.Size = new Size(542, 219);
+      this.GroupBoxDailyOverview.Size = new Size(535, 214);
       this.GroupBoxDailyOverview.TabIndex = 16;
       this.GroupBoxDailyOverview.TabStop = false;
       this.GroupBoxDailyOverview.Text = "Tagesübersicht";
@@ -222,18 +212,19 @@
       // GroupBoxProjectOverview
       // 
       this.GroupBoxProjectOverview.Controls.Add(this.DataGridViewProjects);
-      this.GroupBoxProjectOverview.Location = new Point(0, 222);
+      this.GroupBoxProjectOverview.Dock = DockStyle.Fill;
+      this.GroupBoxProjectOverview.Location = new Point(3, 220);
       this.GroupBoxProjectOverview.Margin = new Padding(3, 2, 3, 2);
       this.GroupBoxProjectOverview.Name = "GroupBoxProjectOverview";
       this.GroupBoxProjectOverview.Padding = new Padding(3, 2, 3, 2);
-      this.GroupBoxProjectOverview.Size = new Size(542, 219);
+      this.GroupBoxProjectOverview.Size = new Size(535, 214);
       this.GroupBoxProjectOverview.TabIndex = 17;
       this.GroupBoxProjectOverview.TabStop = false;
       this.GroupBoxProjectOverview.Text = "Projektübersicht";
       // 
       // GroupBoxSettings
       // 
-      this.GroupBoxSettings.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+      this.GroupBoxSettings.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
       this.GroupBoxSettings.Controls.Add(this.label3);
       this.GroupBoxSettings.Controls.Add(this.ComboBoxPresets);
       this.GroupBoxSettings.Controls.Add(this.label2);
@@ -242,7 +233,7 @@
       this.GroupBoxSettings.Controls.Add(this.DateTimePickerFromDate);
       this.GroupBoxSettings.Controls.Add(this.ButtonPreviousPeriod);
       this.GroupBoxSettings.Controls.Add(this.label1);
-      this.GroupBoxSettings.Location = new Point(10, 60);
+      this.GroupBoxSettings.Location = new Point(10, 63);
       this.GroupBoxSettings.Margin = new Padding(3, 2, 3, 2);
       this.GroupBoxSettings.Name = "GroupBoxSettings";
       this.GroupBoxSettings.Padding = new Padding(3, 2, 3, 2);
@@ -265,7 +256,7 @@
       // 
       // GroupBoxSummary
       // 
-      this.GroupBoxSummary.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+      this.GroupBoxSummary.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
       this.GroupBoxSummary.Controls.Add(this.LabelAdditionalInfo);
       this.GroupBoxSummary.Location = new Point(10, 424);
       this.GroupBoxSummary.Margin = new Padding(3, 2, 3, 2);
@@ -286,7 +277,7 @@
       // 
       // label4
       // 
-      this.label4.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+      this.label4.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
       this.label4.AutoSize = true;
       this.label4.Location = new Point(10, 36);
       this.label4.Name = "label4";
@@ -332,20 +323,36 @@
       // 
       // RichTextBoxLog
       // 
-      this.RichTextBoxLog.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-      this.RichTextBoxLog.Location = new Point(10, 218);
+      this.RichTextBoxLog.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+      this.RichTextBoxLog.Location = new Point(10, 221);
       this.RichTextBoxLog.Name = "RichTextBoxLog";
       this.RichTextBoxLog.ReadOnly = true;
-      this.RichTextBoxLog.Size = new Size(159, 201);
+      this.RichTextBoxLog.Size = new Size(159, 198);
       this.RichTextBoxLog.TabIndex = 22;
+      this.RichTextBoxLog.TabStop = false;
       this.RichTextBoxLog.Text = "";
       this.RichTextBoxLog.Visible = false;
+      // 
+      // tableLayoutPanel1
+      // 
+      this.tableLayoutPanel1.ColumnCount = 1;
+      this.tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+      this.tableLayoutPanel1.Controls.Add(this.GroupBoxDailyOverview, 0, 0);
+      this.tableLayoutPanel1.Controls.Add(this.GroupBoxProjectOverview, 0, 1);
+      this.tableLayoutPanel1.Location = new Point(175, 61);
+      this.tableLayoutPanel1.Name = "tableLayoutPanel1";
+      this.tableLayoutPanel1.RowCount = 2;
+      this.tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+      this.tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+      this.tableLayoutPanel1.Size = new Size(541, 436);
+      this.tableLayoutPanel1.TabIndex = 23;
       // 
       // frmMain
       // 
       this.AutoScaleDimensions = new SizeF(7F, 15F);
       this.AutoScaleMode = AutoScaleMode.Font;
       this.ClientSize = new Size(728, 511);
+      this.Controls.Add(this.tableLayoutPanel1);
       this.Controls.Add(this.RichTextBoxLog);
       this.Controls.Add(this.toolStrip1);
       this.Controls.Add(this.label4);
@@ -353,14 +360,12 @@
       this.Controls.Add(this.ButtonSelectPath);
       this.Controls.Add(this.GroupBoxSummary);
       this.Controls.Add(this.GroupBoxSettings);
-      this.Controls.Add(this.PanelOverviews);
       this.Controls.Add(this.ButtonGenerateReport);
       this.FormBorderStyle = FormBorderStyle.FixedSingle;
       this.Name = "frmMain";
       this.Text = "Arbeitszeit Bericht";
       ((System.ComponentModel.ISupportInitialize)this.DataGridViewDaily).EndInit();
       ((System.ComponentModel.ISupportInitialize)this.DataGridViewProjects).EndInit();
-      this.PanelOverviews.ResumeLayout(false);
       this.GroupBoxDailyOverview.ResumeLayout(false);
       this.GroupBoxProjectOverview.ResumeLayout(false);
       this.GroupBoxSettings.ResumeLayout(false);
@@ -368,6 +373,7 @@
       this.GroupBoxSummary.ResumeLayout(false);
       this.toolStrip1.ResumeLayout(false);
       this.toolStrip1.PerformLayout();
+      this.tableLayoutPanel1.ResumeLayout(false);
       this.ResumeLayout(false);
       this.PerformLayout();
     }
@@ -386,7 +392,6 @@
     private Label LabelAdditionalInfo;
     private Button ButtonPreviousPeriod;
     private Button ButtonNextPeriod;
-    private Panel PanelOverviews;
     private GroupBox GroupBoxDailyOverview;
     private GroupBox GroupBoxProjectOverview;
     private GroupBox GroupBoxSettings;
@@ -400,5 +405,6 @@
     private ToolStripDropDownButton ToolStripDropDownButtonView;
     private RichTextBox RichTextBoxLog;
     private ToolStripMenuItem ToolStripMenuItemViewLog;
+    private TableLayoutPanel tableLayoutPanel1;
   }
 }

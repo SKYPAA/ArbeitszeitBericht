@@ -1,6 +1,7 @@
 ﻿using Serilog;
 using Serilog.Core;
 using Serilog.Events;
+using System.Diagnostics;
 
 namespace ArbeitszeitBericht.Services
 {
@@ -14,22 +15,22 @@ namespace ArbeitszeitBericht.Services
       Directory.CreateDirectory(logDirectoryPath);
       LoggerConfiguration loggerConfig;
 
-      //if (Debugger.IsAttached)
-      //{
-      loggerConfig = new LoggerConfiguration()
-          .MinimumLevel.Debug()
-          .WriteTo.File(logFilePath,
-                        rollingInterval: RollingInterval.Day,
-                        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss} [{Level:u3}] {Message:lj}{NewLine}{Exception}");
-      //}
-      //else
-      //{
-      //  loggerConfig = new LoggerConfiguration()
-      //      .MinimumLevel.Information()
-      //      .WriteTo.File(logFilePath,
-      //                    rollingInterval: RollingInterval.Day,
-      //                    outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss} [{Level:u3}] {Message:lj}{NewLine}{Exception}");
-      //}
+      if (Debugger.IsAttached)
+      {
+        loggerConfig = new LoggerConfiguration()
+            .MinimumLevel.Debug()
+            .WriteTo.File(logFilePath,
+                          rollingInterval: RollingInterval.Day,
+                          outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {Message:lj}{NewLine}{Exception}");
+      }
+      else
+      {
+        loggerConfig = new LoggerConfiguration()
+            .MinimumLevel.Information()
+            .WriteTo.File(logFilePath,
+                          rollingInterval: RollingInterval.Day,
+                          outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss} [{Level:u3}] {Message:lj}{NewLine}{Exception}");
+      }
 
       if (writeToControl != null)
       {

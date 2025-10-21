@@ -117,6 +117,7 @@ namespace ArbeitszeitBericht
         MessageBox.Show("Ungültiger Dateipfad", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
         return;
       }
+
       this.ReadDataFromDateRange();
     }
 
@@ -148,6 +149,20 @@ namespace ArbeitszeitBericht
       {
         MessageBox.Show("Ungültiges Preset ausgewählt.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
         return;
+      }
+      if (selectedPreset.Name == "Alle bis heute")
+      {
+        this.ButtonNextPeriod.Enabled = false;
+        this.ButtonPreviousPeriod.Enabled = false;
+        this.DateTimePickerFromDate.Enabled = false;
+        this.DateTimePickerToDate.Enabled = false;
+      }
+      else
+      {
+        this.ButtonNextPeriod.Enabled = true;
+        this.ButtonPreviousPeriod.Enabled = true;
+        this.DateTimePickerFromDate.Enabled = true;
+        this.DateTimePickerToDate.Enabled = true;
       }
 
       this.DateTimePickerFromDate.Value = selectedPreset.FromDate;
