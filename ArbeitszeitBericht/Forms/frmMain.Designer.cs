@@ -155,6 +155,7 @@
       this.DataGridViewProjects.RowHeadersWidth = 51;
       this.DataGridViewProjects.Size = new Size(529, 194);
       this.DataGridViewProjects.TabIndex = 7;
+      this.DataGridViewProjects.CellDoubleClick += this.DataGridViewProjects_CellDoubleClick;
       // 
       // ButtonGenerateReport
       // 
@@ -246,7 +247,7 @@
       // 
       this.ButtonSelectPath.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
       this.ButtonSelectPath.FlatStyle = FlatStyle.Flat;
-      this.ButtonSelectPath.Image = (Image)resources.GetObject("ButtonSelectPath.Image");
+      this.ButtonSelectPath.Image = Properties.Resources.folder_open;
       this.ButtonSelectPath.Location = new Point(694, 32);
       this.ButtonSelectPath.Name = "ButtonSelectPath";
       this.ButtonSelectPath.Size = new Size(23, 23);

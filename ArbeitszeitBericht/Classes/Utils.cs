@@ -9,18 +9,18 @@ namespace ArbeitszeitBericht.Classes
     public static string? dataPath;
     private static readonly List<string> excludedProjects = new() { "Pause", "Feierabend" };
 
-    private static void AddOrUpdateProject(List<SummaryObject> projects, string projectName, TimeSpan duration)
+    private static void AddOrUpdateSummaryObject(List<SummaryObject> summaryObjects, string summaryObjectName, TimeSpan duration)
     {
-      var existingProject = projects.FirstOrDefault(p => p.Name == projectName);
-      if (existingProject != null)
+      var matchingSummaryObject = summaryObjects.FirstOrDefault(p => p.Name == summaryObjectName);
+      if (matchingSummaryObject is not null)
       {
-        existingProject.Duration += duration;
-        Log.Debug($"Projekt aktualisiert: (+{FormatTimeSpan(duration)}) (\u03A3{FormatTimeSpan(existingProject.Duration)}) {projectName}");
+        matchingSummaryObject.Duration += duration;
+        Log.Debug($"Aktualisiert: (+{FormatTimeSpan(duration)}) (\u03A3{FormatTimeSpan(matchingSummaryObject.Duration)}) {summaryObjectName}");
       }
       else
       {
-        projects.Add(new SummaryObject(projectName, duration));
-        Log.Debug($"Neues Projekt: ({FormatTimeSpan(duration)}) {projectName}");
+        summaryObjects.Add(new SummaryObject(summaryObjectName, duration));
+        Log.Debug($"Neu: ({FormatTimeSpan(duration)}) {summaryObjectName}");
       }
     }
 
@@ -55,46 +55,57 @@ namespace ArbeitszeitBericht.Classes
       }
     }
 
-    public static TimeSpan ReadDailyFile(DateTime date, List<SummaryObject> projects, TimeSpan previousTime, string previousName)
+    public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries) ReadDailyFilesInRange(DateTime fromDate, DateTime toDate)
     {
-      string filePath = Path.Combine(dataPath!, $"{date:yyyyMMdd}_AZ.txt");
+      List<SummaryObject> dailySummaries = new();
+      List<SummaryObject> projectSummaries = new();
 
-      if (!File.Exists(filePath))
+      for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
       {
-        return TimeSpan.Zero;
-      }
+        TimeSpan previousTime = TimeSpan.Zero;
+        string previousName = string.Empty;
 
-      Log.Debug($"Lese Datei: {filePath}");
-      TimeSpan dailyTotal = TimeSpan.Zero;
+        string filePath = Path.Combine(dataPath!, $"{date:yyyyMMdd}_AZ.txt");
 
-      string[] lines = File.ReadAllLines(filePath);
-      foreach (string line in lines.Skip(1))
-      {
-        if (line.Length < 4)
+        if (!File.Exists(filePath))
         {
           continue;
         }
 
-        var currentTime = TimeSpan.ParseExact(line.Substring(0, 4), "hhmm", null);
-        string projectName = line.Length > 5 ? line.Substring(5).Trim() : string.Empty;
+        Log.Debug($"Lese Datei: {filePath}");
+        TimeSpan dailyTotal = TimeSpan.Zero;
 
-        if (previousTime != TimeSpan.Zero)
+        string[] lines = File.ReadAllLines(filePath);
+        foreach (string line in lines.Skip(1))
         {
-          var duration = currentTime - previousTime;
-
-          if (!string.IsNullOrEmpty(previousName) && !excludedProjects.Contains(previousName))
+          if (line.Length < 4)
           {
-            dailyTotal += duration;
-
-            AddOrUpdateProject(projects, previousName, duration);
+            continue;
           }
+
+          var currentTime = TimeSpan.ParseExact(line.Substring(0, 4), "hhmm", null);
+          string currentName = line.Length > 5 ? line.Substring(5).Trim() : string.Empty;
+
+          if (previousTime != TimeSpan.Zero)
+          {
+            var duration = currentTime - previousTime;
+
+            if (!string.IsNullOrEmpty(previousName) && !excludedProjects.Contains(previousName))
+            {
+              dailyTotal += duration;
+
+              AddOrUpdateSummaryObject(projectSummaries, previousName, duration);
+            }
+          }
+
+          previousTime = currentTime;
+          previousName = currentName;
         }
 
-        previousTime = currentTime;
-        previousName = projectName;
+        dailySummaries.Add(new SummaryObject(date.ToString("ddd dd.MM.yyyy"), dailyTotal));
       }
 
-      return dailyTotal;
+      return (dailySummaries, projectSummaries);
     }
 
     public static bool ProcessDataPath(string path)
@@ -107,6 +118,47 @@ namespace ArbeitszeitBericht.Classes
       dataPath = path;
       Log.Information($"Datenpfad: {dataPath}");
       return true;
+    }
+
+    public static List<SummaryObject> SearchForProject(string searchName, DateTime startDate, DateTime endDate)
+    {
+      List<SummaryObject> matches = new();
+      for (DateTime date = startDate; date <= endDate; date = date.AddDays(1))
+      {
+        TimeSpan previousTime = TimeSpan.Zero;
+        string previousName = string.Empty;
+
+        string filePath = Path.Combine(dataPath!, $"{date:yyyyMMdd}_AZ.txt");
+
+        if (!File.Exists(filePath))
+        {
+          continue;
+        }
+
+        string[] lines = File.ReadAllLines(filePath);
+        foreach (string line in lines.Skip(1))
+        {
+          if (line.Length < 4)
+          {
+            continue;
+          }
+
+          var currentTime = TimeSpan.ParseExact(line.Substring(0, 4), "hhmm", null);
+          string currentName = line.Length > 5 ? line.Substring(5).Trim() : string.Empty;
+
+          if (previousName == searchName)
+          {
+            var duration = currentTime - previousTime;
+
+            AddOrUpdateSummaryObject(matches, date.ToString("ddd dd.MM.yyyy"), duration);
+          }
+
+          previousTime = currentTime;
+          previousName = currentName;
+        }
+      }
+
+      return matches;
     }
 
     public static DataTable ToDataTable(IEnumerable<SummaryObject> items)

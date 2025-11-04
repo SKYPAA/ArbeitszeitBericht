@@ -1,5 +1,6 @@
 using ArbeitszeitBericht.Classes;
 using ArbeitszeitBericht.Daten;
+using ArbeitszeitBericht.Forms;
 using ArbeitszeitBericht.Services;
 
 namespace ArbeitszeitBericht
@@ -56,9 +57,6 @@ namespace ArbeitszeitBericht
 
     private void ReadDataFromDateRange()
     {
-      var projects = new List<SummaryObject>();
-      var dailySummaries = new List<SummaryObject>();
-
       DateTime fromDate = this.DateTimePickerFromDate.Value.Date;
       DateTime toDate = this.DateTimePickerToDate.Value.Date;
       if (fromDate > toDate)
@@ -67,22 +65,9 @@ namespace ArbeitszeitBericht
         return;
       }
 
-      TimeSpan previousTime = TimeSpan.Zero;
-      string previousName = string.Empty;
-      int workedDays = 0;
-      TimeSpan totalTime = TimeSpan.Zero;
+      var (dailySummaries, projectSummaries) = Utils.ReadDailyFilesInRange(fromDate, toDate);
 
-      for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
-      {
-        var dailyTotal = Utils.ReadDailyFile(date, projects, previousTime, previousName);
-
-        if (dailyTotal != TimeSpan.Zero)
-        {
-          dailySummaries.Add(new SummaryObject(date.ToString("ddd dd.MM.yyyy"), dailyTotal));
-          totalTime += dailyTotal;
-          workedDays++;
-        }
-      }
+      TimeSpan totalTime = dailySummaries.Aggregate(TimeSpan.Zero, (sum, day) => sum + day.Duration);
 
       if (dailySummaries.Count == 0)
       {
@@ -90,9 +75,9 @@ namespace ArbeitszeitBericht
         return;
       }
 
-      this.UpdateSummaryLabels(totalTime, workedDays);
+      this.UpdateSummaryLabels(totalTime, dailySummaries.Count);
       this.BindDataToDataGridView(this.DataGridViewDaily, dailySummaries);
-      this.BindDataToDataGridView(this.DataGridViewProjects, projects);
+      this.BindDataToDataGridView(this.DataGridViewProjects, projectSummaries);
     }
 
     private void UpdateSummaryLabels(TimeSpan totalTime, int workedDays)
@@ -142,6 +127,15 @@ namespace ArbeitszeitBericht
       this.DateTimePickerToDate.Value = toDate;
     }
 
+    private void ButtonSelectPath_Click(object sender, EventArgs e)
+    {
+      DialogResult result = this.FolderBrowserDialog.ShowDialog();
+      if (result == DialogResult.OK)
+      {
+        this.TextBoxDataPath.Text = this.FolderBrowserDialog.SelectedPath;
+      }
+    }
+
     private void ComboboxPresets_SelectedIndexChanged(object sender, EventArgs e)
     {
       DatePreset? selectedPreset = this.ComboBoxPresets.SelectedItem as DatePreset;
@@ -169,23 +163,30 @@ namespace ArbeitszeitBericht
       this.DateTimePickerToDate.Value = selectedPreset.ToDate;
     }
 
-    private void DataGridViewDaily_CellDoubleClick(object sender, EventArgs e)
+    private void DataGridViewDaily_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
     {
-      DateTime date = DateTime.Parse(this.DataGridViewDaily.CurrentRow.Cells[0].Value.ToString()!);
+      if (e.RowIndex < 0)
+      {
+        return;
+      }
+      DateTime date = DateTime.Parse(this.DataGridViewDaily.Rows[e.RowIndex].Cells[0].Value.ToString() ?? "");
 
-      var projects = new List<SummaryObject>();
+      var (_, projects) = Utils.ReadDailyFilesInRange(date, date);
 
-      Utils.ReadDailyFile(date, projects, TimeSpan.Zero, string.Empty);
       this.BindDataToDataGridView(this.DataGridViewProjects, projects);
     }
 
-    private void ButtonSelectPath_Click(object sender, EventArgs e)
+    private void DataGridViewProjects_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
     {
-      DialogResult result = this.FolderBrowserDialog.ShowDialog();
-      if (result == DialogResult.OK)
+      if (e.RowIndex < 0)
       {
-        this.TextBoxDataPath.Text = this.FolderBrowserDialog.SelectedPath;
+        return;
       }
+      string projectName = this.DataGridViewProjects.Rows[e.RowIndex].Cells[0].Value.ToString() ?? "";
+
+      var matches = Utils.SearchForProject(projectName, new DateTime(2025, 1, 1), DateTime.Today);
+
+      new frmSingleProject(projectName, matches);
     }
 
     private void ToolStripMenuItemViewLog_Click(object sender, EventArgs e)
