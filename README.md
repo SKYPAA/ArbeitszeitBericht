@@ -1,0 +1,53 @@
+# ArbeitszeitBericht
+Das einfache Tool zur kurzen Dokumentation von Arbeitszeiten
+
+Dieses Projekt ist eher ein Hobbyprojekt, als etwas Ernstes und wird daher nur Updates erhalten, wenn ich gerade Zeit und Lust habe
+
+## Funktionen
+- Auswerten der Arbeitszeiten
+- Anzeigen der Arbeitszeiten pro Tag / pro Projekt duch Doppelklick auf den Tag / das Projekt
+<img width="788" height="1140" alt="grafik" src="https://github.com/user-attachments/assets/2678e8f2-04ee-4408-b4c3-14a9c9f890e7" />
+
+## Verwendung
+Die Arbeitszeiten einfach in Txt-Dateien schreiben und dabei auf folgendes Format achten:
+Der Name der Datei muss dem Format yyyyMMdd_AZ entsprechen, also z.B. 20251106_AZ.
+```txt
+[Name der Datei (Diese Zeile kann auch leer gelassen werden. Der Windows Editor benennt Txt-Dateien jedoch automatisch nach dem Text in der ersten Zeile, also ist es ganz praktisch, hier den Namen der Datei hinzuschreiben, anstatt die Dateien manuell zu benennen)]
+[Startzeit in hhmm] [Projektname]
+[Startzeit in hhmm] [Projektname]
+...
+```
+Dabei ist die Endzeit eines Projekts immer die Startzeit des nächsten Projekts. So spart man doppeltes eintippen von Uhrzeiten.
+Es gibt aktuell zwei Platzhalter, deren Zeiten **nicht** zur Gesamtzeit gerechnet werden:
+"Pause" und "Feierabend" (Siehe [Beispiele](#beispiele)).
+
+Danach noch den Ordner auwählen, in dem die Arbeitszeit Text-Dateien liegen.
+
+Nun kann im linken Dropdown Menü der Zeitraum ausgewählt werden:
+<img width="168" height="161" alt="grafik" src="https://github.com/user-attachments/assets/a231b7ba-9e08-4137-94e7-04cbcaf2426e" />
+Es wird immer der aktuelle Tag / die aktuelle Woche / der aktuelle Monat oder das aktuelle Jahr ausgewählt. Mit den darunterliegenden Pfeil-Buttons kann der Zeitraum zusätzlich angepasst werden, sodass z.B. die letzte Woche oder der vorletzte Monat o.Ä. ausgewertet werden kann.
+<img width="169" height="128" alt="grafik" src="https://github.com/user-attachments/assets/1b5fef3d-5375-4a37-91b3-821d527fde76" /> <img width="165" height="129" alt="grafik" src="https://github.com/user-attachments/assets/99f5f156-58d1-408e-b5cc-cd7a72618d98" /> <img width="165" height="126" alt="grafik" src="https://github.com/user-attachments/assets/d4f37b56-e306-4d50-b74e-8d2e9da9c4cc" />
+
+### Beispiele
+```txt
+19700101_AZ
+0800 Arbeitszeiten eintragen
+0815 Beispielprojekt 1
+0900 Daily
+0930 Beispielprojekt 2
+1230 Pause
+1300 Beispielprojekt 1
+1700 Feierabend
+```
+Hier zählt die Zeit von 12:30 bis 13:00 Uhr **nicht** als Arbeitszeit, wodurch die Gesamtzeit für den 01.01.1970 8:30 h beträgt.
+
+```txt
+19700102_AZ
+0800 Arbeitszeiten eintragen
+0815 Beispielprojekt 3
+0900 Daily
+0930 Beispielprojekt 1
+1230 Pause
+1300 Beispielprojekt 2
+1630 Feierabend
+```
