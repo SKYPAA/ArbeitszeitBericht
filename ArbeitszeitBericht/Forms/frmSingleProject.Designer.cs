@@ -60,6 +60,7 @@
       this.MinimumSize = new Size(250, 120);
       this.Name = "frmSingleProject";
       this.Text = "frmSingleProject";
+      this.TopMost = true;
       ((System.ComponentModel.ISupportInitialize)this.DataGridViewMatches).EndInit();
       this.ResumeLayout(false);
     }

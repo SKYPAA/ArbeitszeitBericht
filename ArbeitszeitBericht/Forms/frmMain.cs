@@ -55,6 +55,12 @@ namespace ArbeitszeitBericht
       }
     }
 
+    private void ClearDataGrids()
+    {
+      this.DataGridViewDaily.DataSource = null;
+      this.DataGridViewProjects.DataSource = null;
+    }
+
     private void ReadDataFromDateRange()
     {
       DateTime fromDate = this.DateTimePickerFromDate.Value.Date;
@@ -129,6 +135,8 @@ namespace ArbeitszeitBericht
 
     private void ButtonSelectPath_Click(object sender, EventArgs e)
     {
+      this.ClearDataGrids();
+
       DialogResult result = this.FolderBrowserDialog.ShowDialog();
       if (result == DialogResult.OK)
       {
@@ -173,7 +181,7 @@ namespace ArbeitszeitBericht
 
       var (_, projects) = Utils.ReadDailyFilesInRange(date, date);
 
-      this.BindDataToDataGridView(this.DataGridViewProjects, projects);
+      new frmSingleProject(date.ToString("ddd dd.MM.yyyy"), projects);
     }
 
     private void DataGridViewProjects_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -184,9 +192,17 @@ namespace ArbeitszeitBericht
       }
       string projectName = this.DataGridViewProjects.Rows[e.RowIndex].Cells[0].Value.ToString() ?? "";
 
-      var matches = Utils.SearchForProject(projectName, new DateTime(2025, 1, 1), DateTime.Today);
+      var matches = Utils.SearchForProject(projectName, new DateTime(1970, 1, 1), DateTime.Today);
 
       new frmSingleProject(projectName, matches);
+    }
+
+    private void ToolStripMenuItemAbout_Click(object sender, EventArgs e)
+    {
+      MessageBox.Show(this,
+                     $"Version: {Const.Version}\n" +
+                     $"Datum: {File.GetLastWriteTime(System.Reflection.Assembly.GetExecutingAssembly().Location).ToString()}\n",
+                      "Über ArbeitszeitBericht");
     }
 
     private void ToolStripMenuItemViewLog_Click(object sender, EventArgs e)
