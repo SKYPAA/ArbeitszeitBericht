@@ -21,6 +21,11 @@ namespace ArbeitszeitBericht.Classes
       return FileService.ReadDailyFilesInRange(fromDate, toDate);
     }
 
+    public static TimeSpan ReadDataFromLines(string[] lines, List<SummaryObject> projectSummaries)
+    {
+      return FileService.ReadDataFromLines(lines, projectSummaries);
+    }
+
     public static bool ProcessDataPath(string path)
     {
       return FileService.ProcessDataPath(path);

@@ -7,7 +7,6 @@ namespace ArbeitszeitBericht
 {
   public partial class frmMain : Form
   {
-
     public frmMain()
     {
       this.InitializeComponent();
@@ -39,28 +38,6 @@ namespace ArbeitszeitBericht
       }
     }
 
-    private void BindDataToDataGridView(DataGridView dataGridView, List<SummaryObject> dataList)
-    {
-      dataGridView.DataSource = Utils.ToDataTable(dataList);
-      dataGridView.Columns["Duration"].Visible = false;
-      dataGridView.Columns["Dauer"].AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
-      dataGridView.Columns["Dauer"].Width = 65;
-
-      foreach (DataGridViewColumn col in dataGridView.Columns)
-      {
-        if (col.Name != "Dauer")
-        {
-          col.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-        }
-      }
-    }
-
-    private void ClearDataGrids()
-    {
-      this.DataGridViewDaily.DataSource = null;
-      this.DataGridViewProjects.DataSource = null;
-    }
-
     private void ReadDataFromDateRange()
     {
       DateTime fromDate = this.DateTimePickerFromDate.Value.Date;
@@ -82,8 +59,8 @@ namespace ArbeitszeitBericht
       }
 
       this.UpdateSummaryLabels(totalTime, dailySummaries.Count);
-      this.BindDataToDataGridView(this.DataGridViewDaily, dailySummaries);
-      this.BindDataToDataGridView(this.DataGridViewProjects, projectSummaries);
+      this.userControlOverviews.BindDailySummaries(dailySummaries);
+      this.userControlOverviews.BindProjectSummaries(projectSummaries);
     }
 
     private void UpdateSummaryLabels(TimeSpan totalTime, int workedDays)
@@ -101,7 +78,7 @@ namespace ArbeitszeitBericht
       }
     }
 
-    private void ButtonGenerateReport_Click(object sender, EventArgs e)
+    private void ButtonCreateOverview_Click(object sender, EventArgs e)
     {
       if (!Utils.ProcessDataPath(this.TextBoxDataPath.Text))
       {
@@ -135,7 +112,7 @@ namespace ArbeitszeitBericht
 
     private void ButtonSelectPath_Click(object sender, EventArgs e)
     {
-      this.ClearDataGrids();
+      this.userControlOverviews.ClearDataGrids();
 
       DialogResult result = this.FolderBrowserDialog.ShowDialog();
       if (result == DialogResult.OK)
@@ -171,32 +148,6 @@ namespace ArbeitszeitBericht
       this.DateTimePickerToDate.Value = selectedPreset.ToDate;
     }
 
-    private void DataGridViewDaily_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
-    {
-      if (e.RowIndex < 0)
-      {
-        return;
-      }
-      DateTime date = DateTime.Parse(this.DataGridViewDaily.Rows[e.RowIndex].Cells[0].Value.ToString() ?? "");
-
-      var (_, projects) = Utils.ReadDailyFilesInRange(date, date);
-
-      new frmSingleProject(date.ToString("ddd dd.MM.yyyy"), projects);
-    }
-
-    private void DataGridViewProjects_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
-    {
-      if (e.RowIndex < 0)
-      {
-        return;
-      }
-      string projectName = this.DataGridViewProjects.Rows[e.RowIndex].Cells[0].Value.ToString() ?? "";
-
-      var matches = Utils.SearchForProject(projectName, new DateTime(1970, 1, 1), DateTime.Today);
-
-      new frmSingleProject(projectName, matches);
-    }
-
     private void ToolStripMenuItemAbout_Click(object sender, EventArgs e)
     {
       MessageBox.Show(this,
@@ -208,6 +159,20 @@ namespace ArbeitszeitBericht
     private void ToolStripMenuItemViewLog_Click(object sender, EventArgs e)
     {
       this.RichTextBoxLog.Visible = this.ToolStripMenuItemViewLog.Checked;
+    }
+
+    private void ToolStripMenuItemNew_Click(object sender, EventArgs e)
+    {
+      new frmTextEditor();
+    }
+
+    private void ToolStripMenuItemOpen_Click(object sender, EventArgs e)
+    {
+      DialogResult result = this.OpenFileDialog.ShowDialog();
+      if (result == DialogResult.OK)
+      {
+        new frmTextEditor(this.OpenFileDialog.FileName);
+      }
     }
   }
 }

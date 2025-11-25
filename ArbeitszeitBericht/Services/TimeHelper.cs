@@ -24,15 +24,15 @@ namespace ArbeitszeitBericht.Services
           DateTime targetYearStart = new DateTime(previousDate.Year, 1, 1).AddYears(prevOrNext);
           return (targetYearStart, new DateTime(targetYearStart.Year, 12, 31));
         default:
-          throw new ArgumentOutOfRangeException("Ungültiger Zeitraum");
+          throw new ArgumentOutOfRangeException("Ungültige Zeitraumänderung");
       }
     }
 
     public static string FormatTimeSpan(TimeSpan timeSpan)
     {
-      bool isNegative = timeSpan.Ticks < 0;
-      string formatted = $"{(int)timeSpan.Duration().TotalHours:D2}:{timeSpan.Duration().Minutes:D2}";
-      return isNegative ? $"-{formatted}" : formatted;
+      var absTimeSpan = timeSpan.Duration();
+      string formatted = $"{(int)absTimeSpan.TotalHours}:{absTimeSpan.Minutes:D2}";
+      return timeSpan < TimeSpan.Zero ? $"-{formatted}" : formatted;
     }
   }
 }

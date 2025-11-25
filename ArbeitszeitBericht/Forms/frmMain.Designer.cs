@@ -1,4 +1,6 @@
-﻿namespace ArbeitszeitBericht
+﻿using ArbeitszeitBericht.Forms;
+
+namespace ArbeitszeitBericht
 {
   public partial class frmMain
   {
@@ -35,36 +37,34 @@
       this.DateTimePickerToDate = new DateTimePicker();
       this.label3 = new Label();
       this.ComboBoxPresets = new ComboBox();
-      this.DataGridViewDaily = new DataGridView();
-      this.DataGridViewProjects = new DataGridView();
-      this.ButtonGenerateReport = new Button();
+      this.ButtonCreateOverview = new Button();
       this.LabelAdditionalInfo = new Label();
       this.ButtonPreviousPeriod = new Button();
       this.ButtonNextPeriod = new Button();
-      this.GroupBoxDailyOverview = new GroupBox();
-      this.GroupBoxProjectOverview = new GroupBox();
       this.GroupBoxSettings = new GroupBox();
       this.ButtonSelectPath = new Button();
       this.GroupBoxSummary = new GroupBox();
       this.FolderBrowserDialog = new FolderBrowserDialog();
       this.TextBoxDataPath = new TextBox();
       this.label4 = new Label();
-      this.toolStrip1 = new ToolStrip();
+      this.ToolStrip = new ToolStrip();
       this.ToolStripDropDownButtonFile = new ToolStripDropDownButton();
+      this.ToolStripMenuItemNew = new ToolStripMenuItem();
+      this.ToolStripMenuItemOpen = new ToolStripMenuItem();
+      this.toolStripSeparator1 = new ToolStripSeparator();
+      this.beendenToolStripMenuItem = new ToolStripMenuItem();
       this.ToolStripDropDownButtonView = new ToolStripDropDownButton();
       this.ToolStripMenuItemViewLog = new ToolStripMenuItem();
       this.ToolStripDropDownButtonHelp = new ToolStripDropDownButton();
       this.ToolStripMenuItemAbout = new ToolStripMenuItem();
       this.RichTextBoxLog = new RichTextBox();
-      this.tableLayoutPanel1 = new TableLayoutPanel();
-      ((System.ComponentModel.ISupportInitialize)this.DataGridViewDaily).BeginInit();
-      ((System.ComponentModel.ISupportInitialize)this.DataGridViewProjects).BeginInit();
-      this.GroupBoxDailyOverview.SuspendLayout();
-      this.GroupBoxProjectOverview.SuspendLayout();
+      this.OpenFileDialog = new OpenFileDialog();
+      this.userControlOverviews = new UserControlOverviews();
+      this.panel1 = new Panel();
       this.GroupBoxSettings.SuspendLayout();
       this.GroupBoxSummary.SuspendLayout();
-      this.toolStrip1.SuspendLayout();
-      this.tableLayoutPanel1.SuspendLayout();
+      this.ToolStrip.SuspendLayout();
+      this.panel1.SuspendLayout();
       this.SuspendLayout();
       // 
       // DateTimePickerFromDate
@@ -123,51 +123,15 @@
       this.ComboBoxPresets.TabIndex = 0;
       this.ComboBoxPresets.SelectedIndexChanged += this.ComboboxPresets_SelectedIndexChanged;
       // 
-      // DataGridViewDaily
+      // ButtonCreateOverview
       // 
-      this.DataGridViewDaily.AllowUserToAddRows = false;
-      this.DataGridViewDaily.AllowUserToDeleteRows = false;
-      this.DataGridViewDaily.AllowUserToResizeColumns = false;
-      this.DataGridViewDaily.AllowUserToResizeRows = false;
-      this.DataGridViewDaily.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-      this.DataGridViewDaily.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-      this.DataGridViewDaily.Dock = DockStyle.Fill;
-      this.DataGridViewDaily.Location = new Point(3, 18);
-      this.DataGridViewDaily.Name = "DataGridViewDaily";
-      this.DataGridViewDaily.ReadOnly = true;
-      this.DataGridViewDaily.RowHeadersVisible = false;
-      this.DataGridViewDaily.RowHeadersWidth = 51;
-      this.DataGridViewDaily.Size = new Size(535, 194);
-      this.DataGridViewDaily.TabIndex = 6;
-      this.DataGridViewDaily.CellDoubleClick += this.DataGridViewDaily_CellDoubleClick;
-      // 
-      // DataGridViewProjects
-      // 
-      this.DataGridViewProjects.AllowUserToAddRows = false;
-      this.DataGridViewProjects.AllowUserToDeleteRows = false;
-      this.DataGridViewProjects.AllowUserToResizeColumns = false;
-      this.DataGridViewProjects.AllowUserToResizeRows = false;
-      this.DataGridViewProjects.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-      this.DataGridViewProjects.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-      this.DataGridViewProjects.Dock = DockStyle.Fill;
-      this.DataGridViewProjects.Location = new Point(3, 18);
-      this.DataGridViewProjects.Name = "DataGridViewProjects";
-      this.DataGridViewProjects.ReadOnly = true;
-      this.DataGridViewProjects.RowHeadersVisible = false;
-      this.DataGridViewProjects.RowHeadersWidth = 51;
-      this.DataGridViewProjects.Size = new Size(535, 194);
-      this.DataGridViewProjects.TabIndex = 7;
-      this.DataGridViewProjects.CellDoubleClick += this.DataGridViewProjects_CellDoubleClick;
-      // 
-      // ButtonGenerateReport
-      // 
-      this.ButtonGenerateReport.Location = new Point(15, 192);
-      this.ButtonGenerateReport.Name = "ButtonGenerateReport";
-      this.ButtonGenerateReport.Size = new Size(149, 23);
-      this.ButtonGenerateReport.TabIndex = 5;
-      this.ButtonGenerateReport.Text = "Übersicht erstellen";
-      this.ButtonGenerateReport.UseVisualStyleBackColor = true;
-      this.ButtonGenerateReport.Click += this.ButtonGenerateReport_Click;
+      this.ButtonCreateOverview.Location = new Point(15, 192);
+      this.ButtonCreateOverview.Name = "ButtonCreateOverview";
+      this.ButtonCreateOverview.Size = new Size(149, 23);
+      this.ButtonCreateOverview.TabIndex = 5;
+      this.ButtonCreateOverview.Text = "Übersicht erstellen";
+      this.ButtonCreateOverview.UseVisualStyleBackColor = true;
+      this.ButtonCreateOverview.Click += this.ButtonCreateOverview_Click;
       // 
       // LabelAdditionalInfo
       // 
@@ -198,32 +162,6 @@
       this.ButtonNextPeriod.UseVisualStyleBackColor = true;
       this.ButtonNextPeriod.Click += this.ButtonNextPeriod_Click;
       // 
-      // GroupBoxDailyOverview
-      // 
-      this.GroupBoxDailyOverview.Controls.Add(this.DataGridViewDaily);
-      this.GroupBoxDailyOverview.Dock = DockStyle.Fill;
-      this.GroupBoxDailyOverview.Location = new Point(3, 2);
-      this.GroupBoxDailyOverview.Margin = new Padding(3, 2, 3, 2);
-      this.GroupBoxDailyOverview.Name = "GroupBoxDailyOverview";
-      this.GroupBoxDailyOverview.Padding = new Padding(3, 2, 3, 2);
-      this.GroupBoxDailyOverview.Size = new Size(541, 214);
-      this.GroupBoxDailyOverview.TabIndex = 16;
-      this.GroupBoxDailyOverview.TabStop = false;
-      this.GroupBoxDailyOverview.Text = "Tagesübersicht";
-      // 
-      // GroupBoxProjectOverview
-      // 
-      this.GroupBoxProjectOverview.Controls.Add(this.DataGridViewProjects);
-      this.GroupBoxProjectOverview.Dock = DockStyle.Fill;
-      this.GroupBoxProjectOverview.Location = new Point(3, 220);
-      this.GroupBoxProjectOverview.Margin = new Padding(3, 2, 3, 2);
-      this.GroupBoxProjectOverview.Name = "GroupBoxProjectOverview";
-      this.GroupBoxProjectOverview.Padding = new Padding(3, 2, 3, 2);
-      this.GroupBoxProjectOverview.Size = new Size(541, 214);
-      this.GroupBoxProjectOverview.TabIndex = 17;
-      this.GroupBoxProjectOverview.TabStop = false;
-      this.GroupBoxProjectOverview.Text = "Projektübersicht";
-      // 
       // GroupBoxSettings
       // 
       this.GroupBoxSettings.Controls.Add(this.label3);
@@ -248,7 +186,7 @@
       this.ButtonSelectPath.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       this.ButtonSelectPath.FlatStyle = FlatStyle.Flat;
       this.ButtonSelectPath.Image = Properties.Resources.folder_open;
-      this.ButtonSelectPath.Location = new Point(700, 32);
+      this.ButtonSelectPath.Location = new Point(699, 31);
       this.ButtonSelectPath.Name = "ButtonSelectPath";
       this.ButtonSelectPath.Size = new Size(23, 23);
       this.ButtonSelectPath.TabIndex = 7;
@@ -285,23 +223,52 @@
       this.label4.TabIndex = 20;
       this.label4.Text = "Pfad der Arbeitszeiten:";
       // 
-      // toolStrip1
+      // ToolStrip
       // 
-      this.toolStrip1.Items.AddRange(new ToolStripItem[] { this.ToolStripDropDownButtonFile, this.ToolStripDropDownButtonView, this.ToolStripDropDownButtonHelp });
-      this.toolStrip1.Location = new Point(0, 0);
-      this.toolStrip1.Name = "toolStrip1";
-      this.toolStrip1.Size = new Size(734, 25);
-      this.toolStrip1.TabIndex = 21;
-      this.toolStrip1.Text = "toolStrip1";
+      this.ToolStrip.Items.AddRange(new ToolStripItem[] { this.ToolStripDropDownButtonFile, this.ToolStripDropDownButtonView, this.ToolStripDropDownButtonHelp });
+      this.ToolStrip.Location = new Point(0, 0);
+      this.ToolStrip.Name = "ToolStrip";
+      this.ToolStrip.Size = new Size(734, 25);
+      this.ToolStrip.TabIndex = 21;
+      this.ToolStrip.Text = "toolStrip1";
       // 
       // ToolStripDropDownButtonFile
       // 
       this.ToolStripDropDownButtonFile.DisplayStyle = ToolStripItemDisplayStyle.Text;
+      this.ToolStripDropDownButtonFile.DropDownItems.AddRange(new ToolStripItem[] { this.ToolStripMenuItemNew, this.ToolStripMenuItemOpen, this.toolStripSeparator1, this.beendenToolStripMenuItem });
       this.ToolStripDropDownButtonFile.Image = (Image)resources.GetObject("ToolStripDropDownButtonFile.Image");
       this.ToolStripDropDownButtonFile.ImageTransparentColor = Color.Magenta;
       this.ToolStripDropDownButtonFile.Name = "ToolStripDropDownButtonFile";
       this.ToolStripDropDownButtonFile.Size = new Size(47, 22);
       this.ToolStripDropDownButtonFile.Text = "Datei";
+      // 
+      // ToolStripMenuItemNew
+      // 
+      this.ToolStripMenuItemNew.Name = "ToolStripMenuItemNew";
+      this.ToolStripMenuItemNew.ShortcutKeys = Keys.Control | Keys.N;
+      this.ToolStripMenuItemNew.Size = new Size(180, 22);
+      this.ToolStripMenuItemNew.Text = "Neu";
+      this.ToolStripMenuItemNew.Click += this.ToolStripMenuItemNew_Click;
+      // 
+      // ToolStripMenuItemOpen
+      // 
+      this.ToolStripMenuItemOpen.Name = "ToolStripMenuItemOpen";
+      this.ToolStripMenuItemOpen.ShortcutKeys = Keys.Control | Keys.O;
+      this.ToolStripMenuItemOpen.Size = new Size(180, 22);
+      this.ToolStripMenuItemOpen.Text = "Öffnen...";
+      this.ToolStripMenuItemOpen.Click += this.ToolStripMenuItemOpen_Click;
+      // 
+      // toolStripSeparator1
+      // 
+      this.toolStripSeparator1.Name = "toolStripSeparator1";
+      this.toolStripSeparator1.Size = new Size(177, 6);
+      // 
+      // beendenToolStripMenuItem
+      // 
+      this.beendenToolStripMenuItem.Name = "beendenToolStripMenuItem";
+      this.beendenToolStripMenuItem.ShortcutKeys = Keys.Alt | Keys.F4;
+      this.beendenToolStripMenuItem.Size = new Size(180, 22);
+      this.beendenToolStripMenuItem.Text = "Beenden";
       // 
       // ToolStripDropDownButtonView
       // 
@@ -317,7 +284,8 @@
       // 
       this.ToolStripMenuItemViewLog.CheckOnClick = true;
       this.ToolStripMenuItemViewLog.Name = "ToolStripMenuItemViewLog";
-      this.ToolStripMenuItemViewLog.Size = new Size(94, 22);
+      this.ToolStripMenuItemViewLog.ShortcutKeys = Keys.Control | Keys.L;
+      this.ToolStripMenuItemViewLog.Size = new Size(136, 22);
       this.ToolStripMenuItemViewLog.Text = "Log";
       this.ToolStripMenuItemViewLog.Click += this.ToolStripMenuItemViewLog_Click;
       // 
@@ -334,7 +302,8 @@
       // ToolStripMenuItemAbout
       // 
       this.ToolStripMenuItemAbout.Name = "ToolStripMenuItemAbout";
-      this.ToolStripMenuItemAbout.Size = new Size(194, 22);
+      this.ToolStripMenuItemAbout.ShortcutKeys = Keys.F1;
+      this.ToolStripMenuItemAbout.Size = new Size(213, 22);
       this.ToolStripMenuItemAbout.Text = "Über ArbeitszeitBericht";
       this.ToolStripMenuItemAbout.Click += this.ToolStripMenuItemAbout_Click;
       // 
@@ -350,48 +319,46 @@
       this.RichTextBoxLog.Text = "";
       this.RichTextBoxLog.Visible = false;
       // 
-      // tableLayoutPanel1
+      // userControlOverviews
       // 
-      this.tableLayoutPanel1.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-      this.tableLayoutPanel1.ColumnCount = 1;
-      this.tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-      this.tableLayoutPanel1.Controls.Add(this.GroupBoxDailyOverview, 0, 0);
-      this.tableLayoutPanel1.Controls.Add(this.GroupBoxProjectOverview, 0, 1);
-      this.tableLayoutPanel1.Location = new Point(175, 61);
-      this.tableLayoutPanel1.Name = "tableLayoutPanel1";
-      this.tableLayoutPanel1.RowCount = 2;
-      this.tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-      this.tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-      this.tableLayoutPanel1.Size = new Size(547, 436);
-      this.tableLayoutPanel1.TabIndex = 23;
+      this.userControlOverviews.Dock = DockStyle.Fill;
+      this.userControlOverviews.Location = new Point(0, 0);
+      this.userControlOverviews.Name = "userControlOverviews";
+      this.userControlOverviews.Size = new Size(547, 436);
+      this.userControlOverviews.TabIndex = 0;
+      // 
+      // panel1
+      // 
+      this.panel1.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+      this.panel1.Controls.Add(this.userControlOverviews);
+      this.panel1.Location = new Point(175, 63);
+      this.panel1.Name = "panel1";
+      this.panel1.Size = new Size(547, 436);
+      this.panel1.TabIndex = 23;
       // 
       // frmMain
       // 
       this.AutoScaleDimensions = new SizeF(7F, 15F);
       this.AutoScaleMode = AutoScaleMode.Font;
       this.ClientSize = new Size(734, 511);
-      this.Controls.Add(this.tableLayoutPanel1);
+      this.Controls.Add(this.panel1);
       this.Controls.Add(this.RichTextBoxLog);
-      this.Controls.Add(this.toolStrip1);
+      this.Controls.Add(this.ToolStrip);
       this.Controls.Add(this.label4);
       this.Controls.Add(this.TextBoxDataPath);
       this.Controls.Add(this.ButtonSelectPath);
       this.Controls.Add(this.GroupBoxSummary);
       this.Controls.Add(this.GroupBoxSettings);
-      this.Controls.Add(this.ButtonGenerateReport);
+      this.Controls.Add(this.ButtonCreateOverview);
       this.MinimumSize = new Size(450, 350);
       this.Name = "frmMain";
       this.Text = "Arbeitszeit Bericht";
-      ((System.ComponentModel.ISupportInitialize)this.DataGridViewDaily).EndInit();
-      ((System.ComponentModel.ISupportInitialize)this.DataGridViewProjects).EndInit();
-      this.GroupBoxDailyOverview.ResumeLayout(false);
-      this.GroupBoxProjectOverview.ResumeLayout(false);
       this.GroupBoxSettings.ResumeLayout(false);
       this.GroupBoxSettings.PerformLayout();
       this.GroupBoxSummary.ResumeLayout(false);
-      this.toolStrip1.ResumeLayout(false);
-      this.toolStrip1.PerformLayout();
-      this.tableLayoutPanel1.ResumeLayout(false);
+      this.ToolStrip.ResumeLayout(false);
+      this.ToolStrip.PerformLayout();
+      this.panel1.ResumeLayout(false);
       this.ResumeLayout(false);
       this.PerformLayout();
     }
@@ -404,27 +371,29 @@
     private DateTimePicker DateTimePickerToDate;
     private Label label3;
     private ComboBox ComboBoxPresets;
-    private DataGridView DataGridViewDaily;
-    private DataGridView DataGridViewProjects;
-    private Button ButtonGenerateReport;
+    private Button ButtonCreateOverview;
     private Label LabelAdditionalInfo;
     private Button ButtonPreviousPeriod;
     private Button ButtonNextPeriod;
-    private GroupBox GroupBoxDailyOverview;
-    private GroupBox GroupBoxProjectOverview;
     private GroupBox GroupBoxSettings;
     private GroupBox GroupBoxSummary;
     private Button ButtonSelectPath;
     private FolderBrowserDialog FolderBrowserDialog;
     private TextBox TextBoxDataPath;
     private Label label4;
-    private ToolStrip toolStrip1;
+    private ToolStrip ToolStrip;
     private ToolStripDropDownButton ToolStripDropDownButtonFile;
     private ToolStripDropDownButton ToolStripDropDownButtonView;
     private RichTextBox RichTextBoxLog;
     private ToolStripMenuItem ToolStripMenuItemViewLog;
-    private TableLayoutPanel tableLayoutPanel1;
     private ToolStripDropDownButton ToolStripDropDownButtonHelp;
     private ToolStripMenuItem ToolStripMenuItemAbout;
+    private ToolStripMenuItem ToolStripMenuItemNew;
+    private ToolStripMenuItem ToolStripMenuItemOpen;
+    private ToolStripMenuItem beendenToolStripMenuItem;
+    private ToolStripSeparator toolStripSeparator1;
+    private OpenFileDialog OpenFileDialog;
+    private Panel panel1;
+    private UserControlOverviews userControlOverviews;
   }
 }

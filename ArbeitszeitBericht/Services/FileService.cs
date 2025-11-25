@@ -1,5 +1,7 @@
 ﻿using ArbeitszeitBericht.Daten;
+using ArbeitszeitBericht.Forms;
 using Serilog;
+using static System.Windows.Forms.LinkLabel;
 
 namespace ArbeitszeitBericht.Services
 {
@@ -43,8 +45,6 @@ namespace ArbeitszeitBericht.Services
 
       for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
       {
-        TimeSpan previousTime = TimeSpan.Zero;
-        string previousName = string.Empty;
 
         string filePath = Path.Combine(dataPath!, $"{date:yyyyMMdd}_AZ.txt");
 
@@ -54,39 +54,50 @@ namespace ArbeitszeitBericht.Services
         }
 
         Log.Debug($"Lese Datei: {filePath}");
-        TimeSpan dailyTotal = TimeSpan.Zero;
 
         string[] lines = File.ReadAllLines(filePath);
-        foreach (string line in lines.Skip(1))
-        {
-          if (line.Length < 4)
-          {
-            continue;
-          }
 
-          var currentTime = TimeSpan.ParseExact(line.Substring(0, 4), "hhmm", null);
-          string currentName = line.Length > 5 ? line.Substring(5).Trim() : string.Empty;
-
-          if (previousTime != TimeSpan.Zero)
-          {
-            var duration = currentTime - previousTime;
-
-            if (!string.IsNullOrEmpty(previousName) && !excludedProjects.Contains(previousName))
-            {
-              dailyTotal += duration;
-
-              AddOrUpdateSummaryObject(projectSummaries, previousName, duration);
-            }
-          }
-
-          previousTime = currentTime;
-          previousName = currentName;
-        }
+        TimeSpan dailyTotal = ReadDataFromLines(lines, projectSummaries);
 
         dailySummaries.Add(new SummaryObject(date.ToString("ddd dd.MM.yyyy"), dailyTotal));
       }
 
       return (dailySummaries, projectSummaries);
+    }
+
+    public static TimeSpan ReadDataFromLines(string[] lines, List<SummaryObject> projectSummaries)
+    {
+      TimeSpan dailyTotal = TimeSpan.Zero;
+      TimeSpan previousTime = TimeSpan.Zero;
+      string previousName = string.Empty;
+
+      foreach (string line in lines.Skip(1))
+      {
+        if (line.Length < 4)
+        {
+          continue;
+        }
+
+        var currentTime = TimeSpan.ParseExact(line.Substring(0, 4), "hhmm", null);
+        string currentName = line.Length > 5 ? line.Substring(5).Trim() : string.Empty;
+
+        if (previousTime != TimeSpan.Zero)
+        {
+          var duration = currentTime - previousTime;
+
+          if (!string.IsNullOrEmpty(previousName) && !excludedProjects.Contains(previousName))
+          {
+            dailyTotal += duration;
+
+            AddOrUpdateSummaryObject(projectSummaries, previousName, duration);
+          }
+        }
+
+        previousTime = currentTime;
+        previousName = currentName;
+      }
+
+      return dailyTotal;
     }
 
     public static List<SummaryObject> SearchForProject(string searchName, DateTime startDate, DateTime endDate)
