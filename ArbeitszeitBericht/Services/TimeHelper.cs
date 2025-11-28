@@ -28,6 +28,11 @@ namespace ArbeitszeitBericht.Services
       }
     }
 
+    public static string FormatFileName(DateTime date)
+    {
+      return $"{date:yyyyMMdd}_AZ.txt";
+    }
+
     public static string FormatTimeSpan(TimeSpan timeSpan)
     {
       var absTimeSpan = timeSpan.Duration();

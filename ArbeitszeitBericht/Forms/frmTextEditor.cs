@@ -1,17 +1,21 @@
 ﻿using ArbeitszeitBericht.Classes;
 using ArbeitszeitBericht.Daten;
+using ArbeitszeitBericht.Services;
 
 namespace ArbeitszeitBericht.Forms
 {
   public partial class frmTextEditor : Form
   {
-    private System.Windows.Forms.Timer previewTimer = new();
-    private const short previewDelay = 1000;
+    private const short PreviewDelay = 1000;
+
     private string filePath = String.Empty;
+    private string formTitle = String.Empty;
+    private System.Windows.Forms.Timer previewTimer = new();
 
     public frmTextEditor()
     {
       this.Init();
+      this.NewFile();
     }
 
     public frmTextEditor(string filePath)
@@ -26,8 +30,25 @@ namespace ArbeitszeitBericht.Forms
       this.InitializeComponent();
       this.Show();
 
-      this.previewTimer.Interval = previewDelay;
-      this.previewTimer.Tick += this.previewTimer_Tick!;
+      this.previewTimer.Interval = PreviewDelay;
+      this.previewTimer.Tick += this.PreviewTimer_Tick!;
+    }
+
+    private bool IsFileSaved()
+    {
+      if (!File.Exists(this.filePath))
+      {
+        return false;
+      }
+
+      return String.Equals(File.ReadAllText(this.filePath), this.richTextBox1.Text);
+    }
+
+    private void NewFile()
+    {
+      this.richTextBox1.Text = String.Empty;
+      this.filePath = String.Empty;
+      this.formTitle = "Neu";
     }
 
     private async void OpenFile(string filePath)
@@ -38,6 +59,8 @@ namespace ArbeitszeitBericht.Forms
 
         string fileText = await File.ReadAllTextAsync(filePath);
         this.richTextBox1.Text = fileText;
+        this.filePath = filePath;
+        this.formTitle = Path.GetFileName(filePath);
 
         this.Enabled = true;
       }
@@ -50,10 +73,15 @@ namespace ArbeitszeitBericht.Forms
     private void SaveFile()
     {
       File.WriteAllText(this.filePath, this.richTextBox1.Text);
+
+      this.formTitle = Path.GetFileName(filePath);
+      this.Text = this.formTitle + " - gespeichert";
     }
 
     private void SaveFileAs()
     {
+      this.SaveFileDialog.FileName = TimeHelper.FormatFileName(DateTime.Today);
+      this.SaveFileDialog.Filter = "*.txt";
       this.DialogResult = this.SaveFileDialog.ShowDialog();
       if (this.DialogResult == DialogResult.OK)
       {
@@ -62,7 +90,7 @@ namespace ArbeitszeitBericht.Forms
       }
     }
 
-    private void previewTimer_Tick(object sender, EventArgs e)
+    private void PreviewTimer_Tick(object sender, EventArgs e)
     {
       this.previewTimer.Stop();
 
@@ -74,6 +102,17 @@ namespace ArbeitszeitBericht.Forms
 
       this.userControlOverviews.BindDailySummaries(dailySummaries);
       this.userControlOverviews.BindProjectSummaries(projectSummaries);
+
+      this.Text = this.formTitle;
+
+      if (this.IsFileSaved())
+      {
+        this.Text += " - gespeichert";
+      }
+      else
+      {
+        this.Text += " - ungespeicherte Änderungen";
+      }
     }
 
     private void RichTextBox1_TextChanged(object sender, EventArgs e)
@@ -82,10 +121,27 @@ namespace ArbeitszeitBericht.Forms
       this.previewTimer.Start();
     }
 
+    private void ToolStripMenuItemClose_Click(object sender, EventArgs e)
+    {
+      if (!this.IsFileSaved())
+      {
+        DialogResult dialogResult = MessageBox.Show("Möchten Sie die Änderungen speichern?", "Ungespeicherte Änderungen", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
+        switch (dialogResult)
+        {
+          case DialogResult.Yes:
+            this.SaveFile();
+            break;
+          case DialogResult.Cancel:
+            return;
+        }
+      }
+
+      this.Close();
+    }
+
     private void ToolStripMenuItemNew_Click(object sender, EventArgs e)
     {
-      this.richTextBox1.Text = String.Empty;
-      this.filePath = String.Empty;
+      this.NewFile();
     }
 
     private void ToolStripMenuItemOpen_Click(object sender, EventArgs e)
@@ -99,6 +155,11 @@ namespace ArbeitszeitBericht.Forms
 
     private void ToolStripMenuItemSave_Click(object sender, EventArgs e)
     {
+      if (this.IsFileSaved())
+      {
+        return;
+      }
+
       if (File.Exists(this.filePath))
       {
         this.SaveFile();

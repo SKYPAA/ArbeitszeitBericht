@@ -156,9 +156,9 @@ namespace ArbeitszeitBericht
                       "Über ArbeitszeitBericht");
     }
 
-    private void ToolStripMenuItemViewLog_Click(object sender, EventArgs e)
+    private void ToolStripMenuItemClose_Click(object sender, EventArgs e)
     {
-      this.RichTextBoxLog.Visible = this.ToolStripMenuItemViewLog.Checked;
+      this.Close();
     }
 
     private void ToolStripMenuItemNew_Click(object sender, EventArgs e)
@@ -173,6 +173,11 @@ namespace ArbeitszeitBericht
       {
         new frmTextEditor(this.OpenFileDialog.FileName);
       }
+    }
+
+    private void ToolStripMenuItemViewLog_Click(object sender, EventArgs e)
+    {
+      this.RichTextBoxLog.Visible = this.ToolStripMenuItemViewLog.Checked;
     }
   }
 }

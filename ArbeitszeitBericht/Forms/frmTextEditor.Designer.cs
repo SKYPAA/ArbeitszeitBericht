@@ -37,7 +37,7 @@
       this.ToolStripMenuItemSaveAs = new ToolStripMenuItem();
       this.ToolStripMenuItemRename = new ToolStripMenuItem();
       this.toolStripSeparator1 = new ToolStripSeparator();
-      this.beendenToolStripMenuItem = new ToolStripMenuItem();
+      this.ToolStripMenuItemClose = new ToolStripMenuItem();
       this.SaveFileDialog = new SaveFileDialog();
       this.tableLayoutPanel1 = new TableLayoutPanel();
       this.richTextBox1 = new RichTextBox();
@@ -59,7 +59,7 @@
       // ToolStripDropDownButtonFile
       // 
       this.ToolStripDropDownButtonFile.DisplayStyle = ToolStripItemDisplayStyle.Text;
-      this.ToolStripDropDownButtonFile.DropDownItems.AddRange(new ToolStripItem[] { this.ToolStripMenuItemNew, this.ToolStripMenuItemOpen, this.ToolStripMenuItemSave, this.ToolStripMenuItemSaveAs, this.ToolStripMenuItemRename, this.toolStripSeparator1, this.beendenToolStripMenuItem });
+      this.ToolStripDropDownButtonFile.DropDownItems.AddRange(new ToolStripItem[] { this.ToolStripMenuItemNew, this.ToolStripMenuItemOpen, this.ToolStripMenuItemSave, this.ToolStripMenuItemSaveAs, this.ToolStripMenuItemRename, this.toolStripSeparator1, this.ToolStripMenuItemClose });
       this.ToolStripDropDownButtonFile.Image = (Image)resources.GetObject("ToolStripDropDownButtonFile.Image");
       this.ToolStripDropDownButtonFile.ImageTransparentColor = Color.Magenta;
       this.ToolStripDropDownButtonFile.Name = "ToolStripDropDownButtonFile";
@@ -111,12 +111,17 @@
       this.toolStripSeparator1.Name = "toolStripSeparator1";
       this.toolStripSeparator1.Size = new Size(288, 6);
       // 
-      // beendenToolStripMenuItem
+      // ToolStripMenuItemClose
       // 
-      this.beendenToolStripMenuItem.Name = "beendenToolStripMenuItem";
-      this.beendenToolStripMenuItem.ShortcutKeys = Keys.Alt | Keys.F4;
-      this.beendenToolStripMenuItem.Size = new Size(291, 22);
-      this.beendenToolStripMenuItem.Text = "Beenden";
+      this.ToolStripMenuItemClose.Name = "ToolStripMenuItemClose";
+      this.ToolStripMenuItemClose.ShortcutKeys = Keys.Alt | Keys.F4;
+      this.ToolStripMenuItemClose.Size = new Size(291, 22);
+      this.ToolStripMenuItemClose.Text = "Beenden";
+      this.ToolStripMenuItemClose.Click += this.ToolStripMenuItemClose_Click;
+      // 
+      // SaveFileDialog
+      // 
+      this.SaveFileDialog.DefaultExt = "txt";
       // 
       // tableLayoutPanel1
       // 
@@ -159,7 +164,7 @@
       this.Controls.Add(this.tableLayoutPanel1);
       this.Controls.Add(this.ToolStrip);
       this.Name = "frmTextEditor";
-      this.Text = "frmTextEditor";
+      this.Text = "Text Editor";
       this.ToolStrip.ResumeLayout(false);
       this.ToolStrip.PerformLayout();
       this.tableLayoutPanel1.ResumeLayout(false);
@@ -173,7 +178,7 @@
     private ToolStripDropDownButton ToolStripDropDownButtonFile;
     private ToolStripMenuItem ToolStripMenuItemNew;
     private ToolStripMenuItem ToolStripMenuItemOpen;
-    private ToolStripMenuItem beendenToolStripMenuItem;
+    private ToolStripMenuItem ToolStripMenuItemClose;
     private ToolStripMenuItem ToolStripMenuItemSave;
     private ToolStripMenuItem ToolStripMenuItemSaveAs;
     private ToolStripMenuItem ToolStripMenuItemRename;

@@ -1,7 +1,5 @@
 ﻿using ArbeitszeitBericht.Daten;
-using ArbeitszeitBericht.Forms;
 using Serilog;
-using static System.Windows.Forms.LinkLabel;
 
 namespace ArbeitszeitBericht.Services
 {
@@ -13,7 +11,7 @@ namespace ArbeitszeitBericht.Services
 
     private static void AddOrUpdateSummaryObject(List<SummaryObject> summaryObjects, string summaryObjectName, TimeSpan duration)
     {
-      var matchingSummaryObject = summaryObjects.FirstOrDefault(p => p.Name == summaryObjectName);
+      var matchingSummaryObject = summaryObjects.FirstOrDefault(x => x.Name == summaryObjectName);
       if (matchingSummaryObject is not null)
       {
         matchingSummaryObject.Duration += duration;
@@ -46,7 +44,7 @@ namespace ArbeitszeitBericht.Services
       for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
       {
 
-        string filePath = Path.Combine(dataPath!, $"{date:yyyyMMdd}_AZ.txt");
+        string filePath = Path.Combine(dataPath!, TimeHelper.FormatFileName(date));
 
         if (!File.Exists(filePath))
         {
@@ -108,7 +106,7 @@ namespace ArbeitszeitBericht.Services
         TimeSpan previousTime = TimeSpan.Zero;
         string previousName = string.Empty;
 
-        string filePath = Path.Combine(dataPath!, $"{date:yyyyMMdd}_AZ.txt");
+        string filePath = Path.Combine(dataPath!, TimeHelper.FormatFileName(date));
 
         if (!File.Exists(filePath))
         {
@@ -116,7 +114,7 @@ namespace ArbeitszeitBericht.Services
         }
 
         string[] lines = File.ReadAllLines(filePath);
-        string datekey = date.ToString("ddd dd.MM.yyyy");
+        string dateString = date.ToString("ddd dd.MM.yyyy");
 
         foreach (string line in lines.Skip(1))
         {
@@ -132,7 +130,7 @@ namespace ArbeitszeitBericht.Services
           {
             var duration = currentTime - previousTime;
 
-            AddOrUpdateSummaryObject(matches, datekey, duration);
+            AddOrUpdateSummaryObject(matches, dateString, duration);
           }
 
           previousTime = currentTime;

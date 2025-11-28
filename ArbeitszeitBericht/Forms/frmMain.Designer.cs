@@ -52,7 +52,7 @@ namespace ArbeitszeitBericht
       this.ToolStripMenuItemNew = new ToolStripMenuItem();
       this.ToolStripMenuItemOpen = new ToolStripMenuItem();
       this.toolStripSeparator1 = new ToolStripSeparator();
-      this.beendenToolStripMenuItem = new ToolStripMenuItem();
+      this.ToolStripMenuItemClose = new ToolStripMenuItem();
       this.ToolStripDropDownButtonView = new ToolStripDropDownButton();
       this.ToolStripMenuItemViewLog = new ToolStripMenuItem();
       this.ToolStripDropDownButtonHelp = new ToolStripDropDownButton();
@@ -235,7 +235,7 @@ namespace ArbeitszeitBericht
       // ToolStripDropDownButtonFile
       // 
       this.ToolStripDropDownButtonFile.DisplayStyle = ToolStripItemDisplayStyle.Text;
-      this.ToolStripDropDownButtonFile.DropDownItems.AddRange(new ToolStripItem[] { this.ToolStripMenuItemNew, this.ToolStripMenuItemOpen, this.toolStripSeparator1, this.beendenToolStripMenuItem });
+      this.ToolStripDropDownButtonFile.DropDownItems.AddRange(new ToolStripItem[] { this.ToolStripMenuItemNew, this.ToolStripMenuItemOpen, this.toolStripSeparator1, this.ToolStripMenuItemClose });
       this.ToolStripDropDownButtonFile.Image = (Image)resources.GetObject("ToolStripDropDownButtonFile.Image");
       this.ToolStripDropDownButtonFile.ImageTransparentColor = Color.Magenta;
       this.ToolStripDropDownButtonFile.Name = "ToolStripDropDownButtonFile";
@@ -263,12 +263,13 @@ namespace ArbeitszeitBericht
       this.toolStripSeparator1.Name = "toolStripSeparator1";
       this.toolStripSeparator1.Size = new Size(177, 6);
       // 
-      // beendenToolStripMenuItem
+      // ToolStripMenuItemClose
       // 
-      this.beendenToolStripMenuItem.Name = "beendenToolStripMenuItem";
-      this.beendenToolStripMenuItem.ShortcutKeys = Keys.Alt | Keys.F4;
-      this.beendenToolStripMenuItem.Size = new Size(180, 22);
-      this.beendenToolStripMenuItem.Text = "Beenden";
+      this.ToolStripMenuItemClose.Name = "ToolStripMenuItemClose";
+      this.ToolStripMenuItemClose.ShortcutKeys = Keys.Alt | Keys.F4;
+      this.ToolStripMenuItemClose.Size = new Size(180, 22);
+      this.ToolStripMenuItemClose.Text = "Beenden";
+      this.ToolStripMenuItemClose.Click += this.ToolStripMenuItemClose_Click;
       // 
       // ToolStripDropDownButtonView
       // 
@@ -390,7 +391,7 @@ namespace ArbeitszeitBericht
     private ToolStripMenuItem ToolStripMenuItemAbout;
     private ToolStripMenuItem ToolStripMenuItemNew;
     private ToolStripMenuItem ToolStripMenuItemOpen;
-    private ToolStripMenuItem beendenToolStripMenuItem;
+    private ToolStripMenuItem ToolStripMenuItemClose;
     private ToolStripSeparator toolStripSeparator1;
     private OpenFileDialog OpenFileDialog;
     private Panel panel1;
