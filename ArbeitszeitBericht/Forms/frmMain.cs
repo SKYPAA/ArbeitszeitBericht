@@ -2,6 +2,7 @@ using ArbeitszeitBericht.Classes;
 using ArbeitszeitBericht.Daten;
 using ArbeitszeitBericht.Forms;
 using ArbeitszeitBericht.Services;
+using Serilog.Events;
 
 namespace ArbeitszeitBericht
 {
@@ -25,17 +26,44 @@ namespace ArbeitszeitBericht
       this.ComboBoxPresets.DisplayMember = "Name";
     }
 
-    private void AppendLogToTextBox(string logMessage)
+    private void AppendLogToTextBox(string timestamp, LogEventLevel level, string message)
     {
       if (this.RichTextBoxLog.InvokeRequired)
       {
-        this.RichTextBoxLog.Invoke(new Action(() => this.RichTextBoxLog.AppendText(logMessage)));
+        this.RichTextBoxLog.Invoke(
+            new Action(() => AppendLogToTextBox(timestamp, level, message))
+        );
+        return;
       }
-      else
+
+      AppendColoredText($"{timestamp} ", Color.Blue);
+      AppendColoredText($"[{level}] ", GetColorForLevel(level));
+      AppendColoredText(message + Environment.NewLine, Color.Black);
+
+      this.RichTextBoxLog.ScrollToCaret();
+    }
+
+    private void AppendColoredText(string text, Color color)
+    {
+      RichTextBoxLog.SelectionStart = RichTextBoxLog.TextLength;
+      RichTextBoxLog.SelectionLength = 0;
+      RichTextBoxLog.SelectionColor = color;
+      RichTextBoxLog.AppendText(text);
+      RichTextBoxLog.SelectionColor = Color.Black;
+    }
+
+    private Color GetColorForLevel(LogEventLevel level)
+    {
+      return level switch
       {
-        this.RichTextBoxLog.AppendText(logMessage);
-        this.RichTextBoxLog.ScrollToCaret();
-      }
+        LogEventLevel.Verbose => Color.DimGray,
+        LogEventLevel.Debug => Color.Gray,
+        LogEventLevel.Information => Color.DarkGreen,
+        LogEventLevel.Warning => Color.Orange,
+        LogEventLevel.Error => Color.Red,
+        LogEventLevel.Fatal => Color.DarkRed,
+        _ => Color.Black
+      };
     }
 
     private void ReadDataFromDateRange(string path)

@@ -1,6 +1,6 @@
 ﻿using ArbeitszeitBericht.Daten;
 using ArbeitszeitBericht.Services;
-using System.Globalization;
+using Serilog;
 
 namespace ArbeitszeitBericht.Classes
 {
@@ -32,7 +32,18 @@ namespace ArbeitszeitBericht.Classes
 
     public static bool WriteToFile(string filePath, string[] lines)
     {
-      return FileService.WriteToFile(filePath, lines);
+      try
+      {
+        Log.Debug($"Datei {filePath} erfolgreich geschrieben.");
+        FileService.WriteToFile(filePath, lines);
+      }
+      catch (Exception ex)
+      {
+        Log.Error($"Fehler beim Schreiben der Datei: {filePath}\n\nDetails:\n{ex.Message}");
+        return false;
+      }
+
+      return true;
     }
   }
 }

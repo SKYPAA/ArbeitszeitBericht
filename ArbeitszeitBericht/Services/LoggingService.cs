@@ -15,7 +15,7 @@ namespace ArbeitszeitBericht.Services
       return logFilePath;
     }
 
-    public static void InitializeLogger(Action<string>? writeToControl = null)
+    public static void InitializeLogger(Action<string, LogEventLevel, string>? writeToControl = null)
     {
       Directory.CreateDirectory(logDirectoryPath);
       LoggerConfiguration loggerConfig;
@@ -50,12 +50,17 @@ namespace ArbeitszeitBericht.Services
   /// Sink that passes on the logged events into a WinForms control. Pass one into the constructor during initialization of the logger,
   /// and it will mirror the log events to the control (such as a textbox).
   /// </summary>
-  public class ControlSink(Action<string> writeAction) : ILogEventSink
+  public class ControlSink(Action<string, LogEventLevel, string> writeAction) : ILogEventSink
   {
+    private readonly Action<string, LogEventLevel, string> _writeAction = writeAction;
+
     public void Emit(LogEvent logEvent)
     {
-      var message = $"{DateTime.Now:HH:mm:ss} [{logEvent.Level}] {logEvent.RenderMessage()}{Environment.NewLine}";
-      writeAction?.Invoke(message);
+      var timestamp = DateTime.Now.ToString("HH:mm:ss");
+      var level = logEvent.Level;
+      var message = logEvent.RenderMessage();
+
+      _writeAction?.Invoke(timestamp, level, message);
     }
   }
 }

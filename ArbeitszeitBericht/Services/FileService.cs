@@ -107,20 +107,9 @@ namespace ArbeitszeitBericht.Services
       return Directory.Exists(folderPath);
     }
 
-    public static bool WriteToFile(string filePath, string[] lines)
+    public static void WriteToFile(string filePath, string[] lines)
     {
-      try
-      {
-        Log.Debug($"Datei {filePath} erfolgreich geschrieben.");
-        File.WriteAllLines(filePath, lines);
-      }
-      catch (Exception ex)
-      {
-        Log.Error($"Fehler beim Schreiben der Datei: {filePath}\n\nDetails:\n{ex.Message}");
-        return false;
-      }
-
-      return true;
+      File.WriteAllLines(filePath, lines);
     }
   }
 }
