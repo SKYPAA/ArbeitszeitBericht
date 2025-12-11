@@ -38,7 +38,7 @@ namespace ArbeitszeitBericht
       }
     }
 
-    private void ReadDataFromDateRange()
+    private void ReadDataFromDateRange(string path)
     {
       DateTime fromDate = this.DateTimePickerFromDate.Value.Date;
       DateTime toDate = this.DateTimePickerToDate.Value.Date;
@@ -48,7 +48,7 @@ namespace ArbeitszeitBericht
         return;
       }
 
-      var (dailySummaries, projectSummaries) = Utils.ReadDailyFilesInRange(fromDate, toDate);
+      var (dailySummaries, projectSummaries) = MainViewModel.ReadFilesInRange(path, fromDate, toDate);
 
       TimeSpan totalTime = dailySummaries.Aggregate(TimeSpan.Zero, (sum, day) => sum + day.Duration);
 
@@ -72,21 +72,22 @@ namespace ArbeitszeitBericht
         var averageTime = new TimeSpan(totalTime.Ticks / workedDays);
         var overtime = totalTime - TimeSpan.FromHours(8 * workedDays);
 
-        this.LabelAdditionalInfo.Text += $"\u03A3  {Utils.FormatTimeSpan(totalTime)} h an {workedDays} Tagen\n" +
-                                         $"Ø {Utils.FormatTimeSpan(averageTime)} h pro Tag\n" +
-                                         $"\u03A3  {Utils.FormatTimeSpan(overtime)} h Überstunden";
+        this.LabelAdditionalInfo.Text += $"\u03A3  {MainViewModel.FormatTimeSpan(totalTime)} h an {workedDays} Tagen\n" +
+                                         $"Ø {MainViewModel.FormatTimeSpan(averageTime)} h pro Tag\n" +
+                                         $"\u03A3  {MainViewModel.FormatTimeSpan(overtime)} h Überstunden";
       }
     }
 
     private void ButtonCreateOverview_Click(object sender, EventArgs e)
     {
-      if (!Utils.ProcessDataPath(this.TextBoxDataPath.Text))
+      string path = this.TextBoxDataPath.Text;
+      if (!MainViewModel.ValidatePath(path))
       {
         MessageBox.Show("Ungültiger Dateipfad", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
         return;
       }
 
-      this.ReadDataFromDateRange();
+      this.ReadDataFromDateRange(path);
     }
 
     private void ButtonNextPeriod_Click(object sender, EventArgs e)
@@ -94,7 +95,7 @@ namespace ArbeitszeitBericht
       DatePreset? selectedPreset = this.ComboBoxPresets.SelectedItem as DatePreset;
       DateTime previousDate = this.DateTimePickerFromDate.Value;
 
-      (DateTime fromDate, DateTime toDate) = Utils.ChangePeriodUsingDateTime(selectedPreset, previousDate, 1);
+      (DateTime fromDate, DateTime toDate) = MainViewModel.ChangePeriodUsingDateTime(selectedPreset, previousDate, 1);
 
       this.DateTimePickerFromDate.Value = fromDate;
       this.DateTimePickerToDate.Value = toDate;
@@ -104,7 +105,7 @@ namespace ArbeitszeitBericht
     {
       DatePreset? selectedPreset = this.ComboBoxPresets.SelectedItem as DatePreset;
       DateTime previousDate = this.DateTimePickerFromDate.Value;
-      (DateTime fromDate, DateTime toDate) = Utils.ChangePeriodUsingDateTime(selectedPreset, previousDate, -1);
+      (DateTime fromDate, DateTime toDate) = MainViewModel.ChangePeriodUsingDateTime(selectedPreset, previousDate, -1);
 
       this.DateTimePickerFromDate.Value = fromDate;
       this.DateTimePickerToDate.Value = toDate;
@@ -117,7 +118,9 @@ namespace ArbeitszeitBericht
       DialogResult result = this.FolderBrowserDialog.ShowDialog();
       if (result == DialogResult.OK)
       {
-        this.TextBoxDataPath.Text = this.FolderBrowserDialog.SelectedPath;
+        string path = this.FolderBrowserDialog.SelectedPath;
+        this.TextBoxDataPath.Text = path;
+        this.userControlOverviews.DirectoryPath = path;
       }
     }
 

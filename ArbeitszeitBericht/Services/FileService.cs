@@ -1,4 +1,5 @@
 ﻿using ArbeitszeitBericht.Daten;
+using ArbeitszeitBericht.Helpers;
 using Serilog;
 
 namespace ArbeitszeitBericht.Services
@@ -6,8 +7,6 @@ namespace ArbeitszeitBericht.Services
   public static class FileService
   {
     private static readonly List<string> excludedProjects = new() { "Pause", "Feierabend" };
-
-    private static string? dataPath;
 
     private static void AddOrUpdateSummaryObject(List<SummaryObject> summaryObjects, string summaryObjectName, TimeSpan duration)
     {
@@ -24,70 +23,75 @@ namespace ArbeitszeitBericht.Services
       }
     }
 
-    public static bool ProcessDataPath(string path)
+    public static bool FileExists(string filePath)
     {
-      if (!Directory.Exists(path))
-      {
-        return false;
-      }
-
-      dataPath = path;
-      Log.Information($"Datenpfad: {dataPath}");
-      return true;
+      return File.Exists(filePath);
     }
 
-    public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries) ReadDailyFilesInRange(DateTime fromDate, DateTime toDate)
+    public static string GetFileName(string filePath)
     {
-      List<SummaryObject> dailySummaries = new();
-      List<SummaryObject> projectSummaries = new();
-
-      for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
-      {
-
-        string filePath = Path.Combine(dataPath!, TimeHelper.FormatFileName(date));
-
-        if (!File.Exists(filePath))
-        {
-          continue;
-        }
-
-        Log.Debug($"Lese Datei: {filePath}");
-
-        string[] lines = File.ReadAllLines(filePath);
-
-        TimeSpan dailyTotal = ReadDataFromLines(lines, projectSummaries);
-
-        dailySummaries.Add(new SummaryObject(date.ToString("ddd dd.MM.yyyy"), dailyTotal));
-      }
-
-      return (dailySummaries, projectSummaries);
+      return Path.GetFileName(filePath);
     }
 
-    public static TimeSpan ReadDataFromLines(string[] lines, List<SummaryObject> projectSummaries)
+    public static string[] ReadAllLines(string filePath)
+    {
+      return File.ReadAllLines(filePath);
+    }
+
+    public static TimeSpan ReadProjectsFromFile(string filePath, List<SummaryObject> projectSummaries, string searchProject, DateTime fileDate)
+    {
+      if (!File.Exists(filePath))
+      {
+        return TimeSpan.Zero;
+      }
+
+      Log.Debug($"Lese Datei: {filePath}");
+
+      string[] lines = File.ReadAllLines(filePath);
+
+      TimeSpan totalTime = ReadProjectsFromLines(lines, projectSummaries, searchProject, fileDate);
+
+      return totalTime;
+    }
+
+    public static TimeSpan ReadProjectsFromLines(string[] lines, List<SummaryObject> projectSummaries, string search = "", DateTime fileDate = default)
     {
       TimeSpan dailyTotal = TimeSpan.Zero;
       TimeSpan previousTime = TimeSpan.Zero;
       string previousName = string.Empty;
 
-      foreach (string line in lines.Skip(1))
+      foreach (string line in lines)
       {
-        if (line.Length < 4)
+        if (line.Length < 4 || !TimeSpan.TryParseExact(line.Substring(0, 4), "hhmm", null, out var currentTime))
         {
+          Log.Warning($"Die folgende Zeile enthielt kein gültiges Zeitformat: {line}");
           continue;
         }
 
-        var currentTime = TimeSpan.ParseExact(line.Substring(0, 4), "hhmm", null);
         string currentName = line.Length > 5 ? line.Substring(5).Trim() : string.Empty;
 
         if (previousTime != TimeSpan.Zero)
         {
           var duration = currentTime - previousTime;
 
-          if (!string.IsNullOrEmpty(previousName) && !excludedProjects.Contains(previousName))
+          if (!string.IsNullOrEmpty(previousName)
+              && !excludedProjects.Contains(previousName))
           {
-            dailyTotal += duration;
 
-            AddOrUpdateSummaryObject(projectSummaries, previousName, duration);
+            if (String.IsNullOrEmpty(search))
+            {
+              dailyTotal += duration;
+              AddOrUpdateSummaryObject(projectSummaries, previousName, duration);
+            }
+            else
+            {
+              if (search == previousName)
+              {
+                dailyTotal += duration;
+                AddOrUpdateSummaryObject(projectSummaries, "Gesamt", duration);
+                AddOrUpdateSummaryObject(projectSummaries, fileDate.ToString("ddd dd.MM.yyyy"), duration);
+              }
+            }
           }
         }
 
@@ -98,47 +102,25 @@ namespace ArbeitszeitBericht.Services
       return dailyTotal;
     }
 
-    public static List<SummaryObject> SearchForProject(string searchName, DateTime startDate, DateTime endDate)
+    public static bool ValidatePath(string folderPath)
     {
-      List<SummaryObject> matches = new();
-      for (DateTime date = startDate; date <= endDate; date = date.AddDays(1))
+      return Directory.Exists(folderPath);
+    }
+
+    public static bool WriteToFile(string filePath, string[] lines)
+    {
+      try
       {
-        TimeSpan previousTime = TimeSpan.Zero;
-        string previousName = string.Empty;
-
-        string filePath = Path.Combine(dataPath!, TimeHelper.FormatFileName(date));
-
-        if (!File.Exists(filePath))
-        {
-          continue;
-        }
-
-        string[] lines = File.ReadAllLines(filePath);
-        string dateString = date.ToString("ddd dd.MM.yyyy");
-
-        foreach (string line in lines.Skip(1))
-        {
-          if (line.Length < 4)
-          {
-            continue;
-          }
-
-          var currentTime = TimeSpan.ParseExact(line.Substring(0, 4), "hhmm", null);
-          string currentName = line.Length > 5 ? line.Substring(5).Trim() : string.Empty;
-
-          if (previousName == searchName)
-          {
-            var duration = currentTime - previousTime;
-
-            AddOrUpdateSummaryObject(matches, dateString, duration);
-          }
-
-          previousTime = currentTime;
-          previousName = currentName;
-        }
+        Log.Debug($"Datei {filePath} erfolgreich geschrieben.");
+        File.WriteAllLines(filePath, lines);
+      }
+      catch (Exception ex)
+      {
+        Log.Error($"Fehler beim Schreiben der Datei: {filePath}\n\nDetails:\n{ex.Message}");
+        return false;
       }
 
-      return matches;
+      return true;
     }
   }
 }

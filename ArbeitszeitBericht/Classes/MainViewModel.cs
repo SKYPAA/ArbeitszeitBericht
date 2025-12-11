@@ -1,10 +1,11 @@
 ﻿using ArbeitszeitBericht.Daten;
+using ArbeitszeitBericht.Helpers;
 using ArbeitszeitBericht.Services;
 using System.Data;
 
 namespace ArbeitszeitBericht.Classes
 {
-  public static class Utils
+  public static class MainViewModel
   {
     public static string FormatTimeSpan(TimeSpan timeSpan)
     {
@@ -16,24 +17,29 @@ namespace ArbeitszeitBericht.Classes
       return TimeHelper.ChangePeriodUsingDateTime(selectedPreset, previousDate, prevOrNext);
     }
 
-    public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries) ReadDailyFilesInRange(DateTime fromDate, DateTime toDate)
+    public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries) ReadFilesInRange(string path, DateTime fromDate, DateTime toDate, string searchProject = "")
     {
-      return FileService.ReadDailyFilesInRange(fromDate, toDate);
+      List<SummaryObject> dailySummaries = new();
+      List<SummaryObject> projectSummaries = new();
+
+      for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
+      {
+        string filePath = Path.Combine(path, TimeHelper.FormatFileName(date));
+
+        TimeSpan dailyTotal = FileService.ReadProjectsFromFile(filePath, projectSummaries, searchProject, date);
+
+        if (dailyTotal > TimeSpan.Zero)
+        {
+          dailySummaries.Add(new SummaryObject(date.ToString("ddd dd.MM.yyyy"), dailyTotal));
+        }
+      }
+
+      return (dailySummaries, projectSummaries);
     }
 
-    public static TimeSpan ReadDataFromLines(string[] lines, List<SummaryObject> projectSummaries)
+    public static bool ValidatePath(string path)
     {
-      return FileService.ReadDataFromLines(lines, projectSummaries);
-    }
-
-    public static bool ProcessDataPath(string path)
-    {
-      return FileService.ProcessDataPath(path);
-    }
-
-    public static List<SummaryObject> SearchForProject(string searchName, DateTime startDate, DateTime endDate)
-    {
-      return FileService.SearchForProject(searchName, startDate, endDate);
+      return FileService.ValidatePath(path);
     }
 
     public static DataTable ToDataTable(IEnumerable<SummaryObject> items)

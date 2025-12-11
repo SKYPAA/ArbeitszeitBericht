@@ -10,6 +10,11 @@ namespace ArbeitszeitBericht.Services
     private static readonly string logDirectoryPath = Path.Combine(AppContext.BaseDirectory, "Logs");
     private static readonly string logFilePath = Path.Combine(logDirectoryPath, $"log.txt");
 
+    public static string GetCurrentLogPath()
+    {
+      return logFilePath;
+    }
+
     public static void InitializeLogger(Action<string>? writeToControl = null)
     {
       Directory.CreateDirectory(logDirectoryPath);

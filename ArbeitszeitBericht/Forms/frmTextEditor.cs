@@ -1,6 +1,6 @@
 ﻿using ArbeitszeitBericht.Classes;
 using ArbeitszeitBericht.Daten;
-using ArbeitszeitBericht.Services;
+using ArbeitszeitBericht.Helpers;
 
 namespace ArbeitszeitBericht.Forms
 {
@@ -20,9 +20,28 @@ namespace ArbeitszeitBericht.Forms
 
     public frmTextEditor(string filePath)
     {
-      this.filePath = filePath;
       this.Init();
-      this.OpenFile(this.filePath);
+      this.OpenFile(filePath);
+    }
+
+    private void CloseFile()
+    {
+      if (!this.IsFileSaved())
+      {
+        DialogResult dialogResult = MessageBox.Show("Möchten Sie die Änderungen speichern?", "Ungespeicherte Änderungen", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
+        switch (dialogResult)
+        {
+          case DialogResult.Yes:
+            this.Save();
+            break;
+          case DialogResult.Cancel:
+            return;
+        }
+      }
+
+      this.richTextBox1.Text = String.Empty;
+      this.filePath = String.Empty;
+      this.userControlOverviews.DirectoryPath = String.Empty;
     }
 
     private void Init()
@@ -41,7 +60,7 @@ namespace ArbeitszeitBericht.Forms
         return false;
       }
 
-      return String.Equals(File.ReadAllText(this.filePath), this.richTextBox1.Text);
+      return File.ReadAllLines(filePath).SequenceEqual(richTextBox1.Lines);
     }
 
     private void NewFile()
@@ -51,58 +70,44 @@ namespace ArbeitszeitBericht.Forms
       this.formTitle = "Neu";
     }
 
-    private async void OpenFile(string filePath)
+    private void OpenFile(string filePath)
     {
-      if (File.Exists(filePath))
+      this.Enabled = false;
+      this.filePath = filePath;
+      this.userControlOverviews.DirectoryPath = Path.GetDirectoryName(this.filePath);
+
+      this.richTextBox1.Lines = TextEditorViewModel.ReadAllLines(this.filePath);
+      this.formTitle = TextEditorViewModel.GetFileName(this.filePath);
+
+      this.Enabled = true;
+    }
+
+    private void Save()
+    {
+      if (TextEditorViewModel.FileExists(this.filePath))
       {
-        this.Enabled = false;
-
-        string fileText = await File.ReadAllTextAsync(filePath);
-        this.richTextBox1.Text = fileText;
-        this.filePath = filePath;
-        this.formTitle = Path.GetFileName(filePath);
-
-        this.Enabled = true;
+        this.WriteToFile();
       }
       else
       {
-        MessageBox.Show($"Es existiert keine Datei unter folgendem Dateipfad: {filePath}", "Ungültiger Dateipfad", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        this.SaveAs();
       }
     }
 
-    private void SaveFile()
-    {
-      File.WriteAllText(this.filePath, this.richTextBox1.Text);
-
-      this.formTitle = Path.GetFileName(filePath);
-      this.Text = this.formTitle + " - gespeichert";
-    }
-
-    private void SaveFileAs()
+    private void SaveAs()
     {
       this.SaveFileDialog.FileName = TimeHelper.FormatFileName(DateTime.Today);
-      this.SaveFileDialog.Filter = "*.txt";
-      this.DialogResult = this.SaveFileDialog.ShowDialog();
-      if (this.DialogResult == DialogResult.OK)
+      this.SaveFileDialog.Filter = "Textdateien (*.txt)|*.txt";
+
+      if (this.SaveFileDialog.ShowDialog() == DialogResult.OK)
       {
         this.filePath = this.SaveFileDialog.FileName;
-        this.SaveFile();
+        this.WriteToFile();
       }
     }
 
-    private void PreviewTimer_Tick(object sender, EventArgs e)
+    private void UpdateFormText()
     {
-      this.previewTimer.Stop();
-
-      List<SummaryObject> dailySummaries = new();
-      List<SummaryObject> projectSummaries = new();
-
-      TimeSpan dailyTotal = Utils.ReadDataFromLines(this.richTextBox1.Lines, projectSummaries);
-      dailySummaries.Add(new SummaryObject("", dailyTotal));
-
-      this.userControlOverviews.BindDailySummaries(dailySummaries);
-      this.userControlOverviews.BindProjectSummaries(projectSummaries);
-
       this.Text = this.formTitle;
 
       if (this.IsFileSaved())
@@ -115,6 +120,36 @@ namespace ArbeitszeitBericht.Forms
       }
     }
 
+    private void WriteToFile()
+    {
+      if (TextEditorViewModel.WriteToFile(filePath, this.richTextBox1.Lines))
+      {
+        this.formTitle = TextEditorViewModel.GetFileName(this.filePath);
+      }
+      else
+      {
+        MessageBox.Show($"Beim Speichern der Datei ist ein Fehler aufgetreten. Siehe Log für Details: {Services.LoggingService.GetCurrentLogPath}",
+                        "Fehler",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+      }
+    }
+
+    private void PreviewTimer_Tick(object sender, EventArgs e)
+    {
+      this.previewTimer.Stop();
+
+      List<SummaryObject> projectSummaries = new();
+      List<SummaryObject> dailySummaries = new();
+
+      TextEditorViewModel.CreateOverviewTables(this.richTextBox1.Lines, projectSummaries, dailySummaries, this.filePath);
+
+      this.userControlOverviews.BindProjectSummaries(projectSummaries);
+      this.userControlOverviews.BindDailySummaries(dailySummaries);
+
+      this.UpdateFormText();
+    }
+
     private void RichTextBox1_TextChanged(object sender, EventArgs e)
     {
       this.previewTimer.Stop();
@@ -123,24 +158,13 @@ namespace ArbeitszeitBericht.Forms
 
     private void ToolStripMenuItemClose_Click(object sender, EventArgs e)
     {
-      if (!this.IsFileSaved())
-      {
-        DialogResult dialogResult = MessageBox.Show("Möchten Sie die Änderungen speichern?", "Ungespeicherte Änderungen", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
-        switch (dialogResult)
-        {
-          case DialogResult.Yes:
-            this.SaveFile();
-            break;
-          case DialogResult.Cancel:
-            return;
-        }
-      }
-
+      this.CloseFile();
       this.Close();
     }
 
     private void ToolStripMenuItemNew_Click(object sender, EventArgs e)
     {
+      this.CloseFile();
       this.NewFile();
     }
 
@@ -149,30 +173,23 @@ namespace ArbeitszeitBericht.Forms
       DialogResult result = this.OpenFileDialog.ShowDialog();
       if (result == DialogResult.OK)
       {
+        this.CloseFile();
         this.OpenFile(this.OpenFileDialog.FileName);
       }
     }
 
     private void ToolStripMenuItemSave_Click(object sender, EventArgs e)
     {
-      if (this.IsFileSaved())
+      if (!this.IsFileSaved())
       {
-        return;
-      }
-
-      if (File.Exists(this.filePath))
-      {
-        this.SaveFile();
-      }
-      else
-      {
-        this.SaveFileAs();
+        this.Save();
+        this.UpdateFormText();
       }
     }
 
     private void ToolStripMenuItemSaveAs_Click(object sender, EventArgs e)
     {
-      this.SaveFileAs();
+      this.SaveAs();
     }
   }
 }

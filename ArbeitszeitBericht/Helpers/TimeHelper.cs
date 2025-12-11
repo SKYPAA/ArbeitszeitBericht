@@ -1,6 +1,6 @@
 ﻿using ArbeitszeitBericht.Daten;
 
-namespace ArbeitszeitBericht.Services
+namespace ArbeitszeitBericht.Helpers
 {
   public static class TimeHelper
   {

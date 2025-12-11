@@ -10,7 +10,7 @@ namespace ArbeitszeitBericht.Forms
       this.InitializeComponent();
       this.Text = projectName;
 
-      this.DataGridViewMatches.DataSource = Utils.ToDataTable(matches);
+      this.DataGridViewMatches.DataSource = MainViewModel.ToDataTable(matches);
       this.DataGridViewMatches.Columns["Duration"].Visible = false;
 
       this.Show();
