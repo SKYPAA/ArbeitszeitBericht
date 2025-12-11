@@ -4,15 +4,23 @@ Das einfache Tool zur kurzen Dokumentation von Arbeitszeiten
 Dieses Projekt ist eher ein Hobbyprojekt, als etwas Ernstes und wird daher nur Updates erhalten, wenn ich gerade Zeit und Lust habe
 
 ## Funktionen
+### Übersicht
 - Auswerten der Arbeitszeiten
 - Anzeigen der Arbeitszeiten pro Tag / pro Projekt duch Doppelklick auf den Tag / das Projekt
+- 
 <img width="788" height="1140" alt="grafik" src="https://github.com/user-attachments/assets/2678e8f2-04ee-4408-b4c3-14a9c9f890e7" />
+
+### Integrierter Text Editor
+- Die Anwendung verfügt nun über einen eigenen Text-Editor mit einer Vorschau auf der rechten Seite.
+- Die Mini-Übersichten, die durch Doppelklick aufgerufen werden können, funktionieren natürlich nur, wenn die Datei bereits gespeichert ist oder war.
+
+<img width="1033" height="480" alt="Screenshot 2025-12-11 114825" src="https://github.com/user-attachments/assets/943992aa-4d54-4a12-a986-c1b14b9b688d" />
 
 ## Verwendung
 Die Arbeitszeiten einfach in Txt-Dateien schreiben und dabei auf folgendes Format achten:
 Der Name der Datei muss dem Format yyyyMMdd_AZ entsprechen, also z.B. 20251106_AZ.
 ```txt
-[Name der Datei (Diese Zeile kann auch leer gelassen werden. Der Windows Editor benennt Txt-Dateien jedoch automatisch nach dem Text in der ersten Zeile, also ist es ganz praktisch, hier den Namen der Datei hinzuschreiben, anstatt die Dateien manuell zu benennen)]
+[Startzeit in hhmm] [Projektname]
 [Startzeit in hhmm] [Projektname]
 [Startzeit in hhmm] [Projektname]
 ...
@@ -21,7 +29,7 @@ Dabei ist die Endzeit eines Projekts immer die Startzeit des nächsten Projekts.
 Es gibt aktuell zwei Platzhalter, deren Zeiten **nicht** zur Gesamtzeit gerechnet werden:
 "Pause" und "Feierabend" (Siehe [Beispiele](#beispiele)).
 
-Danach noch den Ordner auwählen, in dem die Arbeitszeit Text-Dateien liegen.
+Danach noch den Ordner auswählen, in dem die Arbeitszeit Text-Dateien liegen.
 
 Nun kann im linken Dropdown Menü der Zeitraum ausgewählt werden:
 <img width="168" height="161" alt="grafik" src="https://github.com/user-attachments/assets/a231b7ba-9e08-4137-94e7-04cbcaf2426e" />
@@ -30,7 +38,6 @@ Es wird immer der aktuelle Tag / die aktuelle Woche / der aktuelle Monat oder da
 
 ### Beispiele
 ```txt
-19700101_AZ
 0800 Arbeitszeiten eintragen
 0815 Beispielprojekt 1
 0900 Daily
@@ -42,7 +49,6 @@ Es wird immer der aktuelle Tag / die aktuelle Woche / der aktuelle Monat oder da
 Hier zählt die Zeit von 12:30 bis 13:00 Uhr **nicht** als Arbeitszeit, wodurch die Gesamtzeit für den 01.01.1970 8:30 h beträgt.
 
 ```txt
-19700102_AZ
 0800 Arbeitszeiten eintragen
 0815 Beispielprojekt 3
 0900 Daily
