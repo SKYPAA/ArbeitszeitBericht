@@ -2,6 +2,6 @@
 {
   public class Const
   {
-    public const string Version = "v 1.1.0-pre1";
+    public const string Version = "v 1.1.0";
   }
 }
