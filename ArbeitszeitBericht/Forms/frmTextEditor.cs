@@ -24,7 +24,7 @@ namespace ArbeitszeitBericht.Forms
       this.OpenFile(filePath);
     }
 
-    private void CloseFile()
+    private bool CloseFile()
     {
       if (!this.IsFileSaved())
       {
@@ -35,13 +35,15 @@ namespace ArbeitszeitBericht.Forms
             this.Save();
             break;
           case DialogResult.Cancel:
-            return;
+            return false;
         }
       }
 
       this.richTextBox1.Text = String.Empty;
       this.filePath = String.Empty;
-      this.userControlOverviews.DirectoryPath = String.Empty;
+      this.userControlOverviews.DirectoryPath = null;
+
+      return true;
     }
 
     private void Init()
@@ -158,22 +160,25 @@ namespace ArbeitszeitBericht.Forms
 
     private void ToolStripMenuItemClose_Click(object sender, EventArgs e)
     {
-      this.CloseFile();
-      this.Close();
+      if (this.CloseFile())
+      {
+        this.Close();
+      }
     }
 
     private void ToolStripMenuItemNew_Click(object sender, EventArgs e)
     {
-      this.CloseFile();
-      this.NewFile();
+      if (this.CloseFile())
+      {
+        this.NewFile();
+      }
     }
 
     private void ToolStripMenuItemOpen_Click(object sender, EventArgs e)
     {
       DialogResult result = this.OpenFileDialog.ShowDialog();
-      if (result == DialogResult.OK)
+      if (result == DialogResult.OK && this.CloseFile())
       {
-        this.CloseFile();
         this.OpenFile(this.OpenFileDialog.FileName);
       }
     }

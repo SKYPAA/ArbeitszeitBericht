@@ -4,15 +4,22 @@ using Serilog;
 
 namespace ArbeitszeitBericht.Classes
 {
-  public class TextEditorViewModel
+  public static class TextEditorViewModel
   {
     public static TimeSpan CreateOverviewTables(string[] lines, List<SummaryObject> projectSummaries, List<SummaryObject> dailySummaries, string filePath)
     {
       TimeSpan dailyTotal = FileService.ReadProjectsFromLines(lines, projectSummaries);
-      var date = DateTime.ParseExact(Path.GetFileName(filePath).Substring(0, 8), "yyyyMMdd", null);
-      dailySummaries.Add(new SummaryObject(date.ToString("ddd dd.MM.yyyy") ?? String.Empty, dailyTotal));
+      if (!String.IsNullOrEmpty(filePath))
+      {
+        DateTime fileDate = DateTime.ParseExact(FileService.GetFileName(filePath).Substring(0, 8), "yyyyMMdd", null);
+        dailySummaries.Add(new SummaryObject(fileDate.ToString("ddd dd.MM.yyyy"), dailyTotal));
+      }
+      else
+      {
+        dailySummaries.Add(new SummaryObject(String.Empty, dailyTotal));
+      }
 
-      return dailyTotal;
+        return dailyTotal;
     }
 
     public static bool FileExists(string filePath)

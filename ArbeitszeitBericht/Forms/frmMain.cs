@@ -2,7 +2,9 @@ using ArbeitszeitBericht.Classes;
 using ArbeitszeitBericht.Daten;
 using ArbeitszeitBericht.Forms;
 using ArbeitszeitBericht.Services;
+using Serilog;
 using Serilog.Events;
+using System.Diagnostics;
 
 namespace ArbeitszeitBericht
 {
@@ -76,6 +78,9 @@ namespace ArbeitszeitBericht
         return;
       }
 
+      Stopwatch stopwatch = new();
+      stopwatch.Start();
+
       var (dailySummaries, projectSummaries) = MainViewModel.ReadFilesInRange(path, fromDate, toDate);
 
       TimeSpan totalTime = dailySummaries.Aggregate(TimeSpan.Zero, (sum, day) => sum + day.Duration);
@@ -85,6 +90,9 @@ namespace ArbeitszeitBericht
         MessageBox.Show("Keine Arbeitszeiten im ausgewählten Zeitraum gefunden.", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
         return;
       }
+
+      stopwatch.Stop();
+      Log.Debug($"Übersicht erzeugen dauerte {stopwatch.ElapsedMilliseconds} ms");
 
       this.UpdateSummaryLabels(totalTime, dailySummaries.Count);
       this.userControlOverviews.BindDailySummaries(dailySummaries);
@@ -108,6 +116,7 @@ namespace ArbeitszeitBericht
 
     private void ButtonCreateOverview_Click(object sender, EventArgs e)
     {
+      this.ButtonCreateOverview.Enabled = false;
       string path = this.TextBoxDataPath.Text;
       if (!MainViewModel.ValidatePath(path))
       {
@@ -116,6 +125,7 @@ namespace ArbeitszeitBericht
       }
 
       this.ReadDataFromDateRange(path);
+      this.ButtonCreateOverview.Enabled = true;
     }
 
     private void ButtonNextPeriod_Click(object sender, EventArgs e)

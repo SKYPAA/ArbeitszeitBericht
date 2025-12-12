@@ -62,6 +62,11 @@ namespace ArbeitszeitBericht.Services
 
       foreach (string line in lines)
       {
+        if (String.IsNullOrEmpty(line))
+        {
+          continue;
+        }
+
         if (line.Length < 4 || !TimeSpan.TryParseExact(line.Substring(0, 4), "hhmm", null, out var currentTime))
         {
           Log.Warning($"Die folgende Zeile enthielt kein gültiges Zeitformat: {line}");

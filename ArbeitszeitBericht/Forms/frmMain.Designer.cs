@@ -326,16 +326,16 @@ namespace ArbeitszeitBericht
       this.userControlOverviews.Dock = DockStyle.Fill;
       this.userControlOverviews.Location = new Point(0, 0);
       this.userControlOverviews.Name = "userControlOverviews";
-      this.userControlOverviews.Size = new Size(547, 436);
+      this.userControlOverviews.Size = new Size(547, 438);
       this.userControlOverviews.TabIndex = 0;
       // 
       // panel1
       // 
       this.panel1.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
       this.panel1.Controls.Add(this.userControlOverviews);
-      this.panel1.Location = new Point(175, 63);
+      this.panel1.Location = new Point(175, 61);
       this.panel1.Name = "panel1";
-      this.panel1.Size = new Size(547, 436);
+      this.panel1.Size = new Size(547, 438);
       this.panel1.TabIndex = 23;
       // 
       // frmMain

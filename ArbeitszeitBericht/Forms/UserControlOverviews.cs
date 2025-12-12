@@ -53,7 +53,7 @@ namespace ArbeitszeitBericht.Forms
         return;
       }
 
-      DateTime date = DateTime.Parse(this.DataGridViewDaily.Rows[e.RowIndex].Cells[0].Value.ToString() ?? "");
+      DateTime date = DateTime.Parse(this.DataGridViewDaily.Rows[e.RowIndex].Cells[0].Value.ToString()!);
 
       var (_, projects) = MainViewModel.ReadFilesInRange(this.DirectoryPath, date, date);
 
