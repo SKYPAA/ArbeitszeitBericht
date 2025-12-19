@@ -1,12 +1,11 @@
-﻿using ArbeitszeitBericht.Daten;
-using ArbeitszeitBericht.Helpers;
+﻿using ArbeitszeitBericht.Models;
 using Serilog;
 
 namespace ArbeitszeitBericht.Services
 {
   public static class FileService
   {
-    private static readonly List<string> excludedProjects = new() { "Pause", "Feierabend" };
+    private static readonly List<string> excludedProjects = ["Pause", "Feierabend"];
 
     private static void AddOrUpdateSummaryObject(List<SummaryObject> summaryObjects, string summaryObjectName, TimeSpan duration)
     {
@@ -14,12 +13,12 @@ namespace ArbeitszeitBericht.Services
       if (matchingSummaryObject is not null)
       {
         matchingSummaryObject.Duration += duration;
-        Log.Debug($"Aktualisiert: (+{TimeHelper.FormatTimeSpan(duration)}) (\u03A3{TimeHelper.FormatTimeSpan(matchingSummaryObject.Duration)}) {summaryObjectName}");
+        //Log.Debug($"Aktualisiert: (+{TimeHelper.FormatTimeSpan(duration)}) (\u03A3{TimeHelper.FormatTimeSpan(matchingSummaryObject.Duration)}) {summaryObjectName}");
       }
       else
       {
         summaryObjects.Add(new SummaryObject(summaryObjectName, duration));
-        Log.Debug($"Neu: ({TimeHelper.FormatTimeSpan(duration)}) {summaryObjectName}");
+        //Log.Debug($"Neu: ({TimeHelper.FormatTimeSpan(duration)}) {summaryObjectName}");
       }
     }
 
@@ -33,7 +32,12 @@ namespace ArbeitszeitBericht.Services
       return Path.GetFileName(filePath);
     }
 
-    public static string[] ReadAllLines(string filePath)
+    public static string GetDirectoryName(string filePath)
+    {
+      return Path.GetDirectoryName(filePath) ?? "";
+    }
+
+    public static string[] ReadAllLinesFromFile(string filePath)
     {
       return File.ReadAllLines(filePath);
     }
@@ -62,18 +66,18 @@ namespace ArbeitszeitBericht.Services
 
       foreach (string line in lines)
       {
-        if (String.IsNullOrEmpty(line))
+        if (string.IsNullOrEmpty(line))
         {
           continue;
         }
 
-        if (line.Length < 4 || !TimeSpan.TryParseExact(line.Substring(0, 4), "hhmm", null, out var currentTime))
+        if (line.Length < 4 || !TimeSpan.TryParseExact(line[..4], "hhmm", null, out var currentTime))
         {
           Log.Warning($"Die folgende Zeile enthielt kein gültiges Zeitformat: {line}");
           continue;
         }
 
-        string currentName = line.Length > 5 ? line.Substring(5).Trim() : string.Empty;
+        string currentName = line.Length > 5 ? line[5..].Trim() : string.Empty;
 
         if (previousTime != TimeSpan.Zero)
         {
@@ -83,7 +87,7 @@ namespace ArbeitszeitBericht.Services
               && !excludedProjects.Contains(previousName))
           {
 
-            if (String.IsNullOrEmpty(search))
+            if (string.IsNullOrEmpty(search))
             {
               dailyTotal += duration;
               AddOrUpdateSummaryObject(projectSummaries, previousName, duration);
@@ -107,9 +111,9 @@ namespace ArbeitszeitBericht.Services
       return dailyTotal;
     }
 
-    public static bool ValidatePath(string folderPath)
+    public static bool DirectoryExists(string directoryPath)
     {
-      return Directory.Exists(folderPath);
+      return Directory.Exists(directoryPath);
     }
 
     public static void WriteToFile(string filePath, string[] lines)

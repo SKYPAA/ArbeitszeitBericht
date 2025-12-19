@@ -2,7 +2,7 @@
 
 namespace ArbeitszeitBericht
 {
-  public partial class frmMain
+  public partial class MainView
   {
     /// <summary>
     ///  Required designer variable.
@@ -30,7 +30,7 @@ namespace ArbeitszeitBericht
     /// </summary>
     private void InitializeComponent()
     {
-      var resources = new System.ComponentModel.ComponentResourceManager(typeof(frmMain));
+      var resources = new System.ComponentModel.ComponentResourceManager(typeof(MainView));
       this.DateTimePickerFromDate = new DateTimePicker();
       this.label1 = new Label();
       this.label2 = new Label();
@@ -42,6 +42,7 @@ namespace ArbeitszeitBericht
       this.ButtonPreviousPeriod = new Button();
       this.ButtonNextPeriod = new Button();
       this.GroupBoxSettings = new GroupBox();
+      this.tableLayoutPanel1 = new TableLayoutPanel();
       this.ButtonSelectPath = new Button();
       this.GroupBoxSummary = new GroupBox();
       this.FolderBrowserDialog = new FolderBrowserDialog();
@@ -57,14 +58,20 @@ namespace ArbeitszeitBericht
       this.ToolStripMenuItemViewLog = new ToolStripMenuItem();
       this.ToolStripDropDownButtonHelp = new ToolStripDropDownButton();
       this.ToolStripMenuItemAbout = new ToolStripMenuItem();
+      this.ToolStripButtonPin = new ToolStripButton();
       this.RichTextBoxLog = new RichTextBox();
       this.OpenFileDialog = new OpenFileDialog();
       this.userControlOverviews = new UserControlOverviews();
       this.panel1 = new Panel();
+      this.panel2 = new Panel();
+      this.GroupBoxLog = new GroupBox();
       this.GroupBoxSettings.SuspendLayout();
+      this.tableLayoutPanel1.SuspendLayout();
       this.GroupBoxSummary.SuspendLayout();
       this.ToolStrip.SuspendLayout();
       this.panel1.SuspendLayout();
+      this.panel2.SuspendLayout();
+      this.GroupBoxLog.SuspendLayout();
       this.SuspendLayout();
       // 
       // DateTimePickerFromDate
@@ -73,7 +80,7 @@ namespace ArbeitszeitBericht
       this.DateTimePickerFromDate.Format = DateTimePickerFormat.Short;
       this.DateTimePickerFromDate.Location = new Point(53, 43);
       this.DateTimePickerFromDate.Name = "DateTimePickerFromDate";
-      this.DateTimePickerFromDate.Size = new Size(101, 23);
+      this.DateTimePickerFromDate.Size = new Size(100, 23);
       this.DateTimePickerFromDate.TabIndex = 1;
       // 
       // label1
@@ -100,7 +107,7 @@ namespace ArbeitszeitBericht
       this.DateTimePickerToDate.Format = DateTimePickerFormat.Short;
       this.DateTimePickerToDate.Location = new Point(53, 69);
       this.DateTimePickerToDate.Name = "DateTimePickerToDate";
-      this.DateTimePickerToDate.Size = new Size(101, 23);
+      this.DateTimePickerToDate.Size = new Size(100, 23);
       this.DateTimePickerToDate.TabIndex = 2;
       // 
       // label3
@@ -125,10 +132,10 @@ namespace ArbeitszeitBericht
       // 
       // ButtonCreateOverview
       // 
-      this.ButtonCreateOverview.Location = new Point(15, 192);
+      this.ButtonCreateOverview.Location = new Point(10, 133);
       this.ButtonCreateOverview.Name = "ButtonCreateOverview";
       this.ButtonCreateOverview.Size = new Size(149, 23);
-      this.ButtonCreateOverview.TabIndex = 5;
+      this.ButtonCreateOverview.TabIndex = 1;
       this.ButtonCreateOverview.Text = "Übersicht erstellen";
       this.ButtonCreateOverview.UseVisualStyleBackColor = true;
       this.ButtonCreateOverview.Click += this.ButtonCreateOverview_Click;
@@ -144,42 +151,61 @@ namespace ArbeitszeitBericht
       // 
       // ButtonPreviousPeriod
       // 
-      this.ButtonPreviousPeriod.Location = new Point(5, 96);
+      this.ButtonPreviousPeriod.Dock = DockStyle.Fill;
+      this.ButtonPreviousPeriod.Location = new Point(0, 0);
+      this.ButtonPreviousPeriod.Margin = new Padding(0, 0, 3, 0);
       this.ButtonPreviousPeriod.Name = "ButtonPreviousPeriod";
-      this.ButtonPreviousPeriod.Size = new Size(72, 23);
-      this.ButtonPreviousPeriod.TabIndex = 3;
+      this.ButtonPreviousPeriod.Size = new Size(70, 25);
+      this.ButtonPreviousPeriod.TabIndex = 0;
       this.ButtonPreviousPeriod.Text = "◀️";
       this.ButtonPreviousPeriod.UseVisualStyleBackColor = true;
       this.ButtonPreviousPeriod.Click += this.ButtonPreviousPeriod_Click;
       // 
       // ButtonNextPeriod
       // 
-      this.ButtonNextPeriod.Location = new Point(82, 96);
+      this.ButtonNextPeriod.Dock = DockStyle.Fill;
+      this.ButtonNextPeriod.Location = new Point(76, 0);
+      this.ButtonNextPeriod.Margin = new Padding(3, 0, 0, 0);
       this.ButtonNextPeriod.Name = "ButtonNextPeriod";
-      this.ButtonNextPeriod.Size = new Size(72, 23);
-      this.ButtonNextPeriod.TabIndex = 4;
+      this.ButtonNextPeriod.Size = new Size(71, 25);
+      this.ButtonNextPeriod.TabIndex = 1;
       this.ButtonNextPeriod.Text = "▶️";
       this.ButtonNextPeriod.UseVisualStyleBackColor = true;
       this.ButtonNextPeriod.Click += this.ButtonNextPeriod_Click;
       // 
       // GroupBoxSettings
       // 
+      this.GroupBoxSettings.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+      this.GroupBoxSettings.Controls.Add(this.tableLayoutPanel1);
       this.GroupBoxSettings.Controls.Add(this.label3);
       this.GroupBoxSettings.Controls.Add(this.ComboBoxPresets);
       this.GroupBoxSettings.Controls.Add(this.label2);
-      this.GroupBoxSettings.Controls.Add(this.ButtonNextPeriod);
       this.GroupBoxSettings.Controls.Add(this.DateTimePickerToDate);
       this.GroupBoxSettings.Controls.Add(this.DateTimePickerFromDate);
-      this.GroupBoxSettings.Controls.Add(this.ButtonPreviousPeriod);
       this.GroupBoxSettings.Controls.Add(this.label1);
-      this.GroupBoxSettings.Location = new Point(10, 63);
+      this.GroupBoxSettings.Location = new Point(5, 2);
       this.GroupBoxSettings.Margin = new Padding(3, 2, 3, 2);
       this.GroupBoxSettings.Name = "GroupBoxSettings";
       this.GroupBoxSettings.Padding = new Padding(3, 2, 3, 2);
-      this.GroupBoxSettings.Size = new Size(159, 124);
-      this.GroupBoxSettings.TabIndex = 18;
+      this.GroupBoxSettings.Size = new Size(159, 126);
+      this.GroupBoxSettings.TabIndex = 0;
       this.GroupBoxSettings.TabStop = false;
       this.GroupBoxSettings.Text = "Einstellungen";
+      // 
+      // tableLayoutPanel1
+      // 
+      this.tableLayoutPanel1.ColumnCount = 2;
+      this.tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+      this.tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+      this.tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 20F));
+      this.tableLayoutPanel1.Controls.Add(this.ButtonPreviousPeriod, 0, 0);
+      this.tableLayoutPanel1.Controls.Add(this.ButtonNextPeriod, 1, 0);
+      this.tableLayoutPanel1.Location = new Point(6, 98);
+      this.tableLayoutPanel1.Name = "tableLayoutPanel1";
+      this.tableLayoutPanel1.RowCount = 1;
+      this.tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+      this.tableLayoutPanel1.Size = new Size(147, 25);
+      this.tableLayoutPanel1.TabIndex = 3;
       // 
       // ButtonSelectPath
       // 
@@ -189,30 +215,30 @@ namespace ArbeitszeitBericht
       this.ButtonSelectPath.Location = new Point(699, 31);
       this.ButtonSelectPath.Name = "ButtonSelectPath";
       this.ButtonSelectPath.Size = new Size(23, 23);
-      this.ButtonSelectPath.TabIndex = 7;
+      this.ButtonSelectPath.TabIndex = 2;
       this.ButtonSelectPath.UseVisualStyleBackColor = true;
       this.ButtonSelectPath.Click += this.ButtonSelectPath_Click;
       // 
       // GroupBoxSummary
       // 
-      this.GroupBoxSummary.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+      this.GroupBoxSummary.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
       this.GroupBoxSummary.Controls.Add(this.LabelAdditionalInfo);
-      this.GroupBoxSummary.Location = new Point(10, 424);
+      this.GroupBoxSummary.Location = new Point(5, 361);
       this.GroupBoxSummary.Margin = new Padding(3, 2, 3, 2);
       this.GroupBoxSummary.Name = "GroupBoxSummary";
       this.GroupBoxSummary.Padding = new Padding(3, 2, 3, 2);
       this.GroupBoxSummary.Size = new Size(159, 75);
-      this.GroupBoxSummary.TabIndex = 19;
+      this.GroupBoxSummary.TabIndex = 3;
       this.GroupBoxSummary.TabStop = false;
       this.GroupBoxSummary.Text = "Zusammenfassung";
       // 
       // TextBoxDataPath
       // 
       this.TextBoxDataPath.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-      this.TextBoxDataPath.Location = new Point(175, 32);
+      this.TextBoxDataPath.Location = new Point(183, 32);
       this.TextBoxDataPath.Name = "TextBoxDataPath";
-      this.TextBoxDataPath.Size = new Size(518, 23);
-      this.TextBoxDataPath.TabIndex = 0;
+      this.TextBoxDataPath.Size = new Size(510, 23);
+      this.TextBoxDataPath.TabIndex = 1;
       // 
       // label4
       // 
@@ -225,28 +251,30 @@ namespace ArbeitszeitBericht
       // 
       // ToolStrip
       // 
-      this.ToolStrip.Items.AddRange(new ToolStripItem[] { this.ToolStripDropDownButtonFile, this.ToolStripDropDownButtonView, this.ToolStripDropDownButtonHelp });
+      this.ToolStrip.Items.AddRange(new ToolStripItem[] { this.ToolStripDropDownButtonFile, this.ToolStripDropDownButtonView, this.ToolStripDropDownButtonHelp, this.ToolStripButtonPin });
       this.ToolStrip.Location = new Point(0, 0);
       this.ToolStrip.Name = "ToolStrip";
       this.ToolStrip.Size = new Size(734, 25);
-      this.ToolStrip.TabIndex = 21;
+      this.ToolStrip.TabIndex = 0;
       this.ToolStrip.Text = "toolStrip1";
       // 
       // ToolStripDropDownButtonFile
       // 
+      this.ToolStripDropDownButtonFile.AutoToolTip = false;
       this.ToolStripDropDownButtonFile.DisplayStyle = ToolStripItemDisplayStyle.Text;
       this.ToolStripDropDownButtonFile.DropDownItems.AddRange(new ToolStripItem[] { this.ToolStripMenuItemNew, this.ToolStripMenuItemOpen, this.toolStripSeparator1, this.ToolStripMenuItemClose });
       this.ToolStripDropDownButtonFile.Image = (Image)resources.GetObject("ToolStripDropDownButtonFile.Image");
       this.ToolStripDropDownButtonFile.ImageTransparentColor = Color.Magenta;
       this.ToolStripDropDownButtonFile.Name = "ToolStripDropDownButtonFile";
-      this.ToolStripDropDownButtonFile.Size = new Size(47, 22);
+      this.ToolStripDropDownButtonFile.ShowDropDownArrow = false;
+      this.ToolStripDropDownButtonFile.Size = new Size(38, 22);
       this.ToolStripDropDownButtonFile.Text = "Datei";
       // 
       // ToolStripMenuItemNew
       // 
       this.ToolStripMenuItemNew.Name = "ToolStripMenuItemNew";
       this.ToolStripMenuItemNew.ShortcutKeys = Keys.Control | Keys.N;
-      this.ToolStripMenuItemNew.Size = new Size(165, 22);
+      this.ToolStripMenuItemNew.Size = new Size(180, 22);
       this.ToolStripMenuItemNew.Text = "Neu";
       this.ToolStripMenuItemNew.Click += this.ToolStripMenuItemNew_Click;
       // 
@@ -254,31 +282,33 @@ namespace ArbeitszeitBericht
       // 
       this.ToolStripMenuItemOpen.Name = "ToolStripMenuItemOpen";
       this.ToolStripMenuItemOpen.ShortcutKeys = Keys.Control | Keys.O;
-      this.ToolStripMenuItemOpen.Size = new Size(165, 22);
+      this.ToolStripMenuItemOpen.Size = new Size(180, 22);
       this.ToolStripMenuItemOpen.Text = "Öffnen...";
       this.ToolStripMenuItemOpen.Click += this.ToolStripMenuItemOpen_Click;
       // 
       // toolStripSeparator1
       // 
       this.toolStripSeparator1.Name = "toolStripSeparator1";
-      this.toolStripSeparator1.Size = new Size(162, 6);
+      this.toolStripSeparator1.Size = new Size(177, 6);
       // 
       // ToolStripMenuItemClose
       // 
       this.ToolStripMenuItemClose.Name = "ToolStripMenuItemClose";
       this.ToolStripMenuItemClose.ShortcutKeys = Keys.Alt | Keys.F4;
-      this.ToolStripMenuItemClose.Size = new Size(165, 22);
+      this.ToolStripMenuItemClose.Size = new Size(180, 22);
       this.ToolStripMenuItemClose.Text = "Beenden";
       this.ToolStripMenuItemClose.Click += this.ToolStripMenuItemClose_Click;
       // 
       // ToolStripDropDownButtonView
       // 
+      this.ToolStripDropDownButtonView.AutoToolTip = false;
       this.ToolStripDropDownButtonView.DisplayStyle = ToolStripItemDisplayStyle.Text;
       this.ToolStripDropDownButtonView.DropDownItems.AddRange(new ToolStripItem[] { this.ToolStripMenuItemViewLog });
       this.ToolStripDropDownButtonView.Image = (Image)resources.GetObject("ToolStripDropDownButtonView.Image");
       this.ToolStripDropDownButtonView.ImageTransparentColor = Color.Magenta;
       this.ToolStripDropDownButtonView.Name = "ToolStripDropDownButtonView";
-      this.ToolStripDropDownButtonView.Size = new Size(60, 22);
+      this.ToolStripDropDownButtonView.ShowDropDownArrow = false;
+      this.ToolStripDropDownButtonView.Size = new Size(51, 22);
       this.ToolStripDropDownButtonView.Text = "Ansicht";
       // 
       // ToolStripMenuItemViewLog
@@ -288,16 +318,18 @@ namespace ArbeitszeitBericht
       this.ToolStripMenuItemViewLog.ShortcutKeys = Keys.Control | Keys.L;
       this.ToolStripMenuItemViewLog.Size = new Size(136, 22);
       this.ToolStripMenuItemViewLog.Text = "Log";
-      this.ToolStripMenuItemViewLog.Click += this.ToolStripMenuItemViewLog_Click;
+      this.ToolStripMenuItemViewLog.CheckedChanged += this.ToolStripMenuItemViewLog_CheckedChanged;
       // 
       // ToolStripDropDownButtonHelp
       // 
+      this.ToolStripDropDownButtonHelp.AutoToolTip = false;
       this.ToolStripDropDownButtonHelp.DisplayStyle = ToolStripItemDisplayStyle.Text;
       this.ToolStripDropDownButtonHelp.DropDownItems.AddRange(new ToolStripItem[] { this.ToolStripMenuItemAbout });
       this.ToolStripDropDownButtonHelp.Image = (Image)resources.GetObject("ToolStripDropDownButtonHelp.Image");
       this.ToolStripDropDownButtonHelp.ImageTransparentColor = Color.Magenta;
       this.ToolStripDropDownButtonHelp.Name = "ToolStripDropDownButtonHelp";
-      this.ToolStripDropDownButtonHelp.Size = new Size(45, 22);
+      this.ToolStripDropDownButtonHelp.ShowDropDownArrow = false;
+      this.ToolStripDropDownButtonHelp.Size = new Size(36, 22);
       this.ToolStripDropDownButtonHelp.Text = "Hilfe";
       // 
       // ToolStripMenuItemAbout
@@ -308,16 +340,28 @@ namespace ArbeitszeitBericht
       this.ToolStripMenuItemAbout.Text = "Über ArbeitszeitBericht";
       this.ToolStripMenuItemAbout.Click += this.ToolStripMenuItemAbout_Click;
       // 
+      // ToolStripButtonPin
+      // 
+      this.ToolStripButtonPin.Alignment = ToolStripItemAlignment.Right;
+      this.ToolStripButtonPin.CheckOnClick = true;
+      this.ToolStripButtonPin.DisplayStyle = ToolStripItemDisplayStyle.Image;
+      this.ToolStripButtonPin.Image = Properties.Resources.pin;
+      this.ToolStripButtonPin.ImageTransparentColor = Color.Magenta;
+      this.ToolStripButtonPin.Name = "ToolStripButtonPin";
+      this.ToolStripButtonPin.Size = new Size(23, 22);
+      this.ToolStripButtonPin.Text = "Pin";
+      this.ToolStripButtonPin.ToolTipText = "Dieses Fenster im Vordergrund halten";
+      this.ToolStripButtonPin.CheckedChanged += this.ToolStripButtonPin_CheckedChanged;
+      // 
       // RichTextBoxLog
       // 
-      this.RichTextBoxLog.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
+      this.RichTextBoxLog.Dock = DockStyle.Fill;
       this.RichTextBoxLog.Font = new Font("Segoe UI", 9F);
-      this.RichTextBoxLog.Location = new Point(10, 221);
+      this.RichTextBoxLog.Location = new Point(3, 19);
       this.RichTextBoxLog.Name = "RichTextBoxLog";
       this.RichTextBoxLog.ReadOnly = true;
-      this.RichTextBoxLog.Size = new Size(159, 198);
-      this.RichTextBoxLog.TabIndex = 22;
-      this.RichTextBoxLog.TabStop = false;
+      this.RichTextBoxLog.Size = new Size(153, 172);
+      this.RichTextBoxLog.TabIndex = 0;
       this.RichTextBoxLog.Text = "";
       this.RichTextBoxLog.Visible = false;
       // 
@@ -326,41 +370,64 @@ namespace ArbeitszeitBericht
       this.userControlOverviews.Dock = DockStyle.Fill;
       this.userControlOverviews.Location = new Point(0, 0);
       this.userControlOverviews.Name = "userControlOverviews";
-      this.userControlOverviews.Size = new Size(547, 438);
-      this.userControlOverviews.TabIndex = 0;
+      this.userControlOverviews.Size = new Size(539, 438);
+      this.userControlOverviews.TabIndex = 4;
       // 
       // panel1
       // 
       this.panel1.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
       this.panel1.Controls.Add(this.userControlOverviews);
-      this.panel1.Location = new Point(175, 61);
+      this.panel1.Location = new Point(183, 61);
       this.panel1.Name = "panel1";
-      this.panel1.Size = new Size(547, 438);
+      this.panel1.Size = new Size(539, 438);
       this.panel1.TabIndex = 23;
       // 
-      // frmMain
+      // panel2
+      // 
+      this.panel2.Controls.Add(this.GroupBoxLog);
+      this.panel2.Controls.Add(this.GroupBoxSettings);
+      this.panel2.Controls.Add(this.ButtonCreateOverview);
+      this.panel2.Controls.Add(this.GroupBoxSummary);
+      this.panel2.Location = new Point(10, 61);
+      this.panel2.Name = "panel2";
+      this.panel2.Size = new Size(167, 438);
+      this.panel2.TabIndex = 3;
+      // 
+      // GroupBoxLog
+      // 
+      this.GroupBoxLog.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+      this.GroupBoxLog.Controls.Add(this.RichTextBoxLog);
+      this.GroupBoxLog.Location = new Point(5, 162);
+      this.GroupBoxLog.Name = "GroupBoxLog";
+      this.GroupBoxLog.Size = new Size(159, 194);
+      this.GroupBoxLog.TabIndex = 2;
+      this.GroupBoxLog.TabStop = false;
+      this.GroupBoxLog.Text = "Log";
+      // 
+      // MainView
       // 
       this.AutoScaleDimensions = new SizeF(7F, 15F);
       this.AutoScaleMode = AutoScaleMode.Font;
       this.ClientSize = new Size(734, 511);
+      this.Controls.Add(this.panel2);
       this.Controls.Add(this.panel1);
-      this.Controls.Add(this.RichTextBoxLog);
       this.Controls.Add(this.ToolStrip);
       this.Controls.Add(this.label4);
       this.Controls.Add(this.TextBoxDataPath);
       this.Controls.Add(this.ButtonSelectPath);
-      this.Controls.Add(this.GroupBoxSummary);
-      this.Controls.Add(this.GroupBoxSettings);
-      this.Controls.Add(this.ButtonCreateOverview);
       this.MinimumSize = new Size(450, 350);
-      this.Name = "frmMain";
+      this.Name = "MainView";
       this.Text = "Arbeitszeit Bericht";
+      this.FormClosing += this.MainView_FormClosing;
       this.GroupBoxSettings.ResumeLayout(false);
       this.GroupBoxSettings.PerformLayout();
+      this.tableLayoutPanel1.ResumeLayout(false);
       this.GroupBoxSummary.ResumeLayout(false);
       this.ToolStrip.ResumeLayout(false);
       this.ToolStrip.PerformLayout();
       this.panel1.ResumeLayout(false);
+      this.panel2.ResumeLayout(false);
+      this.GroupBoxLog.ResumeLayout(false);
       this.ResumeLayout(false);
       this.PerformLayout();
     }
@@ -397,5 +464,9 @@ namespace ArbeitszeitBericht
     private OpenFileDialog OpenFileDialog;
     private Panel panel1;
     private UserControlOverviews userControlOverviews;
+    private ToolStripButton ToolStripButtonPin;
+    private Panel panel2;
+    private GroupBox GroupBoxLog;
+    private TableLayoutPanel tableLayoutPanel1;
   }
 }

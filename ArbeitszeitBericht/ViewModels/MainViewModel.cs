@@ -1,9 +1,9 @@
-﻿using ArbeitszeitBericht.Daten;
-using ArbeitszeitBericht.Helpers;
+﻿using ArbeitszeitBericht.Helpers;
+using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
 using System.Data;
 
-namespace ArbeitszeitBericht.Classes
+namespace ArbeitszeitBericht.ViewModels
 {
   public static class MainViewModel
   {
@@ -12,15 +12,15 @@ namespace ArbeitszeitBericht.Classes
       return TimeHelper.FormatTimeSpan(timeSpan);
     }
 
-    public static (DateTime FromDate, DateTime ToDate) ChangePeriodUsingDateTime(DatePreset? selectedPreset, DateTime previousDate, int prevOrNext)
+    public static (DateTime FromDate, DateTime ToDate) ChangePeriod(DatePreset? selectedPreset, DateTime previousDate, int prevOrNext)
     {
-      return TimeHelper.ChangePeriodUsingDateTime(selectedPreset, previousDate, prevOrNext);
+      return TimeHelper.ChangePeriod(selectedPreset, previousDate, prevOrNext);
     }
 
     public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries) ReadFilesInRange(string path, DateTime fromDate, DateTime toDate, string searchProject = "")
     {
-      List<SummaryObject> dailySummaries = new();
-      List<SummaryObject> projectSummaries = new();
+      List<SummaryObject> dailySummaries = [];
+      List<SummaryObject> projectSummaries = [];
 
       for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
       {
@@ -30,16 +30,16 @@ namespace ArbeitszeitBericht.Classes
 
         if (dailyTotal > TimeSpan.Zero)
         {
-          dailySummaries.Add(new SummaryObject(date.ToString("ddd dd.MM.yyyy"), dailyTotal));
+          dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(date), dailyTotal));
         }
       }
 
       return (dailySummaries, projectSummaries);
     }
 
-    public static bool ValidatePath(string path)
+    public static bool DirectoryExists(string directoryPath)
     {
-      return FileService.ValidatePath(path);
+      return FileService.DirectoryExists(directoryPath);
     }
 
     public static DataTable ToDataTable(IEnumerable<SummaryObject> items)

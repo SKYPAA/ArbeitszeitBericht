@@ -54,7 +54,7 @@
       this.tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
       this.tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
       this.tableLayoutPanel1.Size = new Size(200, 200);
-      this.tableLayoutPanel1.TabIndex = 24;
+      this.tableLayoutPanel1.TabIndex = 0;
       // 
       // GroupBoxDailyOverview
       // 
@@ -65,7 +65,7 @@
       this.GroupBoxDailyOverview.Name = "GroupBoxDailyOverview";
       this.GroupBoxDailyOverview.Padding = new Padding(3, 2, 3, 2);
       this.GroupBoxDailyOverview.Size = new Size(194, 96);
-      this.GroupBoxDailyOverview.TabIndex = 16;
+      this.GroupBoxDailyOverview.TabIndex = 0;
       this.GroupBoxDailyOverview.TabStop = false;
       this.GroupBoxDailyOverview.Text = "Tagesübersicht";
       // 
@@ -84,7 +84,7 @@
       this.DataGridViewDaily.RowHeadersVisible = false;
       this.DataGridViewDaily.RowHeadersWidth = 51;
       this.DataGridViewDaily.Size = new Size(188, 76);
-      this.DataGridViewDaily.TabIndex = 6;
+      this.DataGridViewDaily.TabIndex = 0;
       this.DataGridViewDaily.CellDoubleClick += this.DataGridViewDaily_CellDoubleClick;
       // 
       // GroupBoxProjectOverview
@@ -96,7 +96,7 @@
       this.GroupBoxProjectOverview.Name = "GroupBoxProjectOverview";
       this.GroupBoxProjectOverview.Padding = new Padding(3, 2, 3, 2);
       this.GroupBoxProjectOverview.Size = new Size(194, 96);
-      this.GroupBoxProjectOverview.TabIndex = 17;
+      this.GroupBoxProjectOverview.TabIndex = 1;
       this.GroupBoxProjectOverview.TabStop = false;
       this.GroupBoxProjectOverview.Text = "Projektübersicht";
       // 
@@ -115,8 +115,8 @@
       this.DataGridViewProjects.RowHeadersVisible = false;
       this.DataGridViewProjects.RowHeadersWidth = 51;
       this.DataGridViewProjects.Size = new Size(188, 76);
-      this.DataGridViewProjects.TabIndex = 7;
-      this.DataGridViewProjects.CellDoubleClick += DataGridViewProjects_CellDoubleClick;
+      this.DataGridViewProjects.TabIndex = 0;
+      this.DataGridViewProjects.CellDoubleClick += this.DataGridViewProjects_CellDoubleClick;
       // 
       // UserControlOverviews
       // 

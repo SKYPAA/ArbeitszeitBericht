@@ -1,19 +1,17 @@
-﻿using ArbeitszeitBericht.Classes;
-using ArbeitszeitBericht.Daten;
+﻿using ArbeitszeitBericht.Models;
+using ArbeitszeitBericht.ViewModels;
 
 namespace ArbeitszeitBericht.Forms
 {
-  public partial class frmSingleProject : Form
+  public partial class MiniSummaryView : Form
   {
-    public frmSingleProject(string projectName, List<SummaryObject> matches)
+    public MiniSummaryView(string projectName, List<SummaryObject> matches)
     {
       this.InitializeComponent();
       this.Text = projectName;
 
       this.DataGridViewMatches.DataSource = MainViewModel.ToDataTable(matches);
       this.DataGridViewMatches.Columns["Duration"].Visible = false;
-
-      this.Show();
     }
   }
 }

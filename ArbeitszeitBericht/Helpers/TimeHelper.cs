@@ -1,10 +1,10 @@
-﻿using ArbeitszeitBericht.Daten;
+﻿using ArbeitszeitBericht.Models;
 
 namespace ArbeitszeitBericht.Helpers
 {
   public static class TimeHelper
   {
-    public static (DateTime FromDate, DateTime ToDate) ChangePeriodUsingDateTime(DatePreset? selectedPreset, DateTime previousDate, int prevOrNext)
+    public static (DateTime FromDate, DateTime ToDate) ChangePeriod(DatePreset? selectedPreset, DateTime previousDate, int prevOrNext)
     {
       switch (selectedPreset?.Name)
       {
@@ -24,7 +24,7 @@ namespace ArbeitszeitBericht.Helpers
           DateTime targetYearStart = new DateTime(previousDate.Year, 1, 1).AddYears(prevOrNext);
           return (targetYearStart, new DateTime(targetYearStart.Year, 12, 31));
         default:
-          throw new ArgumentOutOfRangeException("Ungültige Zeitraumänderung");
+          throw new ArgumentOutOfRangeException(nameof(selectedPreset), "Ungültige Zeitraumänderung");
       }
     }
 
@@ -38,6 +38,11 @@ namespace ArbeitszeitBericht.Helpers
       var absTimeSpan = timeSpan.Duration();
       string formatted = $"{(int)absTimeSpan.TotalHours}:{absTimeSpan.Minutes:D2}";
       return timeSpan < TimeSpan.Zero ? $"-{formatted}" : formatted;
+    }
+
+    public static string FormatDateTime(DateTime date)
+    {
+      return date.ToString("ddd dd.MM.yyyy");
     }
   }
 }

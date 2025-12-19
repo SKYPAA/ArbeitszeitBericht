@@ -52,7 +52,7 @@ namespace ArbeitszeitBericht.Services
   /// </summary>
   public class ControlSink(Action<string, LogEventLevel, string> writeAction) : ILogEventSink
   {
-    private readonly Action<string, LogEventLevel, string> _writeAction = writeAction;
+    private readonly Action<string, LogEventLevel, string> writeAction = writeAction;
 
     public void Emit(LogEvent logEvent)
     {
@@ -60,7 +60,7 @@ namespace ArbeitszeitBericht.Services
       var level = logEvent.Level;
       var message = logEvent.RenderMessage();
 
-      _writeAction?.Invoke(timestamp, level, message);
+      this.writeAction?.Invoke(timestamp, level, message);
     }
   }
 }

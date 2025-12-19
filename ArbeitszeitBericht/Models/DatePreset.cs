@@ -1,4 +1,4 @@
-﻿namespace ArbeitszeitBericht.Daten
+﻿namespace ArbeitszeitBericht.Models
 {
   public class DatePreset(string name, DateTime fromDate, DateTime toDate)
   {
@@ -6,11 +6,11 @@
     public DateTime FromDate { get; } = fromDate;
     public DateTime ToDate { get; } = toDate;
 
-    private static DateTime eEvoMonthStart = DateTime.Today.Day >= 20
+    private static readonly DateTime eEvoMonthStart = DateTime.Today.Day >= 20
             ? new DateTime(DateTime.Today.Year, DateTime.Today.Month, 20)
             : new DateTime(DateTime.Today.Year, DateTime.Today.Month, 20).AddMonths(-1);
 
-    private static DateTime currentWeekStart = DateTime.Today.AddDays(-(int)(DateTime.Today.DayOfWeek == DayOfWeek.Sunday ? 6 : DateTime.Today.DayOfWeek - DayOfWeek.Monday));
+    private static readonly DateTime currentWeekStart = DateTime.Today.AddDays(-(int)(DateTime.Today.DayOfWeek == DayOfWeek.Sunday ? 6 : DateTime.Today.DayOfWeek - DayOfWeek.Monday));
 
     public static readonly List<DatePreset> Presets =
     [

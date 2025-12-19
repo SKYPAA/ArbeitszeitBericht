@@ -1,20 +1,41 @@
-using ArbeitszeitBericht.Classes;
-using ArbeitszeitBericht.Daten;
 using ArbeitszeitBericht.Forms;
+using ArbeitszeitBericht.Globals;
+using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
+using ArbeitszeitBericht.ViewModels;
 using Serilog;
 using Serilog.Events;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace ArbeitszeitBericht
 {
-  public partial class frmMain : Form
+  public partial class MainView : Form
   {
-    public frmMain()
+    public MainView()
     {
       this.InitializeComponent();
-      this.InitializePresets();
+      this.Init();
+    }
+
+    private void Init()
+    {
       LoggingService.InitializeLogger(this.AppendLogToTextBox);
+      this.InitializePresets();
+      this.LoadUserConfig();
+
+      Log.Information("Anwendung gestartet.");
+    }
+
+    private void LoadUserConfig()
+    {
+      Log.Debug("Lade user.config...");
+      var config = Properties.Settings.Default;
+
+      this.TextBoxDataPath.Text = config.FolderPath;
+      this.ToolStripMenuItemViewLog.Checked = config.IsLogVisible;
+
+      Log.Debug("user.config geladen.");
     }
 
     private void InitializePresets()
@@ -33,28 +54,28 @@ namespace ArbeitszeitBericht
       if (this.RichTextBoxLog.InvokeRequired)
       {
         this.RichTextBoxLog.Invoke(
-            new Action(() => AppendLogToTextBox(timestamp, level, message))
+            new Action(() => this.AppendLogToTextBox(timestamp, level, message))
         );
         return;
       }
 
-      AppendColoredText($"{timestamp} ", Color.Blue);
-      AppendColoredText($"[{level}] ", GetColorForLevel(level));
-      AppendColoredText(message + Environment.NewLine, Color.Black);
+      this.AppendColoredText($"{timestamp} ", Color.Blue);
+      this.AppendColoredText($"[{level}] ", GetColorForLevel(level));
+      this.AppendColoredText(message + Environment.NewLine, Color.Black);
 
       this.RichTextBoxLog.ScrollToCaret();
     }
 
     private void AppendColoredText(string text, Color color)
     {
-      RichTextBoxLog.SelectionStart = RichTextBoxLog.TextLength;
-      RichTextBoxLog.SelectionLength = 0;
-      RichTextBoxLog.SelectionColor = color;
-      RichTextBoxLog.AppendText(text);
-      RichTextBoxLog.SelectionColor = Color.Black;
+      this.RichTextBoxLog.SelectionStart = this.RichTextBoxLog.TextLength;
+      this.RichTextBoxLog.SelectionLength = 0;
+      this.RichTextBoxLog.SelectionColor = color;
+      this.RichTextBoxLog.AppendText(text);
+      this.RichTextBoxLog.SelectionColor = Color.Black;
     }
 
-    private Color GetColorForLevel(LogEventLevel level)
+    private static Color GetColorForLevel(LogEventLevel level)
     {
       return level switch
       {
@@ -92,7 +113,7 @@ namespace ArbeitszeitBericht
       }
 
       stopwatch.Stop();
-      Log.Debug($"Übersicht erzeugen dauerte {stopwatch.ElapsedMilliseconds} ms");
+      Log.Information($"Übersicht erzeugen dauerte {stopwatch.ElapsedMilliseconds} ms");
 
       this.UpdateSummaryLabels(totalTime, dailySummaries.Count);
       this.userControlOverviews.BindDailySummaries(dailySummaries);
@@ -118,22 +139,24 @@ namespace ArbeitszeitBericht
     {
       this.ButtonCreateOverview.Enabled = false;
       string path = this.TextBoxDataPath.Text;
-      if (!MainViewModel.ValidatePath(path))
+      if (!MainViewModel.DirectoryExists(path))
       {
         MessageBox.Show("Ungültiger Dateipfad", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
         return;
       }
 
       this.ReadDataFromDateRange(path);
+      Properties.Settings.Default.FolderPath = this.TextBoxDataPath.Text;
+      Properties.Settings.Default.Save();
       this.ButtonCreateOverview.Enabled = true;
     }
 
     private void ButtonNextPeriod_Click(object sender, EventArgs e)
     {
-      DatePreset? selectedPreset = this.ComboBoxPresets.SelectedItem as DatePreset;
+      var selectedPreset = this.ComboBoxPresets.SelectedItem as DatePreset;
       DateTime previousDate = this.DateTimePickerFromDate.Value;
 
-      (DateTime fromDate, DateTime toDate) = MainViewModel.ChangePeriodUsingDateTime(selectedPreset, previousDate, 1);
+      (DateTime fromDate, DateTime toDate) = MainViewModel.ChangePeriod(selectedPreset, previousDate, 1);
 
       this.DateTimePickerFromDate.Value = fromDate;
       this.DateTimePickerToDate.Value = toDate;
@@ -141,9 +164,9 @@ namespace ArbeitszeitBericht
 
     private void ButtonPreviousPeriod_Click(object sender, EventArgs e)
     {
-      DatePreset? selectedPreset = this.ComboBoxPresets.SelectedItem as DatePreset;
+      var selectedPreset = this.ComboBoxPresets.SelectedItem as DatePreset;
       DateTime previousDate = this.DateTimePickerFromDate.Value;
-      (DateTime fromDate, DateTime toDate) = MainViewModel.ChangePeriodUsingDateTime(selectedPreset, previousDate, -1);
+      (DateTime fromDate, DateTime toDate) = MainViewModel.ChangePeriod(selectedPreset, previousDate, -1);
 
       this.DateTimePickerFromDate.Value = fromDate;
       this.DateTimePickerToDate.Value = toDate;
@@ -153,8 +176,7 @@ namespace ArbeitszeitBericht
     {
       this.userControlOverviews.ClearDataGrids();
 
-      DialogResult result = this.FolderBrowserDialog.ShowDialog();
-      if (result == DialogResult.OK)
+      if (this.FolderBrowserDialog.ShowDialog() == DialogResult.OK)
       {
         string path = this.FolderBrowserDialog.SelectedPath;
         this.TextBoxDataPath.Text = path;
@@ -164,8 +186,7 @@ namespace ArbeitszeitBericht
 
     private void ComboboxPresets_SelectedIndexChanged(object sender, EventArgs e)
     {
-      DatePreset? selectedPreset = this.ComboBoxPresets.SelectedItem as DatePreset;
-      if (selectedPreset is null)
+      if (this.ComboBoxPresets.SelectedItem is not DatePreset selectedPreset)
       {
         MessageBox.Show("Ungültiges Preset ausgewählt.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
         return;
@@ -174,27 +195,36 @@ namespace ArbeitszeitBericht
       {
         this.ButtonNextPeriod.Enabled = false;
         this.ButtonPreviousPeriod.Enabled = false;
-        this.DateTimePickerFromDate.Enabled = false;
-        this.DateTimePickerToDate.Enabled = false;
       }
       else
       {
         this.ButtonNextPeriod.Enabled = true;
         this.ButtonPreviousPeriod.Enabled = true;
-        this.DateTimePickerFromDate.Enabled = true;
-        this.DateTimePickerToDate.Enabled = true;
       }
 
       this.DateTimePickerFromDate.Value = selectedPreset.FromDate;
       this.DateTimePickerToDate.Value = selectedPreset.ToDate;
     }
 
+    private void MainView_FormClosing(object sender, FormClosingEventArgs e)
+    {
+      Log.Information("Anwendung beendet.");
+    }
+
+    private void ToolStripButtonPin_CheckedChanged(object sender, EventArgs e)
+    {
+      this.TopMost = !this.TopMost;
+      this.ToolStripButtonPin.Image = this.TopMost ? Properties.Resources.unpin : Properties.Resources.pin;
+    }
+
     private void ToolStripMenuItemAbout_Click(object sender, EventArgs e)
     {
       MessageBox.Show(this,
                      $"Version: {Const.Version}\n" +
-                     $"Datum: {File.GetLastWriteTime(System.Reflection.Assembly.GetExecutingAssembly().Location).ToString()}\n",
-                      "Über ArbeitszeitBericht");
+                     $"Datum: {File.GetLastWriteTime(System.Reflection.Assembly.GetExecutingAssembly().Location)}\n\n" +
+                     $"Umgebung: {RuntimeInformation.FrameworkDescription}\n" +
+                     $"OS: {RuntimeInformation.OSDescription}",
+                     "Über ArbeitszeitBericht");
     }
 
     private void ToolStripMenuItemClose_Click(object sender, EventArgs e)
@@ -204,21 +234,25 @@ namespace ArbeitszeitBericht
 
     private void ToolStripMenuItemNew_Click(object sender, EventArgs e)
     {
-      new frmTextEditor();
+      new TextEditorView().Show();
     }
 
     private void ToolStripMenuItemOpen_Click(object sender, EventArgs e)
     {
-      DialogResult result = this.OpenFileDialog.ShowDialog();
-      if (result == DialogResult.OK)
+      if (this.OpenFileDialog.ShowDialog() == DialogResult.OK)
       {
-        new frmTextEditor(this.OpenFileDialog.FileName);
+        new TextEditorView(this.OpenFileDialog.FileName).Show();
       }
     }
 
-    private void ToolStripMenuItemViewLog_Click(object sender, EventArgs e)
+    private void ToolStripMenuItemViewLog_CheckedChanged(object sender, EventArgs e)
     {
-      this.RichTextBoxLog.Visible = this.ToolStripMenuItemViewLog.Checked;
+      if (this.ToolStripMenuItemViewLog.Checked)
+      {
+        this.RichTextBoxLog.Visible = true;
+        Properties.Settings.Default.IsLogVisible = true;
+        Properties.Settings.Default.Save();
+      }
     }
   }
 }

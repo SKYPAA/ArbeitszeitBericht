@@ -1,6 +1,6 @@
 ﻿namespace ArbeitszeitBericht.Forms
 {
-  partial class frmSingleProject
+  partial class MiniSummaryView
   {
     /// <summary>
     /// Required designer variable.

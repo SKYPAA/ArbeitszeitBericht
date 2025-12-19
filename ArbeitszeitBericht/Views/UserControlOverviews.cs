@@ -1,6 +1,6 @@
-﻿using ArbeitszeitBericht.Classes;
-using ArbeitszeitBericht.Daten;
-using ArbeitszeitBericht.Helpers;
+﻿using ArbeitszeitBericht.Helpers;
+using ArbeitszeitBericht.Models;
+using ArbeitszeitBericht.ViewModels;
 using Serilog;
 
 namespace ArbeitszeitBericht.Forms
@@ -16,15 +16,15 @@ namespace ArbeitszeitBericht.Forms
 
     public void BindDailySummaries(List<SummaryObject> dataSource)
     {
-      this.BindDataToDataGridView(this.DataGridViewDaily, dataSource);
+      BindDataToDataGridView(this.DataGridViewDaily, dataSource);
     }
 
     public void BindProjectSummaries(List<SummaryObject> dataSource)
     {
-      this.BindDataToDataGridView(this.DataGridViewProjects, dataSource);
+      BindDataToDataGridView(this.DataGridViewProjects, dataSource);
     }
 
-    public void BindDataToDataGridView(DataGridView dataGridView, List<SummaryObject> dataList)
+    public static void BindDataToDataGridView(DataGridView dataGridView, List<SummaryObject> dataList)
     {
       dataGridView.DataSource = MainViewModel.ToDataTable(dataList);
       dataGridView.Columns["Duration"].Visible = false;
@@ -57,14 +57,14 @@ namespace ArbeitszeitBericht.Forms
 
       var (_, projects) = MainViewModel.ReadFilesInRange(this.DirectoryPath, date, date);
 
-      new frmSingleProject(date.ToString("ddd dd.MM.yyyy"), projects);
+      new MiniSummaryView(TimeHelper.FormatDateTime(date), projects).Show();
     }
 
     private void DataGridViewProjects_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
     {
       if (e.RowIndex < 0 || this.DirectoryPath is null)
       {
-        Log.Warning("Übersicht konnte nicht generiert werden, da kein Pfad festgelegt wurde.");
+        Log.Error("Übersicht konnte nicht generiert werden, da die Datei noch nicht gespeichert wurde.");
         return;
       }
 
@@ -72,7 +72,7 @@ namespace ArbeitszeitBericht.Forms
 
       var (_, matches) = MainViewModel.ReadFilesInRange(path: this.DirectoryPath, fromDate: new DateTime(1970, 1, 1), toDate: DateTime.Today, searchProject: projectName);
 
-      new frmSingleProject(projectName, matches);
+      new MiniSummaryView(projectName, matches).Show();
     }
   }
 }
