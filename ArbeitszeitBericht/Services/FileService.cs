@@ -49,7 +49,7 @@ namespace ArbeitszeitBericht.Services
         return TimeSpan.Zero;
       }
 
-      Log.Debug($"Lese Datei: {filePath}");
+      Log.Debug($"Lese Datei: {Path.GetFileName(filePath)}");
 
       string[] lines = File.ReadAllLines(filePath);
 

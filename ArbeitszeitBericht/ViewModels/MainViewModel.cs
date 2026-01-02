@@ -1,6 +1,7 @@
 ﻿using ArbeitszeitBericht.Helpers;
 using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
+using Serilog;
 using System.Data;
 
 namespace ArbeitszeitBericht.ViewModels
@@ -21,6 +22,8 @@ namespace ArbeitszeitBericht.ViewModels
     {
       List<SummaryObject> dailySummaries = [];
       List<SummaryObject> projectSummaries = [];
+
+      Log.Debug($"Ordnerpfad: {path}");
 
       for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
       {

@@ -239,6 +239,7 @@ namespace ArbeitszeitBericht
       this.TextBoxDataPath.Name = "TextBoxDataPath";
       this.TextBoxDataPath.Size = new Size(510, 23);
       this.TextBoxDataPath.TabIndex = 1;
+      this.TextBoxDataPath.TextChanged += this.TextBoxDataPath_TextChanged;
       // 
       // label4
       // 

@@ -20,11 +20,11 @@ namespace ArbeitszeitBericht
 
     private void Init()
     {
+      Log.Information("Anwendung gestartet.");
+      
       LoggingService.InitializeLogger(this.AppendLogToTextBox);
       this.InitializePresets();
       this.LoadUserConfig();
-
-      Log.Information("Anwendung gestartet.");
     }
 
     private void LoadUserConfig()
@@ -178,9 +178,7 @@ namespace ArbeitszeitBericht
 
       if (this.FolderBrowserDialog.ShowDialog() == DialogResult.OK)
       {
-        string path = this.FolderBrowserDialog.SelectedPath;
-        this.TextBoxDataPath.Text = path;
-        this.userControlOverviews.DirectoryPath = path;
+        this.TextBoxDataPath.Text = this.FolderBrowserDialog.SelectedPath;
       }
     }
 
@@ -209,6 +207,11 @@ namespace ArbeitszeitBericht
     private void MainView_FormClosing(object sender, FormClosingEventArgs e)
     {
       Log.Information("Anwendung beendet.");
+    }
+
+    private void TextBoxDataPath_TextChanged(object sender, EventArgs e)
+    {
+      this.userControlOverviews.DirectoryPath = this.TextBoxDataPath.Text;
     }
 
     private void ToolStripButtonPin_CheckedChanged(object sender, EventArgs e)
