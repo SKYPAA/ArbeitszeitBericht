@@ -20,9 +20,9 @@ namespace ArbeitszeitBericht
 
     private void Init()
     {
+      LoggingService.InitializeLogger(this.AppendLogToTextBox);
       Log.Information("Anwendung gestartet.");
 
-      LoggingService.InitializeLogger(this.AppendLogToTextBox);
       this.InitializePresets();
       this.LoadUserConfig();
     }
