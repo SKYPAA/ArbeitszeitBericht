@@ -21,7 +21,7 @@ namespace ArbeitszeitBericht
     private void Init()
     {
       Log.Information("Anwendung gestartet.");
-      
+
       LoggingService.InitializeLogger(this.AppendLogToTextBox);
       this.InitializePresets();
       this.LoadUserConfig();
@@ -250,12 +250,12 @@ namespace ArbeitszeitBericht
 
     private void ToolStripMenuItemViewLog_CheckedChanged(object sender, EventArgs e)
     {
-      if (this.ToolStripMenuItemViewLog.Checked)
-      {
-        this.RichTextBoxLog.Visible = true;
-        Properties.Settings.Default.IsLogVisible = true;
-        Properties.Settings.Default.Save();
-      }
+      bool isChecked = this.ToolStripMenuItemViewLog.Checked;
+
+      this.RichTextBoxLog.Visible = isChecked;
+      this.GroupBoxLog.Visible = isChecked;
+      Properties.Settings.Default.IsLogVisible = isChecked;
+      Properties.Settings.Default.Save();
     }
   }
 }

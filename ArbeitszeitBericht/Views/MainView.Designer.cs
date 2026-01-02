@@ -275,7 +275,7 @@ namespace ArbeitszeitBericht
       // 
       this.ToolStripMenuItemNew.Name = "ToolStripMenuItemNew";
       this.ToolStripMenuItemNew.ShortcutKeys = Keys.Control | Keys.N;
-      this.ToolStripMenuItemNew.Size = new Size(180, 22);
+      this.ToolStripMenuItemNew.Size = new Size(165, 22);
       this.ToolStripMenuItemNew.Text = "Neu";
       this.ToolStripMenuItemNew.Click += this.ToolStripMenuItemNew_Click;
       // 
@@ -283,20 +283,20 @@ namespace ArbeitszeitBericht
       // 
       this.ToolStripMenuItemOpen.Name = "ToolStripMenuItemOpen";
       this.ToolStripMenuItemOpen.ShortcutKeys = Keys.Control | Keys.O;
-      this.ToolStripMenuItemOpen.Size = new Size(180, 22);
+      this.ToolStripMenuItemOpen.Size = new Size(165, 22);
       this.ToolStripMenuItemOpen.Text = "Öffnen...";
       this.ToolStripMenuItemOpen.Click += this.ToolStripMenuItemOpen_Click;
       // 
       // toolStripSeparator1
       // 
       this.toolStripSeparator1.Name = "toolStripSeparator1";
-      this.toolStripSeparator1.Size = new Size(177, 6);
+      this.toolStripSeparator1.Size = new Size(162, 6);
       // 
       // ToolStripMenuItemClose
       // 
       this.ToolStripMenuItemClose.Name = "ToolStripMenuItemClose";
       this.ToolStripMenuItemClose.ShortcutKeys = Keys.Alt | Keys.F4;
-      this.ToolStripMenuItemClose.Size = new Size(180, 22);
+      this.ToolStripMenuItemClose.Size = new Size(165, 22);
       this.ToolStripMenuItemClose.Text = "Beenden";
       this.ToolStripMenuItemClose.Click += this.ToolStripMenuItemClose_Click;
       // 
@@ -404,6 +404,7 @@ namespace ArbeitszeitBericht
       this.GroupBoxLog.TabIndex = 2;
       this.GroupBoxLog.TabStop = false;
       this.GroupBoxLog.Text = "Log";
+      this.GroupBoxLog.Visible = false;
       // 
       // MainView
       // 
