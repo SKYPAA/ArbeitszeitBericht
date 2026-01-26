@@ -221,7 +221,7 @@ namespace ArbeitszeitBericht
       // 
       // GroupBoxSummary
       // 
-      this.GroupBoxSummary.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+      this.GroupBoxSummary.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
       this.GroupBoxSummary.Controls.Add(this.LabelAdditionalInfo);
       this.GroupBoxSummary.Location = new Point(5, 361);
       this.GroupBoxSummary.Margin = new Padding(3, 2, 3, 2);
@@ -243,6 +243,7 @@ namespace ArbeitszeitBericht
       // 
       // label4
       // 
+      this.label4.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
       this.label4.AutoSize = true;
       this.label4.Location = new Point(10, 36);
       this.label4.Name = "label4";
@@ -385,6 +386,7 @@ namespace ArbeitszeitBericht
       // 
       // panel2
       // 
+      this.panel2.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
       this.panel2.Controls.Add(this.GroupBoxLog);
       this.panel2.Controls.Add(this.GroupBoxSettings);
       this.panel2.Controls.Add(this.ButtonCreateOverview);
@@ -417,6 +419,7 @@ namespace ArbeitszeitBericht
       this.Controls.Add(this.label4);
       this.Controls.Add(this.TextBoxDataPath);
       this.Controls.Add(this.ButtonSelectPath);
+      this.Icon = (Icon)resources.GetObject("$this.Icon");
       this.MinimumSize = new Size(450, 350);
       this.Name = "MainView";
       this.Text = "Arbeitszeit Bericht";

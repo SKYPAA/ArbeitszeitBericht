@@ -64,5 +64,13 @@ namespace ArbeitszeitBericht.ViewModels
 
       return true;
     }
+
+    public static bool FileChanged(string filePath)
+     {
+      var changed = FileService.GetFileChangedDate(filePath);
+      var accessed = FileService.GetFileAccessDate(filePath);
+
+      return accessed.CompareTo(changed) <= 0;
+    }
   }
 }

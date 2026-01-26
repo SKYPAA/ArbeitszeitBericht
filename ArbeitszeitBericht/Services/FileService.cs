@@ -1,4 +1,5 @@
-﻿using ArbeitszeitBericht.Models;
+﻿using ArbeitszeitBericht.Helpers;
+using ArbeitszeitBericht.Models;
 using Serilog;
 
 namespace ArbeitszeitBericht.Services
@@ -119,6 +120,50 @@ namespace ArbeitszeitBericht.Services
     public static void WriteToFile(string filePath, string[] lines)
     {
       File.WriteAllLines(filePath, lines);
+    }
+
+    public static void RenameProject(string oldProjectName, string newProjectName, List<string> daysToEdit, string directoryPath)
+    {
+      foreach (string day in daysToEdit)
+      {
+        if (!DateTime.TryParse(day, out var date))
+        {
+          continue;
+        }
+
+        string fileName = TimeHelper.FormatFileName(date);
+        string filePath = Path.Combine(directoryPath, fileName);
+
+        if (!FileService.FileExists(filePath))
+        {
+          continue;
+        }
+
+        //string[] lines = File.ReadAllLines(filePath);
+        //string[] newLines = [];
+        //foreach (string line in lines)
+        //{
+        //  if (line.Contains(oldProjectName))
+        //  {
+        //    newLines.Append(line.Replace(oldProjectName, newProjectName));
+        //  }
+        //}
+
+        var fileContent = File.ReadAllText(filePath);
+        fileContent = fileContent.Replace(oldProjectName, newProjectName);
+
+        File.WriteAllText(filePath, fileContent);
+      }
+    }
+
+    public static DateTime GetFileChangedDate(string filePath)
+    {
+      return File.GetLastWriteTime(filePath);
+    }
+
+    public static DateTime GetFileAccessDate(string filePath)
+    {
+      return File.GetLastAccessTime(filePath);
     }
   }
 }

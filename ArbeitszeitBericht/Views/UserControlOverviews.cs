@@ -72,7 +72,7 @@ namespace ArbeitszeitBericht.Forms
 
       var (_, matches) = MainViewModel.ReadFilesInRange(path: this.DirectoryPath, fromDate: new DateTime(1970, 1, 1), toDate: DateTime.Today, searchProject: projectName);
 
-      new MiniSummaryView(projectName, matches).Show();
+      new MiniSummaryView(projectName, matches, editable: true, this.DirectoryPath).Show();
     }
   }
 }

@@ -75,9 +75,8 @@ namespace ArbeitszeitBericht.Forms
 
     private bool IsFileSaved()
     {
-      return TextEditorViewModel.FileExists(this.filePath)
-          && TextEditorViewModel.ReadAllLinesFromFile(this.filePath)
-                                .SequenceEqual(this.RichTextBox.Lines);
+      return TextEditorViewModel.FileExists(this.filePath) 
+          && !TextEditorViewModel.FileChanged(this.filePath);
     }
 
     private void NewFile()

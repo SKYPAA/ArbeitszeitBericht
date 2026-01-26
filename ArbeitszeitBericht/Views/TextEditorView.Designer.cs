@@ -204,8 +204,10 @@
       this.ClientSize = new Size(444, 361);
       this.Controls.Add(this.tableLayoutPanel1);
       this.Controls.Add(this.ToolStrip);
+      this.Icon = (Icon)resources.GetObject("$this.Icon");
       this.MinimumSize = new Size(320, 218);
       this.Name = "TextEditorView";
+      this.StartPosition = FormStartPosition.CenterParent;
       this.Text = "Text Editor";
       this.ToolStrip.ResumeLayout(false);
       this.ToolStrip.PerformLayout();
