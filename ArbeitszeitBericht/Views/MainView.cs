@@ -102,7 +102,7 @@ namespace ArbeitszeitBericht
       Stopwatch stopwatch = new();
       stopwatch.Start();
 
-      var (dailySummaries, projectSummaries) = MainViewModel.ReadFilesInRange(path, fromDate, toDate);
+      var (dailySummaries, projectSummaries) = FileService.ReadFilesInRange(path, fromDate, toDate);
 
       TimeSpan totalTime = dailySummaries.Aggregate(TimeSpan.Zero, (sum, day) => sum + day.Duration);
 

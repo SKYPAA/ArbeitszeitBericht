@@ -41,7 +41,7 @@ namespace ArbeitszeitBericht.Forms
       var newProjectName = this.TextBoxName.Text.Trim();
       if (!newProjectName.Equals(this.projectName) && this.directoryPath is not null)
       {
-        FileService.RenameProject(this.projectName, newProjectName, this.matches.Select(x => x.Name).ToList(), this.directoryPath);
+        new FileService(this.directoryPath).RenameProject(this.projectName, newProjectName, this.matches.Select(x => x.Name).ToList());
         this.projectName = newProjectName;
         this.Text = newProjectName;
 

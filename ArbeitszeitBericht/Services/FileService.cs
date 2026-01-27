@@ -1,65 +1,32 @@
-﻿using ArbeitszeitBericht.Helpers;
-using ArbeitszeitBericht.Models;
-using Serilog;
-
-namespace ArbeitszeitBericht.Services
+﻿namespace ArbeitszeitBericht.Services
 {
-  public static class FileService
+  using ArbeitszeitBericht.Helpers;
+  using ArbeitszeitBericht.Models;
+
+  using Serilog;
+
+  public class FileService
   {
+    #region Fields
+
     private static readonly List<string> excludedProjects = ["Pause", "Feierabend"];
 
-    private static void AddOrUpdateSummaryObject(List<SummaryObject> summaryObjects, string summaryObjectName, TimeSpan duration)
+    private readonly string path;
+
+    #endregion Fields
+
+    #region Constructors
+
+    public FileService(string path)
     {
-      var matchingSummaryObject = summaryObjects.FirstOrDefault(x => x.Name == summaryObjectName);
-      if (matchingSummaryObject is not null)
-      {
-        matchingSummaryObject.Duration += duration;
-        //Log.Debug($"Aktualisiert: (+{TimeHelper.FormatTimeSpan(duration)}) (\u03A3{TimeHelper.FormatTimeSpan(matchingSummaryObject.Duration)}) {summaryObjectName}");
-      }
-      else
-      {
-        summaryObjects.Add(new SummaryObject(summaryObjectName, duration));
-        //Log.Debug($"Neu: ({TimeHelper.FormatTimeSpan(duration)}) {summaryObjectName}");
-      }
+      this.path = path;
     }
 
-    public static bool FileExists(string filePath)
-    {
-      return File.Exists(filePath);
-    }
+    #endregion Constructors
 
-    public static string GetFileName(string filePath)
-    {
-      return Path.GetFileName(filePath);
-    }
+    #region Methods
 
-    public static string GetDirectoryName(string filePath)
-    {
-      return Path.GetDirectoryName(filePath) ?? "";
-    }
-
-    public static string[] ReadAllLinesFromFile(string filePath)
-    {
-      return File.ReadAllLines(filePath);
-    }
-
-    public static TimeSpan ReadProjectsFromFile(string filePath, List<SummaryObject> projectSummaries, string searchProject, DateTime fileDate)
-    {
-      if (!File.Exists(filePath))
-      {
-        return TimeSpan.Zero;
-      }
-
-      Log.Debug($"Lese Datei: {Path.GetFileName(filePath)}");
-
-      string[] lines = File.ReadAllLines(filePath);
-
-      TimeSpan totalTime = ReadProjectsFromLines(lines, projectSummaries, searchProject, fileDate);
-
-      return totalTime;
-    }
-
-    public static TimeSpan ReadProjectsFromLines(string[] lines, List<SummaryObject> projectSummaries, string search = "", DateTime fileDate = default)
+    public static TimeSpan ReadAllLines(string[] lines, List<SummaryObject> projectSummaries, string search = "", DateTime fileDate = default)
     {
       TimeSpan dailyTotal = TimeSpan.Zero;
       TimeSpan previousTime = TimeSpan.Zero;
@@ -80,27 +47,24 @@ namespace ArbeitszeitBericht.Services
 
         string currentName = line.Length > 5 ? line[5..].Trim() : string.Empty;
 
-        if (previousTime != TimeSpan.Zero)
+        if (previousTime != TimeSpan.Zero
+            && !string.IsNullOrEmpty(previousName)
+            && !excludedProjects.Contains(previousName))
         {
           var duration = currentTime - previousTime;
 
-          if (!string.IsNullOrEmpty(previousName)
-              && !excludedProjects.Contains(previousName))
+          if (string.IsNullOrEmpty(search))
           {
-
-            if (string.IsNullOrEmpty(search))
+            dailyTotal += duration;
+            AddOrUpdateSummaryObject(projectSummaries, previousName, duration);
+          }
+          else
+          {
+            if (search == previousName)
             {
               dailyTotal += duration;
-              AddOrUpdateSummaryObject(projectSummaries, previousName, duration);
-            }
-            else
-            {
-              if (search == previousName)
-              {
-                dailyTotal += duration;
-                AddOrUpdateSummaryObject(projectSummaries, "Gesamt", duration);
-                AddOrUpdateSummaryObject(projectSummaries, fileDate.ToString("ddd dd.MM.yyyy"), duration);
-              }
+              AddOrUpdateSummaryObject(projectSummaries, "Gesamt", duration);
+              AddOrUpdateSummaryObject(projectSummaries, fileDate.ToString("ddd dd.MM.yyyy"), duration);
             }
           }
         }
@@ -112,17 +76,84 @@ namespace ArbeitszeitBericht.Services
       return dailyTotal;
     }
 
-    public static bool DirectoryExists(string directoryPath)
+    public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries) ReadFilesInRange(string path, DateTime fromDate, DateTime toDate, string searchProject = "")
     {
-      return Directory.Exists(directoryPath);
+      List<SummaryObject> dailySummaries = [];
+      List<SummaryObject> projectSummaries = [];
+
+      Log.Debug($"Ordnerpfad: {path}");
+
+      for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
+      {
+        string filePath = Path.Combine(path, TimeHelper.FormatFileName(date));
+        var fileService = new FileService(filePath);
+
+        string[] lines = fileService.ReadFile(projectSummaries, searchProject, date);
+
+        if (lines is null)
+        {
+          continue;
+        }
+
+        var dailyTotal = ReadAllLines(lines, projectSummaries, searchProject, date);
+
+        if (dailyTotal > TimeSpan.Zero)
+        {
+          dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(date), dailyTotal));
+        }
+      }
+
+      return (dailySummaries, projectSummaries);
     }
 
-    public static void WriteToFile(string filePath, string[] lines)
+    public bool DirectoryExists()
     {
-      File.WriteAllLines(filePath, lines);
+      return Directory.Exists(this.path);
     }
 
-    public static void RenameProject(string oldProjectName, string newProjectName, List<string> daysToEdit, string directoryPath)
+    public bool FileExists()
+    {
+      return File.Exists(this.path);
+    }
+
+    public string GetDirectoryName()
+    {
+      return Path.GetDirectoryName(this.path) ?? "";
+    }
+
+    public DateTime GetFileAccessDate()
+    {
+      return File.GetLastAccessTime(this.path);
+    }
+
+    public DateTime GetFileChangedDate()
+    {
+      return File.GetLastWriteTime(this.path);
+    }
+
+    public string GetFileName()
+    {
+      return Path.GetFileName(this.path);
+    }
+
+    public string[] ReadAllLinesFromFile()
+    {
+      return File.ReadAllLines(this.path);
+    }
+
+    private string[]? ReadFile(List<SummaryObject> projectSummaries, string searchProject, DateTime fileDate)
+    {
+      if (!File.Exists(this.path))
+      {
+        return null;
+      }
+
+      Log.Debug($"Lese Datei: {Path.GetFileName(this.path)}");
+
+      return File.ReadAllLines(this.path);
+    }
+
+    public void RenameProject(string oldProjectName, string newProjectName, List<string> daysToEdit)
     {
       foreach (string day in daysToEdit)
       {
@@ -132,9 +163,9 @@ namespace ArbeitszeitBericht.Services
         }
 
         string fileName = TimeHelper.FormatFileName(date);
-        string filePath = Path.Combine(directoryPath, fileName);
+        string filePath = Path.Combine(this.path, fileName);
 
-        if (!FileService.FileExists(filePath))
+        if (!this.FileExists())
         {
           continue;
         }
@@ -156,14 +187,26 @@ namespace ArbeitszeitBericht.Services
       }
     }
 
-    public static DateTime GetFileChangedDate(string filePath)
+    public void WriteLinesToFile(string[] lines)
     {
-      return File.GetLastWriteTime(filePath);
+      File.WriteAllLines(this.path, lines);
     }
 
-    public static DateTime GetFileAccessDate(string filePath)
+    private static void AddOrUpdateSummaryObject(List<SummaryObject> summaryObjects, string summaryObjectName, TimeSpan duration)
     {
-      return File.GetLastAccessTime(filePath);
+      var matchingSummaryObject = summaryObjects.FirstOrDefault(x => x.Name == summaryObjectName);
+      if (matchingSummaryObject is not null)
+      {
+        matchingSummaryObject.Duration += duration;
+        //Log.Debug($"Aktualisiert: (+{TimeHelper.FormatTimeSpan(duration)}) (\u03A3{TimeHelper.FormatTimeSpan(matchingSummaryObject.Duration)}) {summaryObjectName}");
+      }
+      else
+      {
+        summaryObjects.Add(new SummaryObject(summaryObjectName, duration));
+        //Log.Debug($"Neu: ({TimeHelper.FormatTimeSpan(duration)}) {summaryObjectName}");
+      }
     }
+
+    #endregion Methods
   }
 }

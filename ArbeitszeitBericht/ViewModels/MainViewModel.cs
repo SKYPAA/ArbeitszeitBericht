@@ -18,31 +18,9 @@ namespace ArbeitszeitBericht.ViewModels
       return TimeHelper.ChangePeriod(selectedPreset, previousDate, prevOrNext);
     }
 
-    public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries) ReadFilesInRange(string path, DateTime fromDate, DateTime toDate, string searchProject = "")
-    {
-      List<SummaryObject> dailySummaries = [];
-      List<SummaryObject> projectSummaries = [];
-
-      Log.Debug($"Ordnerpfad: {path}");
-
-      for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
-      {
-        string filePath = Path.Combine(path, TimeHelper.FormatFileName(date));
-
-        TimeSpan dailyTotal = FileService.ReadProjectsFromFile(filePath, projectSummaries, searchProject, date);
-
-        if (dailyTotal > TimeSpan.Zero)
-        {
-          dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(date), dailyTotal));
-        }
-      }
-
-      return (dailySummaries, projectSummaries);
-    }
-
     public static bool DirectoryExists(string directoryPath)
     {
-      return FileService.DirectoryExists(directoryPath);
+      return new FileService(directoryPath).DirectoryExists();
     }
 
     public static DataTable ToDataTable(IEnumerable<SummaryObject> items)

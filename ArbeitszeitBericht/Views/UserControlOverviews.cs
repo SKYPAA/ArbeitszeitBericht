@@ -1,28 +1,30 @@
-﻿using ArbeitszeitBericht.Helpers;
-using ArbeitszeitBericht.Models;
-using ArbeitszeitBericht.ViewModels;
-using Serilog;
-
-namespace ArbeitszeitBericht.Forms
+﻿namespace ArbeitszeitBericht.Forms
 {
+  using ArbeitszeitBericht.Helpers;
+  using ArbeitszeitBericht.Models;
+  using ArbeitszeitBericht.Services;
+  using ArbeitszeitBericht.ViewModels;
+
+  using Serilog;
+
   public partial class UserControlOverviews : UserControl
   {
+    #region Fields
+
     public string? DirectoryPath;
+
+    #endregion Fields
+
+    #region Constructors
 
     public UserControlOverviews()
     {
       this.InitializeComponent();
     }
 
-    public void BindDailySummaries(List<SummaryObject> dataSource)
-    {
-      BindDataToDataGridView(this.DataGridViewDaily, dataSource);
-    }
+    #endregion Constructors
 
-    public void BindProjectSummaries(List<SummaryObject> dataSource)
-    {
-      BindDataToDataGridView(this.DataGridViewProjects, dataSource);
-    }
+    #region Methods
 
     public static void BindDataToDataGridView(DataGridView dataGridView, List<SummaryObject> dataList)
     {
@@ -40,6 +42,16 @@ namespace ArbeitszeitBericht.Forms
       }
     }
 
+    public void BindDailySummaries(List<SummaryObject> dataSource)
+    {
+      BindDataToDataGridView(this.DataGridViewDaily, dataSource);
+    }
+
+    public void BindProjectSummaries(List<SummaryObject> dataSource)
+    {
+      BindDataToDataGridView(this.DataGridViewProjects, dataSource);
+    }
+
     public void ClearDataGrids()
     {
       this.DataGridViewDaily.DataSource = null;
@@ -55,7 +67,7 @@ namespace ArbeitszeitBericht.Forms
 
       DateTime date = DateTime.Parse(this.DataGridViewDaily.Rows[e.RowIndex].Cells[0].Value.ToString()!);
 
-      var (_, projects) = MainViewModel.ReadFilesInRange(this.DirectoryPath, date, date);
+      var (_, projects) = FileService.ReadFilesInRange(this.DirectoryPath, date, date);
 
       new MiniSummaryView(TimeHelper.FormatDateTime(date), projects).Show();
     }
@@ -70,9 +82,11 @@ namespace ArbeitszeitBericht.Forms
 
       string projectName = this.DataGridViewProjects.Rows[e.RowIndex].Cells[0].Value.ToString() ?? "";
 
-      var (_, matches) = MainViewModel.ReadFilesInRange(path: this.DirectoryPath, fromDate: new DateTime(1970, 1, 1), toDate: DateTime.Today, searchProject: projectName);
+      var (_, matches) = FileService.ReadFilesInRange(path: this.DirectoryPath, fromDate: new DateTime(1970, 1, 1), toDate: DateTime.Today, searchProject: projectName);
 
       new MiniSummaryView(projectName, matches, editable: true, this.DirectoryPath).Show();
     }
+
+    #endregion Methods
   }
 }

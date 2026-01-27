@@ -1,15 +1,24 @@
-﻿using ArbeitszeitBericht.Helpers;
-using ArbeitszeitBericht.Models;
-using ArbeitszeitBericht.ViewModels;
-using Serilog;
-
-namespace ArbeitszeitBericht.Forms
+﻿namespace ArbeitszeitBericht.Forms
 {
+  using ArbeitszeitBericht.Helpers;
+  using ArbeitszeitBericht.Models;
+  using ArbeitszeitBericht.ViewModels;
+
+  using Serilog;
+
   public partial class TextEditorView : Form
   {
+    #region Fields
+
+    private readonly System.Windows.Forms.Timer previewTimer = new();
+
     private string filePath = string.Empty;
     private string formTitle = string.Empty;
-    private readonly System.Windows.Forms.Timer previewTimer = new();
+    private TextEditorViewModel viewModel;
+
+    #endregion Fields
+
+    #region Constructors
 
     public TextEditorView()
     {
@@ -21,11 +30,17 @@ namespace ArbeitszeitBericht.Forms
 
     public TextEditorView(string filePath)
     {
+      this.filePath = filePath;
+
       this.InitializeComponent();
-      this.OpenFile(filePath);
+      this.OpenFile();
 
       this.Load += this.TextEditorView_Load;
     }
+
+    #endregion Constructors
+
+    #region Methods
 
     private bool CloseFile()
     {
@@ -75,8 +90,8 @@ namespace ArbeitszeitBericht.Forms
 
     private bool IsFileSaved()
     {
-      return TextEditorViewModel.FileExists(this.filePath) 
-          && !TextEditorViewModel.FileChanged(this.filePath);
+      return this.viewModel.FileExists()
+          && !this.viewModel.FileChanged();
     }
 
     private void NewFile()
@@ -86,23 +101,38 @@ namespace ArbeitszeitBericht.Forms
       this.formTitle = "Neu";
     }
 
-    private void OpenFile(string filePath)
+    private void OpenFile()
     {
       this.Enabled = false;
-      this.filePath = filePath;
+      this.viewModel = new TextEditorViewModel(this.filePath);
 
-      this.userControlOverviews.DirectoryPath = TextEditorViewModel.GetDirectoryName(this.filePath);
-      this.RichTextBox.Lines = TextEditorViewModel.ReadAllLinesFromFile(this.filePath);
-      this.formTitle = TextEditorViewModel.GetFileName(this.filePath);
+      this.userControlOverviews.DirectoryPath = this.viewModel.GetDirectoryName();
+      this.RichTextBox.Lines = this.viewModel.ReadAllLinesFromFile();
+      this.formTitle = this.viewModel.GetFileName();
 
-      TextEditorViewModel.CreatePreviewForFile(OverviewControl: this.userControlOverviews, lines: this.RichTextBox.Lines, filePath: this.filePath);
+      this.viewModel.CreatePreviewForFile(OverviewControl: this.userControlOverviews, lines: this.RichTextBox.Lines);
 
       this.Enabled = true;
     }
 
+    private void PreviewTimer_Tick(object sender, EventArgs e)
+    {
+      this.previewTimer.Stop();
+
+      this.viewModel.CreatePreviewForFile(OverviewControl: this.userControlOverviews, lines: this.RichTextBox.Lines);
+
+      this.UpdateFormText();
+    }
+
+    private void RichTextBox1_TextChanged(object sender, EventArgs e)
+    {
+      this.previewTimer.Stop();
+      this.previewTimer.Start();
+    }
+
     private void Save()
     {
-      if (TextEditorViewModel.FileExists(this.filePath))
+      if (this.viewModel.FileExists())
       {
         this.WriteToFile();
       }
@@ -132,51 +162,6 @@ namespace ArbeitszeitBericht.Forms
       this.InitializePreviewTimer();
 
       this.ToolStripComboBoxPreviewDelay.ComboBox.SelectedValueChanged += this.ToolStripComboBoxPreviewDelay_SelectedValueChanged;
-    }
-
-    private void UpdateFormText()
-    {
-      this.Text = this.formTitle;
-
-      if (this.IsFileSaved())
-      {
-        this.Text += " - gespeichert";
-      }
-      else
-      {
-        this.Text += " - ungespeicherte Änderungen";
-      }
-    }
-
-    private void WriteToFile()
-    {
-      if (TextEditorViewModel.WriteToFile(this.filePath, this.RichTextBox.Lines))
-      {
-        this.userControlOverviews.DirectoryPath = TextEditorViewModel.GetDirectoryName(this.filePath);
-        this.formTitle = TextEditorViewModel.GetFileName(this.filePath);
-      }
-      else
-      {
-        MessageBox.Show($"Beim Speichern der Datei ist ein Fehler aufgetreten. Siehe Log für Details: {Services.LoggingService.GetCurrentLogPath}",
-                        "Fehler",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error);
-      }
-    }
-
-    private void PreviewTimer_Tick(object sender, EventArgs e)
-    {
-      this.previewTimer.Stop();
-
-      TextEditorViewModel.CreatePreviewForFile(OverviewControl: this.userControlOverviews, lines: this.RichTextBox.Lines, filePath: this.filePath);
-
-      this.UpdateFormText();
-    }
-
-    private void RichTextBox1_TextChanged(object sender, EventArgs e)
-    {
-      this.previewTimer.Stop();
-      this.previewTimer.Start();
     }
 
     private void ToolStripButtonPin_CheckedChanged(object sender, EventArgs e)
@@ -219,13 +204,19 @@ namespace ArbeitszeitBericht.Forms
     {
       if (this.OpenFileDialog.ShowDialog() == DialogResult.OK && this.CloseFile())
       {
-        this.OpenFile(this.OpenFileDialog.FileName);
+        this.filePath = this.OpenFileDialog.FileName;
+        this.OpenFile();
       }
     }
 
     private void ToolStripMenuItemPreview_CheckedChanged(object sender, EventArgs e)
     {
       this.tableLayoutPanel1.ColumnCount = this.ToolStripMenuItemPreview.Checked ? 2 : 1;
+    }
+
+    private void ToolStripMenuItemSaveAs_Click(object sender, EventArgs e)
+    {
+      this.SaveAs();
     }
 
     private void ToolStripMenuItemSave_Click(object sender, EventArgs e)
@@ -237,9 +228,36 @@ namespace ArbeitszeitBericht.Forms
       }
     }
 
-    private void ToolStripMenuItemSaveAs_Click(object sender, EventArgs e)
+    private void UpdateFormText()
     {
-      this.SaveAs();
+      this.Text = this.formTitle;
+
+      if (this.IsFileSaved())
+      {
+        this.Text += " - gespeichert";
+      }
+      else
+      {
+        this.Text += " - ungespeicherte Änderungen";
+      }
     }
+
+    private void WriteToFile()
+    {
+      if (this.viewModel.WriteToFile(this.RichTextBox.Lines))
+      {
+        this.userControlOverviews.DirectoryPath = this.viewModel.GetDirectoryName();
+        this.formTitle = this.viewModel.GetFileName();
+      }
+      else
+      {
+        MessageBox.Show($"Beim Speichern der Datei ist ein Fehler aufgetreten. Siehe Log für Details: {Services.LoggingService.GetCurrentLogPath}",
+                        "Fehler",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+      }
+    }
+
+    #endregion Methods
   }
 }

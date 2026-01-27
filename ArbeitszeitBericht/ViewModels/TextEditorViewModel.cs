@@ -3,21 +3,30 @@ using ArbeitszeitBericht.Helpers;
 using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
 using Serilog;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace ArbeitszeitBericht.ViewModels
 {
-  public static class TextEditorViewModel
+  public class TextEditorViewModel
   {
-    public static void CreatePreviewForFile(UserControlOverviews OverviewControl, string[] lines, string? filePath = null)
+    private string filePath;
+
+    private FileService fileService;
+
+    public TextEditorViewModel(string filePath)
+    {
+      this.filePath = filePath;
+      this.fileService = new FileService(filePath);
+    }
+
+    public void CreatePreviewForFile(UserControlOverviews OverviewControl, string[] lines)
     {
       List<SummaryObject> projectSummaries = [];
       List<SummaryObject> dailySummaries = [];
 
-      TimeSpan dailyTotal = FileService.ReadProjectsFromLines(lines, projectSummaries);
-      if (!string.IsNullOrEmpty(filePath))
+      TimeSpan dailyTotal = FileService.ReadAllLines(lines, projectSummaries);
+      if (!string.IsNullOrEmpty(this.filePath))
       {
-        DateTime fileDate = DateTime.ParseExact(FileService.GetFileName(filePath)[..8], "yyyyMMdd", null);
+        DateTime fileDate = DateTime.ParseExact(this.fileService.GetFileName()[..8], "yyyyMMdd", null);
         dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(fileDate), dailyTotal));
       }
       else
@@ -29,48 +38,48 @@ namespace ArbeitszeitBericht.ViewModels
       OverviewControl.BindDailySummaries(dailySummaries);
     }
 
-    public static bool FileExists(string filePath)
+    public bool FileExists()
     {
-      return FileService.FileExists(filePath);
+      return this.fileService.FileExists();
     }
 
-    public static string? GetDirectoryName(string filePath)
+    public string? GetDirectoryName()
     {
-      return FileService.GetDirectoryName(filePath);
+      return this.fileService.GetDirectoryName();
     }
 
-    public static string GetFileName(string filePath)
+    public string GetFileName()
     {
-      return FileService.GetFileName(filePath);
+      return this.fileService.GetFileName();
     }
 
-    public static string[] ReadAllLinesFromFile(string filePath)
+    public string[] ReadAllLinesFromFile()
     {
-      return FileService.ReadAllLinesFromFile(filePath);
+      return this.fileService.ReadAllLinesFromFile();
     }
 
-    public static bool WriteToFile(string filePath, string[] lines)
+    public bool WriteToFile(string[] lines)
     {
       try
       {
-        FileService.WriteToFile(filePath, lines);
-        Log.Information($"Datei {filePath} erfolgreich geschrieben.");
+        this.fileService.WriteLinesToFile(lines);
+        Log.Information($"Datei {this.filePath} erfolgreich geschrieben.");
       }
       catch (Exception ex)
       {
-        Log.Error($"Fehler beim Schreiben der Datei: {filePath}\n\nDetails:\n{ex.Message}");
+        Log.Error($"Fehler beim Schreiben der Datei: {this.filePath}\n\nDetails:\n{ex.Message}");
         return false;
       }
 
       return true;
     }
 
-    public static bool FileChanged(string filePath)
-     {
-      var changed = FileService.GetFileChangedDate(filePath);
-      var accessed = FileService.GetFileAccessDate(filePath);
+    public bool FileChanged()
+    {
+      var changed = this.fileService.GetFileChangedDate();
+      var accessed = this.fileService.GetFileAccessDate();
 
-      return accessed.CompareTo(changed) <= 0;
+      return changed.CompareTo(accessed) <= 0;
     }
   }
 }
