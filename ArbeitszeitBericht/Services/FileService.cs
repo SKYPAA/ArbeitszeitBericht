@@ -88,7 +88,7 @@
         string filePath = Path.Combine(path, TimeHelper.FormatFileName(date));
         var fileService = new FileService(filePath);
 
-        string[] lines = fileService.ReadFile(projectSummaries, searchProject, date);
+        string[]? lines = fileService.ReadFile(projectSummaries, searchProject, date);
 
         if (lines is null)
         {
@@ -141,18 +141,6 @@
       return File.ReadAllLines(this.path);
     }
 
-    private string[]? ReadFile(List<SummaryObject> projectSummaries, string searchProject, DateTime fileDate)
-    {
-      if (!File.Exists(this.path))
-      {
-        return null;
-      }
-
-      Log.Debug($"Lese Datei: {Path.GetFileName(this.path)}");
-
-      return File.ReadAllLines(this.path);
-    }
-
     public void RenameProject(string oldProjectName, string newProjectName, List<string> daysToEdit)
     {
       foreach (string day in daysToEdit)
@@ -165,7 +153,7 @@
         string fileName = TimeHelper.FormatFileName(date);
         string filePath = Path.Combine(this.path, fileName);
 
-        if (!this.FileExists())
+        if (!File.Exists(filePath))
         {
           continue;
         }
@@ -205,6 +193,18 @@
         summaryObjects.Add(new SummaryObject(summaryObjectName, duration));
         //Log.Debug($"Neu: ({TimeHelper.FormatTimeSpan(duration)}) {summaryObjectName}");
       }
+    }
+
+    private string[]? ReadFile(List<SummaryObject> projectSummaries, string searchProject, DateTime fileDate)
+    {
+      if (!File.Exists(this.path))
+      {
+        return null;
+      }
+
+      Log.Debug($"Lese Datei: {Path.GetFileName(this.path)}");
+
+      return File.ReadAllLines(this.path);
     }
 
     #endregion Methods

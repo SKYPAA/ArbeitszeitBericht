@@ -1,4 +1,5 @@
 ﻿using ArbeitszeitBericht.Forms;
+using ArbeitszeitBericht.Globals;
 
 namespace ArbeitszeitBericht
 {
@@ -422,7 +423,7 @@ namespace ArbeitszeitBericht
       this.Icon = (Icon)resources.GetObject("$this.Icon");
       this.MinimumSize = new Size(450, 350);
       this.Name = "MainView";
-      this.Text = "Arbeitszeit Bericht";
+      this.Text = Const.ApplicationName;
       this.FormClosing += this.MainView_FormClosing;
       this.GroupBoxSettings.ResumeLayout(false);
       this.GroupBoxSettings.PerformLayout();

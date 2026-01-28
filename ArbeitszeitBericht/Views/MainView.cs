@@ -1,52 +1,58 @@
-using ArbeitszeitBericht.Forms;
-using ArbeitszeitBericht.Globals;
-using ArbeitszeitBericht.Models;
-using ArbeitszeitBericht.Services;
-using ArbeitszeitBericht.ViewModels;
-using Serilog;
-using Serilog.Events;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-
 namespace ArbeitszeitBericht
 {
+  using System.Diagnostics;
+  using System.Runtime.InteropServices;
+
+  using ArbeitszeitBericht.Forms;
+  using ArbeitszeitBericht.Globals;
+  using ArbeitszeitBericht.Models;
+  using ArbeitszeitBericht.Services;
+  using ArbeitszeitBericht.ViewModels;
+
+  using Serilog;
+  using Serilog.Events;
+
   public partial class MainView : Form
   {
+    #region Constructors
+
     public MainView()
     {
       this.InitializeComponent();
       this.Init();
     }
 
-    private void Init()
+    #endregion Constructors
+
+    #region Methods
+
+    private static Color GetColorForLevel(LogEventLevel level)
     {
-      LoggingService.InitializeLogger(this.AppendLogToTextBox);
-      Log.Information("Anwendung gestartet.");
-
-      this.InitializePresets();
-      this.LoadUserConfig();
-    }
-
-    private void LoadUserConfig()
-    {
-      Log.Debug("Lade user.config...");
-      var config = Properties.Settings.Default;
-
-      this.TextBoxDataPath.Text = config.FolderPath;
-      this.ToolStripMenuItemViewLog.Checked = config.IsLogVisible;
-
-      Log.Debug("user.config geladen.");
-    }
-
-    private void InitializePresets()
-    {
-      this.AddPresetsToCombobox();
+      return level switch
+      {
+        LogEventLevel.Verbose => Color.DimGray,
+        LogEventLevel.Debug => Color.Gray,
+        LogEventLevel.Information => Color.DarkGreen,
+        LogEventLevel.Warning => Color.Orange,
+        LogEventLevel.Error => Color.Red,
+        LogEventLevel.Fatal => Color.DarkRed,
+        _ => Color.Black
+      };
     }
 
     private void AddPresetsToCombobox()
     {
       this.ComboBoxPresets.DataSource = DatePreset.Presets;
       this.ComboBoxPresets.DisplayMember = "Name";
+    }
+
+    private void AppendColoredText(string text, Color color)
+    {
+      this.RichTextBoxLog.SelectionStart = this.RichTextBoxLog.TextLength;
+      this.RichTextBoxLog.SelectionLength = 0;
+      this.RichTextBoxLog.SelectionColor = color;
+      this.RichTextBoxLog.AppendText(text);
+      this.RichTextBoxLog.SelectionColor = Color.Black;
     }
 
     private void AppendLogToTextBox(string timestamp, LogEventLevel level, string message)
@@ -64,75 +70,6 @@ namespace ArbeitszeitBericht
       this.AppendColoredText(message + Environment.NewLine, Color.Black);
 
       this.RichTextBoxLog.ScrollToCaret();
-    }
-
-    private void AppendColoredText(string text, Color color)
-    {
-      this.RichTextBoxLog.SelectionStart = this.RichTextBoxLog.TextLength;
-      this.RichTextBoxLog.SelectionLength = 0;
-      this.RichTextBoxLog.SelectionColor = color;
-      this.RichTextBoxLog.AppendText(text);
-      this.RichTextBoxLog.SelectionColor = Color.Black;
-    }
-
-    private static Color GetColorForLevel(LogEventLevel level)
-    {
-      return level switch
-      {
-        LogEventLevel.Verbose => Color.DimGray,
-        LogEventLevel.Debug => Color.Gray,
-        LogEventLevel.Information => Color.DarkGreen,
-        LogEventLevel.Warning => Color.Orange,
-        LogEventLevel.Error => Color.Red,
-        LogEventLevel.Fatal => Color.DarkRed,
-        _ => Color.Black
-      };
-    }
-
-    private void ReadDataFromDateRange(string path)
-    {
-      DateTime fromDate = this.DateTimePickerFromDate.Value.Date;
-      DateTime toDate = this.DateTimePickerToDate.Value.Date;
-      if (fromDate > toDate)
-      {
-        MessageBox.Show("Das Startdatum muss vor dem Enddatum liegen.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        return;
-      }
-
-      Stopwatch stopwatch = new();
-      stopwatch.Start();
-
-      var (dailySummaries, projectSummaries) = FileService.ReadFilesInRange(path, fromDate, toDate);
-
-      TimeSpan totalTime = dailySummaries.Aggregate(TimeSpan.Zero, (sum, day) => sum + day.Duration);
-
-      if (dailySummaries.Count == 0)
-      {
-        MessageBox.Show("Keine Arbeitszeiten im ausgewählten Zeitraum gefunden.", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        return;
-      }
-
-      stopwatch.Stop();
-      Log.Information($"Übersicht erzeugen dauerte {stopwatch.ElapsedMilliseconds} ms");
-
-      this.UpdateSummaryLabels(totalTime, dailySummaries.Count);
-      this.userControlOverviews.BindDailySummaries(dailySummaries);
-      this.userControlOverviews.BindProjectSummaries(projectSummaries);
-    }
-
-    private void UpdateSummaryLabels(TimeSpan totalTime, int workedDays)
-    {
-      this.LabelAdditionalInfo.Text = string.Empty;
-
-      if (workedDays > 0)
-      {
-        var averageTime = new TimeSpan(totalTime.Ticks / workedDays);
-        var overtime = totalTime - TimeSpan.FromHours(8 * workedDays);
-
-        this.LabelAdditionalInfo.Text += $"\u03A3  {MainViewModel.FormatTimeSpan(totalTime)} h an {workedDays} Tagen\n" +
-                                         $"Ø {MainViewModel.FormatTimeSpan(averageTime)} h pro Tag\n" +
-                                         $"\u03A3  {MainViewModel.FormatTimeSpan(overtime)} h Überstunden";
-      }
     }
 
     private void ButtonCreateOverview_Click(object sender, EventArgs e)
@@ -204,9 +141,65 @@ namespace ArbeitszeitBericht
       this.DateTimePickerToDate.Value = selectedPreset.ToDate;
     }
 
+    private void Init()
+    {
+      LoggingService.InitializeLogger(this.AppendLogToTextBox);
+      Log.Information("Anwendung gestartet.");
+
+      this.InitializePresets();
+      this.LoadUserConfig();
+    }
+
+    private void InitializePresets()
+    {
+      this.AddPresetsToCombobox();
+    }
+
+    private void LoadUserConfig()
+    {
+      Log.Debug("Lade user.config...");
+      var config = Properties.Settings.Default;
+
+      this.TextBoxDataPath.Text = config.FolderPath;
+      this.ToolStripMenuItemViewLog.Checked = config.IsLogVisible;
+
+      Log.Debug("user.config geladen.");
+    }
+
     private void MainView_FormClosing(object sender, FormClosingEventArgs e)
     {
       Log.Information("Anwendung beendet.");
+    }
+
+    private void ReadDataFromDateRange(string path)
+    {
+      DateTime fromDate = this.DateTimePickerFromDate.Value.Date;
+      DateTime toDate = this.DateTimePickerToDate.Value.Date;
+      if (fromDate > toDate)
+      {
+        MessageBox.Show("Das Startdatum muss vor dem Enddatum liegen.", "Fehler", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        return;
+      }
+
+      Stopwatch stopwatch = new();
+      stopwatch.Start();
+
+      var (dailySummaries, projectSummaries) = FileService.ReadFilesInRange(path, fromDate, toDate);
+
+      TimeSpan totalTime = dailySummaries.Aggregate(TimeSpan.Zero, (sum, day) => sum + day.Duration);
+
+      if (dailySummaries.Count == 0)
+      {
+        MessageBox.Show("Keine Arbeitszeiten im ausgewählten Zeitraum gefunden.", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+      }
+
+      stopwatch.Stop();
+      Log.Information($"Übersicht erzeugen dauerte {stopwatch.ElapsedMilliseconds} ms");
+
+      this.UpdateSummaryLabels(totalTime, dailySummaries.Count);
+      this.userControlOverviews.BindDailySummaries(dailySummaries);
+      this.userControlOverviews.BindProjectSummaries(projectSummaries);
     }
 
     private void TextBoxDataPath_TextChanged(object sender, EventArgs e)
@@ -257,5 +250,22 @@ namespace ArbeitszeitBericht
       Properties.Settings.Default.IsLogVisible = isChecked;
       Properties.Settings.Default.Save();
     }
+
+    private void UpdateSummaryLabels(TimeSpan totalTime, int workedDays)
+    {
+      this.LabelAdditionalInfo.Text = string.Empty;
+
+      if (workedDays > 0)
+      {
+        var averageTime = new TimeSpan(totalTime.Ticks / workedDays);
+        var overtime = totalTime - TimeSpan.FromHours(8 * workedDays);
+
+        this.LabelAdditionalInfo.Text += $"\u03A3  {MainViewModel.FormatTimeSpan(totalTime)} h an {workedDays} Tagen\n" +
+                                         $"Ø {MainViewModel.FormatTimeSpan(averageTime)} h pro Tag\n" +
+                                         $"\u03A3  {MainViewModel.FormatTimeSpan(overtime)} h Überstunden";
+      }
+    }
+
+    #endregion Methods
   }
 }

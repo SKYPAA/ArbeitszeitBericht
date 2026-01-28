@@ -1,17 +1,13 @@
-﻿using ArbeitszeitBericht.Helpers;
-using ArbeitszeitBericht.Models;
-using ArbeitszeitBericht.Services;
-using Serilog;
-using System.Data;
-
-namespace ArbeitszeitBericht.ViewModels
+﻿namespace ArbeitszeitBericht.ViewModels
 {
+  using ArbeitszeitBericht.Helpers;
+  using ArbeitszeitBericht.Models;
+  using ArbeitszeitBericht.Services;
+  using System.Data;
+
   public static class MainViewModel
   {
-    public static string FormatTimeSpan(TimeSpan timeSpan)
-    {
-      return TimeHelper.FormatTimeSpan(timeSpan);
-    }
+    #region Methods
 
     public static (DateTime FromDate, DateTime ToDate) ChangePeriod(DatePreset? selectedPreset, DateTime previousDate, int prevOrNext)
     {
@@ -21,6 +17,11 @@ namespace ArbeitszeitBericht.ViewModels
     public static bool DirectoryExists(string directoryPath)
     {
       return new FileService(directoryPath).DirectoryExists();
+    }
+
+    public static string FormatTimeSpan(TimeSpan timeSpan)
+    {
+      return TimeHelper.FormatTimeSpan(timeSpan);
     }
 
     public static DataTable ToDataTable(IEnumerable<SummaryObject> items)
@@ -37,5 +38,7 @@ namespace ArbeitszeitBericht.ViewModels
 
       return table;
     }
+
+    #endregion Methods
   }
 }

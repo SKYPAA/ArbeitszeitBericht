@@ -14,7 +14,8 @@
 
     private string filePath = string.Empty;
     private string formTitle = string.Empty;
-    private TextEditorViewModel viewModel;
+    private bool textChanged = false;
+    private TextEditorViewModel? viewModel;
 
     #endregion Fields
 
@@ -90,8 +91,9 @@
 
     private bool IsFileSaved()
     {
-      return this.viewModel.FileExists()
-          && !this.viewModel.FileChanged();
+      return this.viewModel!.FileExists()
+          //&& !this.viewModel.FileChanged();
+          && !this.textChanged;
     }
 
     private void NewFile()
@@ -119,7 +121,7 @@
     {
       this.previewTimer.Stop();
 
-      this.viewModel.CreatePreviewForFile(OverviewControl: this.userControlOverviews, lines: this.RichTextBox.Lines);
+      this.viewModel!.CreatePreviewForFile(OverviewControl: this.userControlOverviews, lines: this.RichTextBox.Lines);
 
       this.UpdateFormText();
     }
@@ -127,12 +129,13 @@
     private void RichTextBox1_TextChanged(object sender, EventArgs e)
     {
       this.previewTimer.Stop();
+      this.textChanged = true;
       this.previewTimer.Start();
     }
 
     private void Save()
     {
-      if (this.viewModel.FileExists())
+      if (this.viewModel!.FileExists())
       {
         this.WriteToFile();
       }
@@ -244,10 +247,11 @@
 
     private void WriteToFile()
     {
-      if (this.viewModel.WriteToFile(this.RichTextBox.Lines))
+      if (this.viewModel!.WriteToFile(this.RichTextBox.Lines))
       {
         this.userControlOverviews.DirectoryPath = this.viewModel.GetDirectoryName();
         this.formTitle = this.viewModel.GetFileName();
+        this.textChanged = false;
       }
       else
       {

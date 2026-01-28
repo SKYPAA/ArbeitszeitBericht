@@ -1,22 +1,32 @@
-﻿using ArbeitszeitBericht.Forms;
-using ArbeitszeitBericht.Helpers;
-using ArbeitszeitBericht.Models;
-using ArbeitszeitBericht.Services;
-using Serilog;
-
-namespace ArbeitszeitBericht.ViewModels
+﻿namespace ArbeitszeitBericht.ViewModels
 {
+  using ArbeitszeitBericht.Forms;
+  using ArbeitszeitBericht.Helpers;
+  using ArbeitszeitBericht.Models;
+  using ArbeitszeitBericht.Services;
+
+  using Serilog;
+
   public class TextEditorViewModel
   {
-    private string filePath;
+    #region Fields
 
+    private string filePath;
     private FileService fileService;
+
+    #endregion Fields
+
+    #region Constructors
 
     public TextEditorViewModel(string filePath)
     {
       this.filePath = filePath;
       this.fileService = new FileService(filePath);
     }
+
+    #endregion Constructors
+
+    #region Methods
 
     public void CreatePreviewForFile(UserControlOverviews OverviewControl, string[] lines)
     {
@@ -36,6 +46,14 @@ namespace ArbeitszeitBericht.ViewModels
 
       OverviewControl.BindProjectSummaries(projectSummaries);
       OverviewControl.BindDailySummaries(dailySummaries);
+    }
+
+    public bool FileChanged()
+    {
+      var changed = this.fileService.GetFileChangedDate();
+      var accessed = this.fileService.GetFileAccessDate();
+
+      return changed.CompareTo(accessed) <= 0;
     }
 
     public bool FileExists()
@@ -74,12 +92,6 @@ namespace ArbeitszeitBericht.ViewModels
       return true;
     }
 
-    public bool FileChanged()
-    {
-      var changed = this.fileService.GetFileChangedDate();
-      var accessed = this.fileService.GetFileAccessDate();
-
-      return changed.CompareTo(accessed) <= 0;
-    }
+    #endregion Methods
   }
 }

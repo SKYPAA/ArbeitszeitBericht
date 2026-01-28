@@ -1,4 +1,5 @@
-﻿using Serilog;
+﻿using ArbeitszeitBericht.Globals;
+using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 using System.Diagnostics;
@@ -7,7 +8,8 @@ namespace ArbeitszeitBericht.Services
 {
   public class LoggingService
   {
-    private static readonly string logDirectoryPath = Path.Combine(AppContext.BaseDirectory, "Logs");
+    private static readonly string logDirectoryPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                                                   Path.Combine(Const.ApplicationName, "logs"));
     private static readonly string logFilePath = Path.Combine(logDirectoryPath, $"log.txt");
 
     public static string GetCurrentLogPath()

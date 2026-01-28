@@ -1,9 +1,11 @@
-﻿using ArbeitszeitBericht.Models;
-
-namespace ArbeitszeitBericht.Helpers
+﻿namespace ArbeitszeitBericht.Helpers
 {
+  using ArbeitszeitBericht.Models;
+
   public static class TimeHelper
   {
+    #region Methods
+
     public static (DateTime FromDate, DateTime ToDate) ChangePeriod(DatePreset? selectedPreset, DateTime previousDate, int prevOrNext)
     {
       switch (selectedPreset?.Name)
@@ -28,6 +30,11 @@ namespace ArbeitszeitBericht.Helpers
       }
     }
 
+    public static string FormatDateTime(DateTime date)
+    {
+      return date.ToString("ddd dd.MM.yyyy");
+    }
+
     public static string FormatFileName(DateTime date)
     {
       return $"{date:yyyyMMdd}_AZ.txt";
@@ -40,9 +47,6 @@ namespace ArbeitszeitBericht.Helpers
       return timeSpan < TimeSpan.Zero ? $"-{formatted}" : formatted;
     }
 
-    public static string FormatDateTime(DateTime date)
-    {
-      return date.ToString("ddd dd.MM.yyyy");
-    }
+    #endregion Methods
   }
 }

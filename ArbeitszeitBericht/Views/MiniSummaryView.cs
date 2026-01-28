@@ -1,15 +1,22 @@
-﻿using ArbeitszeitBericht.Models;
-using ArbeitszeitBericht.Services;
-using ArbeitszeitBericht.ViewModels;
-
-namespace ArbeitszeitBericht.Forms
+﻿namespace ArbeitszeitBericht.Forms
 {
+  using ArbeitszeitBericht.Models;
+  using ArbeitszeitBericht.Services;
+  using ArbeitszeitBericht.ViewModels;
+
   public partial class MiniSummaryView : Form
   {
-    private string projectName;
-    private readonly List<SummaryObject> matches;
-    private readonly bool editable;
+    #region Fields
+
     private readonly string? directoryPath;
+    private readonly bool editable;
+    private readonly List<SummaryObject> matches;
+
+    private string projectName;
+
+    #endregion Fields
+
+    #region Constructors
 
     public MiniSummaryView(string projectName, List<SummaryObject> matches, bool editable = false, string? directoryPath = null)
     {
@@ -24,17 +31,9 @@ namespace ArbeitszeitBericht.Forms
       this.directoryPath = directoryPath;
     }
 
-    private void InitUi()
-    {
-      this.DataGridViewMatches.DataSource = MainViewModel.ToDataTable(this.matches);
-      this.DataGridViewMatches.Columns["Duration"].Visible = false;
+    #endregion Constructors
 
-      if (this.editable)
-      {
-        this.GroupBoxProperties.Visible = true;
-        this.TextBoxName.Text = this.projectName;
-      }
-    }
+    #region Methods
 
     private void ButtonSaveChanges_Click(object sender, EventArgs e)
     {
@@ -49,11 +48,25 @@ namespace ArbeitszeitBericht.Forms
       }
     }
 
+    private void InitUi()
+    {
+      this.DataGridViewMatches.DataSource = MainViewModel.ToDataTable(this.matches);
+      this.DataGridViewMatches.Columns["Duration"].Visible = false;
+
+      if (this.editable)
+      {
+        this.GroupBoxProperties.Visible = true;
+        this.TextBoxName.Text = this.projectName;
+      }
+    }
+
     private void TextBoxName_TextChanged(object sender, EventArgs e)
     {
       bool textChanged = !this.TextBoxName.Text.Trim().Equals(this.projectName);
 
       this.ButtonSaveChanges.Enabled = textChanged;
     }
+
+    #endregion Methods
   }
 }

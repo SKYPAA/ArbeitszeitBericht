@@ -2,6 +2,11 @@
 {
   public class Const
   {
-    public const string Version = "v 1.2.0";
+    #region Fields
+
+    public const string ApplicationName = "ArbeitszeitBericht";
+    public const string Version = "v 1.2.1-pre";
+
+    #endregion Fields
   }
 }
