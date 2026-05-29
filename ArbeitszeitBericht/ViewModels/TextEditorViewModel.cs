@@ -1,6 +1,6 @@
-﻿namespace ArbeitszeitBericht.ViewModels
+namespace ArbeitszeitBericht.ViewModels
 {
-  using ArbeitszeitBericht.Forms;
+  using ArbeitszeitBericht.Views;
   using ArbeitszeitBericht.Helpers;
   using ArbeitszeitBericht.Models;
   using ArbeitszeitBericht.Services;
@@ -11,7 +11,7 @@
   {
     #region Fields
 
-    private string filePath;
+    public string filePath;
     private FileService fileService;
 
     #endregion Fields
@@ -28,21 +28,57 @@
 
     #region Methods
 
-    public void CreatePreviewForFile(UserControlOverviews OverviewControl, string[] lines)
+    //public void CreatePreviewForFile(UserControlOverviews OverviewControl, string[] lines)
+    //{
+    //  List<SummaryObject> projectSummaries = [];
+    //  List<SummaryObject> dailySummaries = [];
+
+    //  TimeSpan dailyTotal = FileService.ReadAllLines(lines, projectSummaries);
+    //  if (!string.IsNullOrEmpty(this.filePath))
+    //  {
+    //    DateTime fileDate = DateTime.ParseExact(this.fileService.GetFileName()[..8], "yyyyMMdd", null);
+    //    dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(fileDate), dailyTotal));
+    //  }
+    //  else
+    //  {
+    //    dailySummaries.Add(new SummaryObject("Neu", dailyTotal));
+    //  }
+
+    //  OverviewControl.BindProjectSummaries(projectSummaries);
+    //  OverviewControl.BindDailySummaries(dailySummaries);
+    //}
+
+    public static void CreatePreviewForLines(OverviewsControl OverviewControl, string[] lines, string? filePath = null)
     {
       List<SummaryObject> projectSummaries = [];
       List<SummaryObject> dailySummaries = [];
 
       TimeSpan dailyTotal = FileService.ReadAllLines(lines, projectSummaries);
-      if (!string.IsNullOrEmpty(this.filePath))
+      if (string.IsNullOrEmpty(filePath))
       {
-        DateTime fileDate = DateTime.ParseExact(this.fileService.GetFileName()[..8], "yyyyMMdd", null);
-        dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(fileDate), dailyTotal));
+        dailySummaries.Add(new SummaryObject("Neu", dailyTotal));
       }
       else
       {
-        dailySummaries.Add(new SummaryObject(string.Empty, dailyTotal));
+
       }
+
+      OverviewControl.BindProjectSummaries(projectSummaries);
+      OverviewControl.BindDailySummaries(dailySummaries);
+    }
+
+    public void CreatePreviewForFile(OverviewsControl OverviewControl)
+    {
+      List<SummaryObject> projectSummaries = [];
+      List<SummaryObject> dailySummaries = [];
+
+      var lines = this.fileService.ReadAllLinesFromFile();
+
+      TimeSpan dailyTotal = FileService.ReadAllLines(lines, projectSummaries);
+
+      DateTime fileDate = DateTime.ParseExact(this.fileService.GetFileName()[..8], "yyyyMMdd", null);
+
+      dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(fileDate), dailyTotal));
 
       OverviewControl.BindProjectSummaries(projectSummaries);
       OverviewControl.BindDailySummaries(dailySummaries);

@@ -1,0 +1,81 @@
+<UserControl x:Class="ArbeitszeitBericht.Views.OverviewsControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             mc:Ignorable="d" 
+             d:DesignHeight="400" d:DesignWidth="600">
+    <UserControl.Resources>
+        <Style x:Key="FlatHeaderStyle" TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+        <Style x:Key="FlatRowStyle" TargetType="DataGridRow">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="10"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Daily Summaries -->
+        <GroupBox Header="Tageszusammenfassung" Grid.Column="0" 
+                  BorderBrush="{DynamicResource BorderBrush}" 
+                  Foreground="{DynamicResource TextBrush}">
+            <DataGrid x:Name="DataGridDaily" 
+                      AutoGenerateColumns="False" 
+                      IsReadOnly="True"
+                      HeadersVisibility="Column"
+                      GridLinesVisibility="Horizontal"
+                      Background="Transparent"
+                      RowBackground="Transparent"
+                      BorderThickness="0"
+                      Foreground="{DynamicResource TextBrush}"
+                      ColumnHeaderStyle="{StaticResource FlatHeaderStyle}"
+                      RowStyle="{StaticResource FlatRowStyle}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Tag" Binding="{Binding Name}" Width="*"/>
+                    <DataGridTextColumn Header="Dauer" Binding="{Binding Dauer}" Width="100"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </GroupBox>
+
+        <!-- Project Summaries -->
+        <GroupBox Header="Projektzusammenfassung" Grid.Column="2"
+                  BorderBrush="{DynamicResource BorderBrush}"
+                  Foreground="{DynamicResource TextBrush}">
+            <DataGrid x:Name="DataGridProject" 
+                      AutoGenerateColumns="False" 
+                      IsReadOnly="True"
+                      HeadersVisibility="Column"
+                      GridLinesVisibility="Horizontal"
+                      Background="Transparent"
+                      RowBackground="Transparent"
+                      BorderThickness="0"
+                      Foreground="{DynamicResource TextBrush}"
+                      ColumnHeaderStyle="{StaticResource FlatHeaderStyle}"
+                      RowStyle="{StaticResource FlatRowStyle}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Projekt" Binding="{Binding Name}" Width="*"/>
+                    <DataGridTextColumn Header="Dauer" Binding="{Binding Dauer}" Width="100"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </GroupBox>
+    </Grid>
+</UserControl>

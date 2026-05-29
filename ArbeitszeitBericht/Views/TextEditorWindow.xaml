@@ -1,0 +1,50 @@
+<Window x:Class="ArbeitszeitBericht.Views.TextEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
+        mc:Ignorable="d"
+        Title="Eintrag Bearbeiten" Height="600" Width="800"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource TextBrush}"
+        Closing="Window_Closing">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Menu/Toolbar -->
+        <Menu Grid.Row="0">
+            <MenuItem Header="_Datei">
+                <MenuItem Header="_Speichern" Click="MenuItemSave_Click" InputGestureText="Ctrl+S"/>
+                <Separator/>
+                <MenuItem Header="_Beenden" Click="MenuItemExit_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Ansicht">
+                <MenuItem x:Name="MenuItemOverviews" Header="_Übersichten anzeigen" IsCheckable="True" IsChecked="True" Checked="MenuItemOverviews_CheckedChanged" Unchecked="MenuItemOverviews_CheckedChanged"/>
+            </MenuItem>
+        </Menu>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto" x:Name="ColumnSplitter"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Editor -->
+            <TextBox x:Name="TextBoxEditor" Grid.Column="0" Margin="15" AcceptsReturn="True" AcceptsTab="True" 
+                     FontFamily="Consolas" FontSize="14" TextWrapping="NoWrap"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                     TextChanged="TextBoxEditor_TextChanged"/>
+
+            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="Transparent"/>
+
+            <!-- Overviews -->
+            <local:OverviewsControl x:Name="OverviewsCtrl" Grid.Column="2" Margin="0,15,15,15"/>
+        </Grid>
+    </Grid>
+</Window>

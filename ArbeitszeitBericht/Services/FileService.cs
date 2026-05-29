@@ -1,8 +1,11 @@
-﻿namespace ArbeitszeitBericht.Services
+namespace ArbeitszeitBericht.Services
 {
+  using System;
+  using System.IO;
+  using System.Linq;
+  using System.Collections.Generic;
   using ArbeitszeitBericht.Helpers;
   using ArbeitszeitBericht.Models;
-
   using Serilog;
 
   public class FileService
@@ -76,16 +79,16 @@
       return dailyTotal;
     }
 
-    public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries) ReadFilesInRange(string path, DateTime fromDate, DateTime toDate, string searchProject = "")
+    public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries) ReadFilesInRange(string directoryPath, DateTime fromDate, DateTime toDate, string searchProject = "")
     {
       List<SummaryObject> dailySummaries = [];
       List<SummaryObject> projectSummaries = [];
 
-      Log.Debug($"Ordnerpfad: {path}");
+      Log.Debug($"Ordnerpfad: {directoryPath}");
 
       for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
       {
-        string filePath = Path.Combine(path, TimeHelper.FormatFileName(date));
+        string filePath = Path.Combine(directoryPath, TimeHelper.FormatFileName(date));
         var fileService = new FileService(filePath);
 
         string[]? lines = fileService.ReadFile(projectSummaries, searchProject, date);

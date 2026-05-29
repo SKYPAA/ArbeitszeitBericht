@@ -1,7 +1,9 @@
-﻿using ArbeitszeitBericht.Globals;
+using ArbeitszeitBericht.Globals;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;
+using System;
+using System.IO;
 using System.Diagnostics;
 
 namespace ArbeitszeitBericht.Services
