@@ -4,60 +4,80 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              mc:Ignorable="d" 
-             d:DesignHeight="400" d:DesignWidth="600">
+             d:DesignHeight="400" d:DesignWidth="600"
+             x:Name="root"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
     <UserControl.Resources>
-        <Style x:Key="FlatHeaderStyle" TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-        </Style>
-        <Style x:Key="FlatRowStyle" TargetType="DataGridRow">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     </UserControl.Resources>
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="10"/>
+            <ColumnDefinition>
+                <ColumnDefinition.Style>
+                    <Style TargetType="ColumnDefinition">
+                        <Setter Property="Width" Value="*"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsDailySummaryVisible, ElementName=root}" Value="False">
+                                <Setter Property="Width" Value="0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ColumnDefinition.Style>
+            </ColumnDefinition>
+            <ColumnDefinition>
+                <ColumnDefinition.Style>
+                    <Style TargetType="ColumnDefinition">
+                        <Setter Property="Width" Value="10"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsDailySummaryVisible, ElementName=root}" Value="False">
+                                <Setter Property="Width" Value="0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ColumnDefinition.Style>
+            </ColumnDefinition>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
         <!-- Daily Summaries -->
-        <GroupBox Header="Tageszusammenfassung" Grid.Column="0" 
+        <GroupBox Header="Tageszusammenfassung" Grid.Column="0" Margin="0"
                   BorderBrush="{DynamicResource BorderBrush}" 
-                  Foreground="{DynamicResource TextBrush}">
+                  Foreground="{DynamicResource TextBrush}"
+                  Visibility="{Binding IsDailySummaryVisible, ElementName=root, Converter={StaticResource BoolToVis}}">
             <DataGrid x:Name="DataGridDaily" 
                       AutoGenerateColumns="False" 
                       IsReadOnly="True"
                       HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal"
-                      Background="Transparent"
-                      RowBackground="Transparent"
-                      BorderThickness="0"
-                      Foreground="{DynamicResource TextBrush}"
-                      ColumnHeaderStyle="{StaticResource FlatHeaderStyle}"
-                      RowStyle="{StaticResource FlatRowStyle}">
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      MouseDoubleClick="DataGridDaily_MouseDoubleClick">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Tag" Binding="{Binding Name}" Width="*"/>
-                    <DataGridTextColumn Header="Dauer" Binding="{Binding Dauer}" Width="100"/>
+                    <DataGridTemplateColumn Width="Auto" Header="Status">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}"
+                                        Background="{DynamicResource WarningBadgeBackgroundBrush}"
+                                        BorderBrush="{DynamicResource WarningBrush}"
+                                        BorderThickness="1" CornerRadius="4" Padding="5,1" Margin="2,0"
+                                        ToolTip="{Binding WarningMessage}" HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Help">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="⚠️" FontSize="11" Margin="0,0,3,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="ArbZG" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Dauer" Binding="{Binding Dauer}" Width="65"/>
                 </DataGrid.Columns>
             </DataGrid>
         </GroupBox>
 
         <!-- Project Summaries -->
-        <GroupBox Header="Projektzusammenfassung" Grid.Column="2"
+        <GroupBox Header="Projektzusammenfassung" Grid.Column="2" Margin="0"
                   BorderBrush="{DynamicResource BorderBrush}"
                   Foreground="{DynamicResource TextBrush}">
             <DataGrid x:Name="DataGridProject" 
@@ -65,15 +85,28 @@
                       IsReadOnly="True"
                       HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal"
-                      Background="Transparent"
-                      RowBackground="Transparent"
-                      BorderThickness="0"
-                      Foreground="{DynamicResource TextBrush}"
-                      ColumnHeaderStyle="{StaticResource FlatHeaderStyle}"
-                      RowStyle="{StaticResource FlatRowStyle}">
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      MouseDoubleClick="DataGridProject_MouseDoubleClick">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Projekt" Binding="{Binding Name}" Width="*"/>
-                    <DataGridTextColumn Header="Dauer" Binding="{Binding Dauer}" Width="100"/>
+                    <DataGridTemplateColumn Header="TFS ID" SortMemberPath="TfsId" Width="65">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock VerticalAlignment="Center">
+                                    <TextBlock.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="📋 TFS ID kopieren" Click="MenuItemCopyTfsId_Click"/>
+                                            <MenuItem Header="🌐 Im Browser öffnen" Click="MenuItemOpenTfsId_Click"/>
+                                        </ContextMenu>
+                                    </TextBlock.ContextMenu>
+                                    <Hyperlink Click="TfsIdLink_Click" Style="{StaticResource TfsLinkStyle}">
+                                        <Run Text="{Binding TfsId, TargetNullValue=''}" />
+                                    </Hyperlink>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Dauer" Binding="{Binding Dauer}" Width="65"/>
                 </DataGrid.Columns>
             </DataGrid>
         </GroupBox>

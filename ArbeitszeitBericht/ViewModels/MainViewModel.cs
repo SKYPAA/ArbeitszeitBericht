@@ -1,4 +1,4 @@
-﻿namespace ArbeitszeitBericht.ViewModels
+namespace ArbeitszeitBericht.ViewModels
 {
   using ArbeitszeitBericht.Helpers;
   using ArbeitszeitBericht.Models;
@@ -9,14 +9,15 @@
   {
     #region Methods
 
-    public static (DateTime FromDate, DateTime ToDate) ChangePeriod(DatePreset? selectedPreset, DateTime previousDate, int prevOrNext)
+    public static (DateTime FromDate, DateTime ToDate) ChangePeriod(DatePreset? selectedPreset, DateTime previousDate, int prevOrNext, TargetHoursConfig? targetConfig = null)
     {
-      return TimeHelper.ChangePeriod(selectedPreset, previousDate, prevOrNext);
+      return TimeHelper.ChangePeriod(selectedPreset, previousDate, prevOrNext, targetConfig);
     }
 
-    public static bool DirectoryExists(string directoryPath)
+    public static bool DirectoryExists(string path)
     {
-      return new FileService(directoryPath).DirectoryExists();
+      if (string.IsNullOrWhiteSpace(path)) return false;
+      return System.IO.Directory.Exists(path) || System.IO.File.Exists(path);
     }
 
     public static string FormatTimeSpan(TimeSpan timeSpan)

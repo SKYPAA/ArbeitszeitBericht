@@ -1,0 +1,685 @@
+using ArbeitszeitBericht.Helpers;
+using ArbeitszeitBericht.Models;
+using ArbeitszeitBericht.Services;
+using ArbeitszeitBericht.ViewModels;
+using Serilog;
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace ArbeitszeitBericht.Views
+{
+    public partial class TextEditorControl : UserControl
+    {
+        private TextEditorViewModel _viewModel;
+        private DispatcherTimer _previewTimer;
+        private bool _isLoading = false;
+        private bool _isDirty = false;
+        private DispatcherTimer? _statusTimer;
+
+        public event EventHandler? Saved;
+        public event EventHandler<DateTime>? DateChanged;
+
+        public ObservableCollection<string> AvailableProjects { get; } = new ObservableCollection<string>();
+        public ObservableCollection<TimeEntryItem> TimelineItems { get; } = new ObservableCollection<TimeEntryItem>();
+
+        public static readonly DependencyProperty DayDurationsProperty =
+            DependencyProperty.Register(nameof(DayDurations), typeof(Dictionary<DateTime, TimeSpan>), typeof(TextEditorControl), new PropertyMetadata(null));
+
+        public Dictionary<DateTime, TimeSpan> DayDurations
+        {
+            get => (Dictionary<DateTime, TimeSpan>)GetValue(DayDurationsProperty);
+            set => SetValue(DayDurationsProperty, value);
+        }
+
+        public DateTime CurrentDate => _viewModel.CurrentDate;
+        public bool IsDirty => _isDirty;
+
+        public TextEditorControl() : this(Properties.Settings.Default.FolderPath, DateTime.Today)
+        {
+        }
+
+        public TextEditorControl(string directoryPath, DateTime? date = null)
+        {
+            _isLoading = true;
+            InitializeComponent();
+            DataContext = this;
+
+            if (string.IsNullOrEmpty(directoryPath))
+            {
+                directoryPath = Properties.Settings.Default.FolderPath;
+            }
+
+            _viewModel = new TextEditorViewModel(directoryPath, date ?? DateTime.Today);
+
+            int delay = Properties.Settings.Default.PreviewDelay > 0 ? Properties.Settings.Default.PreviewDelay : 500;
+            _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(delay) };
+            _previewTimer.Tick += PreviewTimer_Tick;
+
+            TimelineItemsControl.ItemsSource = TimelineItems;
+
+            // Command bindings for Ctrl+S inside editor
+            CommandBindings.Add(new CommandBinding(ApplicationCommands.Save, (s, e) => SaveCurrentFile()));
+            InputBindings.Add(new KeyBinding(ApplicationCommands.Save, Key.S, ModifierKeys.Control));
+
+            LoadAvailableProjects();
+            LoadDate(directoryPath, _viewModel.CurrentDate);
+
+            UpdatePreview();
+        }
+
+        private void LoadAvailableProjects()
+        {
+            string directory = _viewModel.DirectoryPath;
+            var projects = DatabaseService.GetUniqueProjects(directory);
+            var newSet = new HashSet<string>(projects);
+
+            for (int i = AvailableProjects.Count - 1; i >= 0; i--)
+            {
+                if (!newSet.Contains(AvailableProjects[i]))
+                {
+                    AvailableProjects.RemoveAt(i);
+                }
+            }
+
+            var existingSet = new HashSet<string>(AvailableProjects);
+            foreach (var project in projects)
+            {
+                if (!existingSet.Contains(project))
+                {
+                    AvailableProjects.Add(project);
+                }
+            }
+        }
+
+        public void LoadDate(string directoryPath, DateTime date)
+        {
+            if (!PromptToSaveIfDirty())
+            {
+                return;
+            }
+
+            _isLoading = true;
+            _viewModel.DirectoryPath = directoryPath;
+            _viewModel.CurrentDate = date;
+
+            TimelineItems.Clear();
+            var entries = _viewModel.GetEntries();
+
+            foreach (var entry in entries)
+            {
+                entry.PropertyChanged += TimelineItem_PropertyChanged;
+                TimelineItems.Add(entry);
+            }
+
+            LoadAvailableProjects();
+            UpdateDurationsAndValidation();
+            LoadMonthData(date);
+            _isLoading = false;
+            SetDirtyState(false);
+            UpdatePreview();
+            ShowStatusMessage($"Einträge für {date:dd.MM.yyyy} geladen.");
+            Log.Information($"Datum im Editor geladen: {date:yyyy-MM-dd}");
+
+            DateChanged?.Invoke(this, date);
+        }
+
+        private void TimelineItem_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (_isLoading) return;
+
+            if (e.PropertyName == nameof(TimeEntryItem.Time) ||
+                e.PropertyName == nameof(TimeEntryItem.Project))
+            {
+                UpdateDurationsAndValidation();
+                MarkAsDirty();
+
+                _previewTimer.Stop();
+                _previewTimer.Start();
+            }
+        }
+
+        private void UpdateDurationsAndValidation()
+        {
+            TimeSpan previousTime = TimeSpan.Zero;
+            bool hasPrevious = false;
+
+            for (int i = 0; i < TimelineItems.Count; i++)
+            {
+                var current = TimelineItems[i];
+                current.ValidationError = string.Empty;
+                current.IsValid = true;
+                current.IsDurationWarning = false;
+
+                if (!TimeEntryItem.TryParseTime(current.Time, out var currentTime))
+                {
+                    current.ValidationError = "Ungültige Uhrzeit (z.B. 08:00 oder 830)";
+                    current.IsValid = false;
+                    current.DurationText = string.Empty;
+                    continue;
+                }
+
+                if (hasPrevious && currentTime < previousTime)
+                {
+                    current.ValidationError = "Uhrzeit liegt vor dem vorherigen Eintrag";
+                    current.IsValid = false;
+                }
+
+                if (hasPrevious)
+                {
+                    var prev = TimelineItems[i - 1];
+                    if (prev.IsValid)
+                    {
+                        var duration = currentTime - previousTime;
+                        if (duration < TimeSpan.Zero)
+                        {
+                            prev.DurationText = "Ungültig";
+                            prev.IsDurationWarning = true;
+                        }
+                        else
+                        {
+                            prev.DurationText = ArbeitszeitBericht.Helpers.TimeHelper.FormatTimeSpan(duration);
+                            prev.IsDurationWarning = false;
+                        }
+                    }
+                    else
+                    {
+                        prev.DurationText = string.Empty;
+                    }
+                }
+
+                previousTime = currentTime;
+                hasPrevious = true;
+            }
+
+            if (TimelineItems.Count > 0)
+            {
+                var last = TimelineItems[^1];
+                last.DurationText = last.IsFeierabend ? "Ende" : "Aktiv...";
+                last.IsDurationWarning = false;
+            }
+        }
+
+        private void ButtonSave_Click(object sender, RoutedEventArgs e)
+        {
+            SaveCurrentFile();
+        }
+
+        private void CommitAllPendingEdits()
+        {
+            foreach (var item in TimelineItems)
+            {
+                var container = FindVisualChildByDataContext(TimelineItemsControl, item);
+                if (container == null) continue;
+
+                var comboBox = FindVisualChild<ComboBox>(container);
+                if (comboBox != null)
+                {
+                    var editableTextBox = comboBox.Template.FindName("PART_EditableTextBox", comboBox) as TextBox;
+                    if (editableTextBox != null)
+                    {
+                        item.Project = editableTextBox.Text;
+                    }
+                }
+            }
+        }
+
+        public bool SaveCurrentFile()
+        {
+            CommitAllPendingEdits();
+            var entries = TimelineItems.ToList();
+
+            if (_viewModel.SaveEntries(entries))
+            {
+                SetDirtyState(false);
+                ShowStatusMessage("Einträge erfolgreich gespeichert.");
+                LoadAvailableProjects();
+                LoadMonthData(_viewModel.CurrentDate);
+                Saved?.Invoke(this, EventArgs.Empty);
+                return true;
+            }
+            else
+            {
+                MessageBox.Show(Window.GetWindow(this), "Fehler beim Speichern der Einträge.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+                ShowStatusMessage("Fehler beim Speichern.");
+                return false;
+            }
+        }
+
+        private void PreviewTimer_Tick(object? sender, EventArgs e)
+        {
+            _previewTimer.Stop();
+            UpdatePreview();
+        }
+
+        private void UpdatePreview()
+        {
+            try
+            {
+                var (workTotal, breakTotal) = TextEditorViewModel.CalculateWorkAndBreakDuration(TimelineItems.ToList());
+                if (TextBlockTotalTime != null)
+                {
+                    TextBlockTotalTime.Text = $"Arbeitszeit: {ArbeitszeitBericht.Helpers.TimeHelper.FormatTimeSpan(workTotal)} h";
+                }
+
+                if (BorderArbZgWarning != null && TextArbZgWarningMessage != null)
+                {
+                    if (Properties.Settings.Default.EnableBreakWarnings && workTotal > TimeSpan.Zero)
+                    {
+                        var warning = ArbZgHelper.CheckRules(workTotal, breakTotal);
+                        if (warning.HasWarning)
+                        {
+                            BorderArbZgWarning.Visibility = Visibility.Visible;
+                            TextArbZgWarningMessage.Text = warning.Message;
+
+                            if (warning.IsSevere)
+                            {
+                                BorderArbZgWarning.Background = (Brush)FindResource("ErrorBadgeBackgroundBrush");
+                                BorderArbZgWarning.BorderBrush = (Brush)FindResource("ErrorBrush");
+                                TextArbZgWarningMessage.Foreground = (Brush)FindResource("ErrorBrush");
+                            }
+                            else
+                            {
+                                BorderArbZgWarning.Background = (Brush)FindResource("WarningBadgeBackgroundBrush");
+                                BorderArbZgWarning.BorderBrush = (Brush)FindResource("WarningBrush");
+                                TextArbZgWarningMessage.Foreground = (Brush)FindResource("WarningBrush");
+                            }
+                        }
+                        else
+                        {
+                            BorderArbZgWarning.Visibility = Visibility.Collapsed;
+                        }
+                    }
+                    else
+                    {
+                        BorderArbZgWarning.Visibility = Visibility.Collapsed;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Vorschau konnte nicht erstellt werden: {ex.Message}");
+            }
+        }
+
+        private void MarkAsDirty()
+        {
+            if (!_isDirty)
+            {
+                SetDirtyState(true);
+            }
+        }
+
+        private void SetDirtyState(bool isDirty)
+        {
+            _isDirty = isDirty;
+            if (SavedBadge != null && UnsavedBadge != null)
+            {
+                SavedBadge.Visibility = isDirty ? Visibility.Collapsed : Visibility.Visible;
+                UnsavedBadge.Visibility = isDirty ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        private void ShowStatusMessage(string message)
+        {
+            TextBlockStatus.Text = message;
+
+            if (_statusTimer == null)
+            {
+                _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                _statusTimer.Tick += (s, ev) =>
+                {
+                    _statusTimer.Stop();
+                    TextBlockStatus.Text = string.Empty;
+                };
+            }
+
+            _statusTimer.Stop();
+            _statusTimer.Start();
+        }
+
+        public bool PromptToSaveIfDirty()
+        {
+            if (!_isDirty) return true;
+
+            var window = Window.GetWindow(this);
+            var result = MessageBox.Show(
+                window,
+                $"Möchten Sie die Änderungen für {_viewModel.CurrentDate:dd.MM.yyyy} speichern?",
+                "Ungespeicherte Änderungen",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Warning);
+
+            if (result == MessageBoxResult.Yes)
+            {
+                return SaveCurrentFile();
+            }
+            else if (result == MessageBoxResult.No)
+            {
+                return true;
+            }
+            return false;
+        }
+
+        private void TimeTextBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (sender is TextBox textBox && textBox.DataContext is TimeEntryItem item)
+            {
+                if (TimeEntryItem.TryParseTime(item.Time, out var ts))
+                {
+                    item.Time = ts.ToString(@"hh\:mm");
+                }
+            }
+        }
+
+        private void TimeTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                HandleTimeInputConfirm(sender, e);
+            }
+        }
+
+        private void TimeTextBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                HandleTimeInputConfirm(sender, e);
+            }
+        }
+
+        private void HandleTimeInputConfirm(object sender, KeyEventArgs e)
+        {
+            if (sender is TextBox textBox && textBox.DataContext is TimeEntryItem item)
+            {
+                var expression = textBox.GetBindingExpression(TextBox.TextProperty);
+                expression?.UpdateSource();
+
+                if (TimeEntryItem.TryParseTime(item.Time, out var ts))
+                {
+                    item.Time = ts.ToString(@"hh\:mm");
+                }
+
+                FocusRowProject(item);
+                e.Handled = true;
+            }
+        }
+
+        private void ProjectComboBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                HandleProjectInputConfirm(sender, e);
+            }
+        }
+
+        private void ProjectComboBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Tab || e.Key == Key.Enter)
+            {
+                HandleProjectInputConfirm(sender, e);
+            }
+        }
+
+        private void HandleProjectInputConfirm(object sender, KeyEventArgs e)
+        {
+            if (sender is ComboBox comboBox && comboBox.DataContext is TimeEntryItem item)
+            {
+                TextBox? editableTextBox = comboBox.Template.FindName("PART_EditableTextBox", comboBox) as TextBox;
+
+                string confirmedText = string.Empty;
+                if (comboBox.SelectedItem != null)
+                {
+                    confirmedText = comboBox.SelectedItem.ToString() ?? string.Empty;
+                }
+                else if (editableTextBox != null)
+                {
+                    confirmedText = editableTextBox.Text;
+                }
+                else
+                {
+                    confirmedText = comboBox.Text;
+                }
+
+                if (string.IsNullOrEmpty(confirmedText) && editableTextBox != null)
+                {
+                    confirmedText = editableTextBox.Text;
+                }
+
+                item.Project = confirmedText;
+                comboBox.Text = confirmedText;
+
+                if (editableTextBox != null)
+                {
+                    editableTextBox.Text = confirmedText;
+                    // Clear autocomplete selection highlight and position caret at end of text
+                    editableTextBox.Select(confirmedText.Length, 0);
+                    editableTextBox.CaretIndex = confirmedText.Length;
+                }
+
+                comboBox.IsDropDownOpen = false;
+
+                int index = TimelineItems.IndexOf(item);
+
+                if (e.Key == Key.Tab)
+                {
+                    if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
+                    {
+                        FocusRowTime(item);
+                    }
+                    else if (index >= 0 && index < TimelineItems.Count - 1)
+                    {
+                        // Tab accepts autocomplete and moves to next existing row
+                        FocusRowTime(TimelineItems[index + 1]);
+                    }
+                    else if (editableTextBox != null)
+                    {
+                        // On last row, clear selection explicitly so text is visibly committed and unhighlighted
+                        editableTextBox.Select(confirmedText.Length, 0);
+                    }
+                }
+                else if (e.Key == Key.Enter)
+                {
+                    if (index == TimelineItems.Count - 1)
+                    {
+                        // Enter accepts autocomplete AND creates a new entry on the last row
+                        AddNewEntryAndFocus();
+                    }
+                    else if (index >= 0 && index < TimelineItems.Count - 1)
+                    {
+                        FocusRowTime(TimelineItems[index + 1]);
+                    }
+                }
+
+                e.Handled = true;
+            }
+        }
+
+        private void ProjectComboBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (sender is ComboBox comboBox && comboBox.DataContext is TimeEntryItem item)
+            {
+                var expression = comboBox.GetBindingExpression(ComboBox.TextProperty);
+                expression?.UpdateSource();
+            }
+        }
+
+        private void InsertEntryButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button && button.DataContext is TimeEntryItem item)
+            {
+                int index = TimelineItems.IndexOf(item);
+                if (index >= 0)
+                {
+                    var newItem = new TimeEntryItem { Time = string.Empty, Project = string.Empty };
+                    newItem.PropertyChanged += TimelineItem_PropertyChanged;
+                    TimelineItems.Insert(index + 1, newItem);
+
+                    UpdateDurationsAndValidation();
+                    MarkAsDirty();
+                    UpdatePreview();
+
+                    FocusRowTime(newItem);
+                }
+            }
+        }
+
+        private void DeleteEntryButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button && button.DataContext is TimeEntryItem item)
+            {
+                int index = TimelineItems.IndexOf(item);
+                TimelineItems.Remove(item);
+                UpdateDurationsAndValidation();
+                MarkAsDirty();
+                UpdatePreview();
+
+                if (TimelineItems.Count > 0)
+                {
+                    int targetIndex = Math.Clamp(index, 0, TimelineItems.Count - 1);
+                    FocusRowTime(TimelineItems[targetIndex]);
+                }
+                else
+                {
+                    Focus();
+                }
+            }
+        }
+
+        private void AddEntryButton_Click(object sender, RoutedEventArgs e)
+        {
+            AddNewEntryAndFocus();
+        }
+
+        private void AddNewEntryAndFocus()
+        {
+            string initialTime = string.Empty;
+
+            if (TimelineItems.Count > 0)
+            {
+                var lastItem = TimelineItems[^1];
+                if (TimeEntryItem.TryParseTime(lastItem.Time, out var ts))
+                {
+                    initialTime = ts.ToString(@"hh\:mm");
+                }
+            }
+
+            var newItem = new TimeEntryItem { Time = initialTime, Project = string.Empty };
+            newItem.PropertyChanged += TimelineItem_PropertyChanged;
+            TimelineItems.Add(newItem);
+
+            UpdateDurationsAndValidation();
+            MarkAsDirty();
+            UpdatePreview();
+
+            FocusRowTime(newItem);
+        }
+
+        private void FocusRowTime(TimeEntryItem item)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                var container = FindVisualChildByDataContext(TimelineItemsControl, item);
+                if (container != null)
+                {
+                    var textBox = FindVisualChild<TextBox>(container);
+                    if (textBox != null)
+                    {
+                        textBox.Focus();
+                        textBox.SelectAll();
+                    }
+                }
+            }));
+        }
+
+        private void FocusRowProject(TimeEntryItem item)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                var container = FindVisualChildByDataContext(TimelineItemsControl, item);
+                if (container != null)
+                {
+                    var comboBox = FindVisualChild<ComboBox>(container);
+                    if (comboBox != null)
+                    {
+                        comboBox.Focus();
+                        var editableTextBox = comboBox.Template.FindName("PART_EditableTextBox", comboBox) as TextBox;
+                        editableTextBox?.Focus();
+                        editableTextBox?.SelectAll();
+                    }
+                }
+            }));
+        }
+
+        private DependencyObject? FindVisualChildByDataContext(DependencyObject parent, object dataContext)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is FrameworkElement fe && fe.DataContext == dataContext)
+                {
+                    return child;
+                }
+
+                var descendant = FindVisualChildByDataContext(child, dataContext);
+                if (descendant != null) return descendant;
+            }
+            return null;
+        }
+
+        private T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T typedChild)
+                {
+                    return typedChild;
+                }
+                var descendant = FindVisualChild<T>(child);
+                if (descendant != null) return descendant;
+            }
+            return null;
+        }
+
+        private void DatePickerCurrentDate_CalendarOpened(object sender, RoutedEventArgs e)
+        {
+            if (sender is DatePicker datePicker)
+            {
+                var popup = datePicker.Template.FindName("PART_Popup", datePicker) as System.Windows.Controls.Primitives.Popup;
+                if (popup != null && popup.Child is Calendar calendar)
+                {
+                    calendar.DisplayDateChanged -= DatePickerCalendar_DisplayDateChanged;
+                    calendar.DisplayDateChanged += DatePickerCalendar_DisplayDateChanged;
+                    LoadMonthData(calendar.DisplayDate, datePicker, calendar);
+                }
+                else
+                {
+                    LoadMonthData(datePicker.DisplayDate, datePicker, null);
+                }
+            }
+        }
+
+        private void DatePickerCalendar_DisplayDateChanged(object? sender, CalendarDateChangedEventArgs e)
+        {
+            if (sender is Calendar calendar)
+            {
+                LoadMonthData(calendar.DisplayDate, null, calendar);
+            }
+        }
+
+        private void LoadMonthData(DateTime displayDate, DatePicker? dp = null, Calendar? cal = null)
+        {
+            var durations = DatabaseService.LoadMonthDurations(_viewModel.DirectoryPath, displayDate);
+            DayDurations = durations;
+            if (dp != null) dp.Tag = durations;
+            if (cal != null) cal.Tag = durations;
+        }
+    }
+}

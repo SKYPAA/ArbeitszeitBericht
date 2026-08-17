@@ -1,0 +1,1456 @@
+namespace ArbeitszeitBericht.Services
+{
+  using System;
+  using System.Collections.Generic;
+  using System.IO;
+  using System.Linq;
+  using Microsoft.Data.Sqlite;
+  using ArbeitszeitBericht.Helpers;
+  using ArbeitszeitBericht.Models;
+  using Serilog;
+
+  public class DatabaseService
+  {
+    private const int CurrentSchemaVersion = 3;
+    private static readonly List<string> excludedProjects = ["Pause", "Feierabend"];
+
+    public static string GetDatabasePath(string path)
+    {
+      if (string.IsNullOrWhiteSpace(path)) return string.Empty;
+      if (File.Exists(path)) return path;
+      if (Directory.Exists(path)) return Path.Combine(path, "Arbeitszeiten.db");
+      if (path.EndsWith(".db", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".sqlite", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".sqlite3", StringComparison.OrdinalIgnoreCase)) return path;
+      return Path.Combine(path, "Arbeitszeiten.db");
+    }
+
+    public static bool DatabaseExists(string directoryPath)
+    {
+      return File.Exists(GetDatabasePath(directoryPath));
+    }
+
+    public static DateTime? GetEarliestEntryDate(string directoryPath)
+    {
+      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return null;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var command = connection.CreateCommand();
+      command.CommandText = "SELECT MIN(EntryDate) FROM TimeEntries";
+      var result = command.ExecuteScalar();
+
+      if (result != null && result != DBNull.Value)
+      {
+        string str = result.ToString()!;
+        if (DateTime.TryParseExact(str, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime dt))
+        {
+          return dt.Date;
+        }
+      }
+      return null;
+    }
+
+    // -------------------------------------------------------------------------
+    // Schema initialisation & migration
+    // -------------------------------------------------------------------------
+
+    public static string? CreateBackup(string directoryPath)
+    {
+      try
+      {
+        string dbPath = GetDatabasePath(directoryPath);
+        if (!File.Exists(dbPath)) return null;
+
+        string backupDir = Path.Combine(Path.GetDirectoryName(dbPath) ?? directoryPath, "Backups");
+        if (!Directory.Exists(backupDir)) Directory.CreateDirectory(backupDir);
+
+        string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+        string backupPath = Path.Combine(backupDir, $"Arbeitszeiten_{timestamp}.db.bak");
+
+        File.Copy(dbPath, backupPath, overwrite: true);
+        Log.Information("Datensicherung erfolgreich erstellt: {BackupPath}", backupPath);
+        return backupPath;
+      }
+      catch (Exception ex)
+      {
+        Log.Error(ex, "Fehler beim Erstellen der Datensicherung");
+        return null;
+      }
+    }
+
+    public static void InitializeDatabase(string directoryPath)
+    {
+      if (string.IsNullOrEmpty(directoryPath) || !Directory.Exists(directoryPath)) return;
+
+      if (Properties.Settings.Default.AutoBackup && DatabaseExists(directoryPath))
+      {
+        try
+        {
+          string backupDir = Path.Combine(directoryPath, "Backups");
+          string todayPrefix = $"Arbeitszeiten_{DateTime.Now:yyyyMMdd}";
+          bool todayBackupExists = Directory.Exists(backupDir) && Directory.GetFiles(backupDir, $"{todayPrefix}*.db.bak").Length > 0;
+
+          if (!todayBackupExists)
+          {
+            CreateBackup(directoryPath);
+          }
+        }
+        catch (Exception ex)
+        {
+          Log.Warning(ex, "Automatisches Backup konnte nicht geprüft/erstellt werden");
+        }
+      }
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      int version = GetSchemaVersion(connection);
+
+      if (version == 0)
+      {
+        bool hasTimeEntries = TableExists(connection, "TimeEntries");
+
+        if (!hasTimeEntries)
+        {
+          // Fresh database – create v3 schema directly
+          CreateV3Schema(connection);
+          version = 3;
+        }
+        else
+        {
+          // Existing v0 database – migrate to v1
+          MigrateV0ToV1(connection);
+          version = 1;
+        }
+      }
+
+      if (version == 1)
+      {
+        MigrateV1ToV2(connection);
+        version = 2;
+      }
+
+      if (version == 2)
+      {
+        MigrateV2ToV3(connection);
+        version = 3;
+      }
+
+      Log.Information("Datenbank initialisiert (Schema v{V}): {P}", CurrentSchemaVersion, GetDatabasePath(directoryPath));
+      ConvertOldProjectsToTfsIds(directoryPath);
+    }
+
+    private static int GetSchemaVersion(SqliteConnection connection)
+    {
+      var cmd = connection.CreateCommand();
+      cmd.CommandText = "PRAGMA user_version";
+      return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+
+    private static bool TableExists(SqliteConnection connection, string tableName)
+    {
+      var cmd = connection.CreateCommand();
+      cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@name";
+      cmd.Parameters.AddWithValue("@name", tableName);
+      return Convert.ToInt64(cmd.ExecuteScalar()!) > 0;
+    }
+
+    private static void CreateV2Schema(SqliteConnection connection)
+    {
+      using var tx = connection.BeginTransaction();
+      var cmd = connection.CreateCommand();
+      cmd.Transaction = tx;
+      cmd.CommandText = @"
+        CREATE TABLE IF NOT EXISTS Projects (
+            Id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            Name  TEXT    NOT NULL UNIQUE,
+            TfsId INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS TimeEntries (
+            Id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            EntryDate     TEXT    NOT NULL,
+            StartTime     TEXT    NOT NULL,
+            EndTime       TEXT    NOT NULL,
+            DurationTicks INTEGER NOT NULL,
+            ProjectId     INTEGER NOT NULL REFERENCES Projects(Id)
+        );
+        PRAGMA user_version = 2;";
+      cmd.ExecuteNonQuery();
+      tx.Commit();
+    }
+
+    /// <summary>
+    /// Migrates a v0 database (ProjectName TEXT on TimeEntries) to v1
+    /// (Projects table + ProjectId FK). Runs inside a single transaction.
+    /// </summary>
+    private static void MigrateV0ToV1(SqliteConnection connection)
+    {
+      Log.Information("Starte Datenbank-Migration von Schema v0 -> v1 ...");
+
+      using var tx = connection.BeginTransaction();
+      var cmd = connection.CreateCommand();
+      cmd.Transaction = tx;
+
+      // 1. Create Projects table
+      cmd.CommandText = @"
+        CREATE TABLE IF NOT EXISTS Projects (
+            Id   INTEGER PRIMARY KEY AUTOINCREMENT,
+            Name TEXT    NOT NULL UNIQUE
+        )";
+      cmd.ExecuteNonQuery();
+
+      // 2. Populate Projects from every distinct project name that exists
+      cmd.CommandText = @"
+        INSERT OR IGNORE INTO Projects (Name)
+        SELECT DISTINCT ProjectName FROM TimeEntries
+        WHERE ProjectName IS NOT NULL AND ProjectName != ''";
+      cmd.ExecuteNonQuery();
+
+      // 3. Add nullable ProjectId column so we can populate it
+      cmd.CommandText = "ALTER TABLE TimeEntries ADD COLUMN ProjectId INTEGER REFERENCES Projects(Id)";
+      cmd.ExecuteNonQuery();
+
+      // 4. Fill ProjectId via correlated sub-select
+      cmd.CommandText = @"
+        UPDATE TimeEntries
+        SET ProjectId = (
+            SELECT Id FROM Projects WHERE Projects.Name = TimeEntries.ProjectName
+        )";
+      cmd.ExecuteNonQuery();
+
+      // 5. Recreate TimeEntries without the old ProjectName column
+      cmd.CommandText = @"
+        CREATE TABLE TimeEntries_New (
+            Id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            EntryDate     TEXT    NOT NULL,
+            StartTime     TEXT    NOT NULL,
+            EndTime       TEXT    NOT NULL,
+            DurationTicks INTEGER NOT NULL,
+            ProjectId     INTEGER NOT NULL REFERENCES Projects(Id)
+        );
+        INSERT INTO TimeEntries_New (Id, EntryDate, StartTime, EndTime, DurationTicks, ProjectId)
+            SELECT Id, EntryDate, StartTime, EndTime, DurationTicks, ProjectId FROM TimeEntries;
+        DROP TABLE TimeEntries;
+        ALTER TABLE TimeEntries_New RENAME TO TimeEntries;
+        PRAGMA user_version = 1;";
+      cmd.ExecuteNonQuery();
+
+      tx.Commit();
+      Log.Information("Datenbank-Migration v0 -> v1 abgeschlossen.");
+    }
+
+    private static void MigrateV1ToV2(SqliteConnection connection)
+    {
+      Log.Information("Starte Datenbank-Migration von Schema v1 -> v2 ...");
+
+      using var tx = connection.BeginTransaction();
+      var cmd = connection.CreateCommand();
+      cmd.Transaction = tx;
+
+      cmd.CommandText = "ALTER TABLE Projects ADD COLUMN TfsId INTEGER";
+      cmd.ExecuteNonQuery();
+
+      cmd.CommandText = "PRAGMA user_version = 2;";
+      cmd.ExecuteNonQuery();
+
+      tx.Commit();
+      Log.Information("Datenbank-Migration v1 -> v2 abgeschlossen.");
+    }
+
+    private static void CreateV3Schema(SqliteConnection connection)
+    {
+      using var tx = connection.BeginTransaction();
+      var cmd = connection.CreateCommand();
+      cmd.Transaction = tx;
+      cmd.CommandText = @"
+        CREATE TABLE IF NOT EXISTS Projects (
+            Id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            Name  TEXT    NOT NULL UNIQUE,
+            TfsId INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS TimeEntries (
+            Id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            EntryDate     TEXT    NOT NULL,
+            StartTime     TEXT    NOT NULL,
+            EndTime       TEXT    NOT NULL,
+            DurationTicks INTEGER NOT NULL,
+            ProjectId     INTEGER NOT NULL REFERENCES Projects(Id)
+        );
+        CREATE TABLE IF NOT EXISTS AppSettings (
+            Key   TEXT PRIMARY KEY,
+            Value TEXT NOT NULL
+        );
+        PRAGMA user_version = 3;";
+      cmd.ExecuteNonQuery();
+      tx.Commit();
+    }
+
+    private static void MigrateV2ToV3(SqliteConnection connection)
+    {
+      Log.Information("Starte Datenbank-Migration von Schema v2 -> v3 ...");
+
+      using var tx = connection.BeginTransaction();
+      var cmd = connection.CreateCommand();
+      cmd.Transaction = tx;
+
+      cmd.CommandText = @"
+        CREATE TABLE IF NOT EXISTS AppSettings (
+            Key   TEXT PRIMARY KEY,
+            Value TEXT NOT NULL
+        );
+        PRAGMA user_version = 3;";
+      cmd.ExecuteNonQuery();
+
+      tx.Commit();
+      Log.Information("Datenbank-Migration v2 -> v3 abgeschlossen.");
+    }
+
+    public static TargetHoursConfig GetTargetHoursConfig(string directoryPath)
+    {
+      var config = new TargetHoursConfig();
+      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return config;
+
+      InitializeDatabase(directoryPath);
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var cmd = connection.CreateCommand();
+      cmd.CommandText = "SELECT Key, Value FROM AppSettings";
+      using var reader = cmd.ExecuteReader();
+      while (reader.Read())
+      {
+        string key = reader.GetString(0);
+        string val = reader.GetString(1);
+        if (double.TryParse(val, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double parsedVal))
+        {
+          switch (key)
+          {
+            case "Target_Mon": config.Monday = parsedVal; break;
+            case "Target_Tue": config.Tuesday = parsedVal; break;
+            case "Target_Wed": config.Wednesday = parsedVal; break;
+            case "Target_Thu": config.Thursday = parsedVal; break;
+            case "Target_Fri": config.Friday = parsedVal; break;
+            case "Target_Sat": config.Saturday = parsedVal; break;
+            case "Target_Sun": config.Sunday = parsedVal; break;
+            case "InitialOvertimeHours": config.InitialOvertimeHours = parsedVal; break;
+          }
+        }
+      }
+      return config;
+    }
+
+    public static void SaveTargetHoursConfig(string directoryPath, TargetHoursConfig config)
+    {
+      if (string.IsNullOrEmpty(directoryPath) || !Directory.Exists(directoryPath)) return;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      using var tx = connection.BeginTransaction();
+      var settings = new Dictionary<string, double>
+      {
+        ["Target_Mon"] = config.Monday,
+        ["Target_Tue"] = config.Tuesday,
+        ["Target_Wed"] = config.Wednesday,
+        ["Target_Thu"] = config.Thursday,
+        ["Target_Fri"] = config.Friday,
+        ["Target_Sat"] = config.Saturday,
+        ["Target_Sun"] = config.Sunday,
+        ["InitialOvertimeHours"] = config.InitialOvertimeHours
+      };
+
+      foreach (var kvp in settings)
+      {
+        var cmd = connection.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "INSERT INTO AppSettings (Key, Value) VALUES (@key, @val) ON CONFLICT(Key) DO UPDATE SET Value = @val";
+        cmd.Parameters.AddWithValue("@key", kvp.Key);
+        cmd.Parameters.AddWithValue("@val", kvp.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        cmd.ExecuteNonQuery();
+      }
+      tx.Commit();
+    }
+
+    public static bool IsAbsenceProject(string projectName)
+    {
+      if (string.IsNullOrWhiteSpace(projectName)) return false;
+      string lower = projectName.Trim().ToLowerInvariant();
+      return lower is "urlaub" or "krankheit" or "krank" or "feiertag" or "freizeitausgleich" or "zeitausgleich" or "berufsschule" or "schule";
+    }
+
+    public static bool IsOvertimeReductionAbsence(string projectName)
+    {
+      if (string.IsNullOrWhiteSpace(projectName)) return false;
+      string lower = projectName.Trim().ToLowerInvariant();
+      return lower is "freizeitausgleich" or "zeitausgleich";
+    }
+
+    public static PeriodSummary CalculatePeriodSummary(string directoryPath, DateTime fromDate, DateTime toDate)
+    {
+      var summary = new PeriodSummary();
+      var targetConfig = GetTargetHoursConfig(directoryPath);
+
+      var (dailySummaries, projectSummaries, dayStats) = ReadFilesInRange(directoryPath, fromDate, toDate);
+      summary.DailySummaries = dailySummaries;
+      summary.ProjectSummaries = projectSummaries;
+      summary.DayStats = dayStats;
+
+      var loggedDates = dailySummaries
+          .Where(s => !string.IsNullOrEmpty(s.FilePath) && DateTime.TryParseExact(s.FilePath, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _))
+          .Select(s => DateTime.ParseExact(s.FilePath!, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture).Date)
+          .ToHashSet();
+
+      TimeSpan targetTotal = TimeSpan.Zero;
+      foreach (var dt in loggedDates)
+      {
+        if (dt >= fromDate.Date && dt <= toDate.Date)
+        {
+          targetTotal += TimeSpan.FromHours(targetConfig.GetTargetHoursForDay(dt.DayOfWeek));
+        }
+      }
+      summary.RawTargetDuration = targetTotal;
+
+      TimeSpan actualWork = TimeSpan.Zero;
+      TimeSpan absenceWork = TimeSpan.Zero;
+
+      foreach (var proj in projectSummaries)
+      {
+        if (proj.Name == "Gesamt") continue;
+        if (IsAbsenceProject(proj.Name))
+        {
+          if (!IsOvertimeReductionAbsence(proj.Name))
+          {
+            absenceWork += proj.Duration;
+          }
+        }
+        else
+        {
+          actualWork += proj.Duration;
+        }
+      }
+
+      summary.TotalActualDuration = actualWork;
+      summary.TotalAbsenceDuration = absenceWork;
+      summary.TotalTargetDuration = targetTotal > absenceWork ? targetTotal - absenceWork : TimeSpan.Zero;
+      summary.WorkedDays = dailySummaries.Count;
+
+      if (summary.WorkedDays > 0)
+      {
+        summary.AverageWorkdayDuration = new TimeSpan((actualWork + absenceWork).Ticks / summary.WorkedDays);
+      }
+
+      TimeSpan totalBreaks = dayStats.Aggregate(TimeSpan.Zero, (sum, stat) => sum + stat.BreakDuration);
+      summary.TotalBreaks = totalBreaks;
+      if (summary.WorkedDays > 0)
+      {
+        summary.AverageBreaks = new TimeSpan(totalBreaks.Ticks / summary.WorkedDays);
+      }
+
+      summary.OvertimeDelta = (actualWork + absenceWork) - targetTotal;
+      summary.TotalOvertimeBalance = TimeSpan.FromHours(targetConfig.InitialOvertimeHours) + summary.OvertimeDelta;
+
+      return summary;
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+
+    public static void ParseProjectNameAndTfsId(string rawInput, out string cleanedName, out int? tfsId)
+    {
+      tfsId = null;
+      cleanedName = rawInput?.Trim() ?? string.Empty;
+
+      if (string.IsNullOrEmpty(cleanedName)) return;
+
+      var match = System.Text.RegularExpressions.Regex.Match(
+          cleanedName,
+          @"^(?:TFS#?|#)?(\d{4,8})\b(?:\s*[-:_/]\s*|\s*)(.*)$",
+          System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+      if (match.Success)
+      {
+        if (int.TryParse(match.Groups[1].Value, out int id))
+        {
+          tfsId = id;
+          string rest = match.Groups[2].Value.TrimStart(' ', '-', ':', '_', '/').Trim();
+          cleanedName = !string.IsNullOrEmpty(rest) ? rest : cleanedName;
+        }
+      }
+    }
+
+    public static int? GetProjectTfsId(string directoryPath, string projectName)
+    {
+      if (string.IsNullOrEmpty(projectName)) return null;
+
+      ParseProjectNameAndTfsId(projectName, out string cleanedName, out int? extractedTfsId);
+
+      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return extractedTfsId;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var command = connection.CreateCommand();
+      command.CommandText = "SELECT TfsId FROM Projects WHERE Name = @name OR Name = @rawName";
+      command.Parameters.AddWithValue("@name", cleanedName);
+      command.Parameters.AddWithValue("@rawName", projectName);
+
+      var result = command.ExecuteScalar();
+      if (result != null && result != DBNull.Value)
+      {
+        return Convert.ToInt32(result);
+      }
+      return extractedTfsId;
+    }
+
+    public static void UpdateProjectTfsId(string directoryPath, string projectName, int? tfsId)
+    {
+      if (!DatabaseExists(directoryPath)) return;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var command = connection.CreateCommand();
+      command.CommandText = "UPDATE Projects SET TfsId = @tfsId WHERE Name = @name";
+      command.Parameters.AddWithValue("@name", projectName);
+      if (tfsId.HasValue)
+        command.Parameters.AddWithValue("@tfsId", tfsId.Value);
+      else
+        command.Parameters.AddWithValue("@tfsId", DBNull.Value);
+
+      command.ExecuteNonQuery();
+    }
+
+    public static void ConvertOldProjectsToTfsIds(string directoryPath)
+    {
+      if (!DatabaseExists(directoryPath)) return;
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      using var transaction = connection.BeginTransaction();
+      try
+      {
+        var selectCmd = connection.CreateCommand();
+        selectCmd.Transaction = transaction;
+        selectCmd.CommandText = "SELECT Id, Name, TfsId FROM Projects";
+
+        var projects = new List<(long id, string name, int? currentTfsId)>();
+        using (var reader = selectCmd.ExecuteReader())
+        {
+          while (reader.Read())
+          {
+            long id = reader.GetInt64(0);
+            string name = reader.GetString(1);
+            int? tfsId = reader.IsDBNull(2) ? null : reader.GetInt32(2);
+            projects.Add((id, name, tfsId));
+          }
+        }
+
+        foreach (var project in projects)
+        {
+          string trimmedName = project.name.Trim();
+          if (trimmedName.Length >= 6 && 
+              trimmedName.Substring(0, 6).All(char.IsDigit) && 
+              (trimmedName.Length == 6 || !char.IsDigit(trimmedName[6])))
+          {
+            string tfsIdStr = trimmedName.Substring(0, 6);
+            int parsedTfsId = int.Parse(tfsIdStr);
+
+            // Extract the remaining name
+            string remaining = trimmedName.Substring(6);
+            // Trim separators like space, hyphen, colon, underscore, slash, etc.
+            remaining = remaining.TrimStart(' ', '-', ':', '_', '/').Trim();
+
+            // If the remaining name is empty, fall back to the original name
+            string finalName = string.IsNullOrEmpty(remaining) ? trimmedName : remaining;
+
+            // Check if finalName already exists in Projects (excluding this project itself)
+            var checkCmd = connection.CreateCommand();
+            checkCmd.Transaction = transaction;
+            checkCmd.CommandText = "SELECT Id, TfsId FROM Projects WHERE Name = @name AND Id != @id";
+            checkCmd.Parameters.AddWithValue("@name", finalName);
+            checkCmd.Parameters.AddWithValue("@id", project.id);
+
+            long? conflictingId = null;
+            int? conflictingTfsId = null;
+            using (var checkReader = checkCmd.ExecuteReader())
+            {
+              if (checkReader.Read())
+              {
+                conflictingId = checkReader.GetInt64(0);
+                conflictingTfsId = checkReader.IsDBNull(1) ? null : checkReader.GetInt32(1);
+              }
+            }
+
+            if (conflictingId.HasValue)
+            {
+              // Duplicate/Conflict exists! We need to merge them.
+              // 1. Update TimeEntries pointing to project.id to point to conflictingId
+              var updateEntriesCmd = connection.CreateCommand();
+              updateEntriesCmd.Transaction = transaction;
+              updateEntriesCmd.CommandText = "UPDATE TimeEntries SET ProjectId = @newId WHERE ProjectId = @oldId";
+              updateEntriesCmd.Parameters.AddWithValue("@newId", conflictingId.Value);
+              updateEntriesCmd.Parameters.AddWithValue("@oldId", project.id);
+              updateEntriesCmd.ExecuteNonQuery();
+
+              // 2. Update conflicting project's TFS ID if it's not set
+              if (!conflictingTfsId.HasValue)
+              {
+                var updateConflictingCmd = connection.CreateCommand();
+                updateConflictingCmd.Transaction = transaction;
+                updateConflictingCmd.CommandText = "UPDATE Projects SET TfsId = @tfsId WHERE Id = @id";
+                updateConflictingCmd.Parameters.AddWithValue("@tfsId", parsedTfsId);
+                updateConflictingCmd.Parameters.AddWithValue("@id", conflictingId.Value);
+                updateConflictingCmd.ExecuteNonQuery();
+              }
+
+              // 3. Delete the duplicate project
+              var deleteProjectCmd = connection.CreateCommand();
+              deleteProjectCmd.Transaction = transaction;
+              deleteProjectCmd.CommandText = "DELETE FROM Projects WHERE Id = @id";
+              deleteProjectCmd.Parameters.AddWithValue("@id", project.id);
+              deleteProjectCmd.ExecuteNonQuery();
+
+              Log.Information($"Projekt '{project.name}' (ID: {project.id}) in '{finalName}' (ID: {conflictingId.Value}) gemergt. TFS-ID: {parsedTfsId}.");
+            }
+            else
+            {
+              // No conflict, just update this project's Name and TfsId
+              var updateProjectCmd = connection.CreateCommand();
+              updateProjectCmd.Transaction = transaction;
+              updateProjectCmd.CommandText = "UPDATE Projects SET Name = @name, TfsId = @tfsId WHERE Id = @id";
+              updateProjectCmd.Parameters.AddWithValue("@name", finalName);
+              updateProjectCmd.Parameters.AddWithValue("@tfsId", parsedTfsId);
+              updateProjectCmd.Parameters.AddWithValue("@id", project.id);
+              updateProjectCmd.ExecuteNonQuery();
+
+              Log.Information($"Projekt '{project.name}' in '{finalName}' umbenannt und TFS-ID {parsedTfsId} zugewiesen.");
+            }
+          }
+        }
+
+        transaction.Commit();
+      }
+      catch (Exception ex)
+      {
+        transaction.Rollback();
+        Log.Error($"Fehler bei der Konvertierung der alten Projekte zu TFS-IDs: {ex.Message}");
+        throw;
+      }
+    }
+
+    public static List<ProjectInfo> GetAllProjects(string directoryPath)
+    {
+      var list = new List<ProjectInfo>();
+      if (!DatabaseExists(directoryPath)) return list;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var command = connection.CreateCommand();
+      command.CommandText = @"
+        SELECT p.Id, p.Name, p.TfsId, COUNT(te.Id), COALESCE(SUM(te.DurationTicks), 0), MIN(te.EntryDate), MAX(te.EntryDate)
+        FROM   Projects p
+        LEFT JOIN TimeEntries te ON te.ProjectId = p.Id
+        GROUP BY p.Id, p.Name, p.TfsId
+        ORDER BY p.Name";
+
+      using var reader = command.ExecuteReader();
+      while (reader.Read())
+      {
+        list.Add(new ProjectInfo
+        {
+          Id = reader.GetInt64(0),
+          Name = reader.GetString(1),
+          TfsId = reader.IsDBNull(2) ? null : reader.GetInt32(2),
+          UsageCount = reader.GetInt32(3),
+          TotalDuration = TimeSpan.FromTicks(reader.GetInt64(4)),
+          FirstUsedDate = reader.IsDBNull(5) ? null : DateTime.TryParse(reader.GetString(5), out var f) ? f : null,
+          LastUsedDate = reader.IsDBNull(6) ? null : DateTime.TryParse(reader.GetString(6), out var l) ? l : null
+        });
+      }
+      return list;
+    }
+
+    public static void AddProject(string directoryPath, string name, int? tfsId)
+    {
+      if (!DatabaseExists(directoryPath)) return;
+      InitializeDatabase(directoryPath);
+
+      ParseProjectNameAndTfsId(name, out string cleanedName, out int? extractedTfsId);
+      int? finalTfsId = tfsId ?? extractedTfsId;
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var command = connection.CreateCommand();
+      command.CommandText = "INSERT INTO Projects (Name, TfsId) VALUES (@name, @tfsId)";
+      command.Parameters.AddWithValue("@name", cleanedName);
+      if (finalTfsId.HasValue)
+        command.Parameters.AddWithValue("@tfsId", finalTfsId.Value);
+      else
+        command.Parameters.AddWithValue("@tfsId", DBNull.Value);
+
+      command.ExecuteNonQuery();
+    }
+
+    public static void DeleteProject(string directoryPath, long projectId)
+    {
+      if (!DatabaseExists(directoryPath)) return;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      using var transaction = connection.BeginTransaction();
+      try
+      {
+        // 1. Get or create the fallback project "Gelöscht"
+        long fallbackId = GetOrCreateProjectId(connection, transaction, "Gelöscht");
+
+        // 2. Re-assign all TimeEntries referencing this project to the fallback ID
+        var updateEntriesCmd = connection.CreateCommand();
+        updateEntriesCmd.Transaction = transaction;
+        updateEntriesCmd.CommandText = "UPDATE TimeEntries SET ProjectId = @fallbackId WHERE ProjectId = @projectId";
+        updateEntriesCmd.Parameters.AddWithValue("@fallbackId", fallbackId);
+        updateEntriesCmd.Parameters.AddWithValue("@projectId", projectId);
+        updateEntriesCmd.ExecuteNonQuery();
+
+        // 3. Delete the project
+        var deleteProjectCmd = connection.CreateCommand();
+        deleteProjectCmd.Transaction = transaction;
+        deleteProjectCmd.CommandText = "DELETE FROM Projects WHERE Id = @projectId";
+        deleteProjectCmd.Parameters.AddWithValue("@projectId", projectId);
+        deleteProjectCmd.ExecuteNonQuery();
+
+        transaction.Commit();
+      }
+      catch (Exception ex)
+      {
+        transaction.Rollback();
+        Log.Error($"Fehler beim Löschen des Projekts {projectId}: {ex.Message}");
+        throw;
+      }
+    }
+
+    public static void UpdateProject(string directoryPath, long projectId, string name, int? tfsId)
+    {
+      if (!DatabaseExists(directoryPath)) return;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var command = connection.CreateCommand();
+      command.CommandText = "UPDATE Projects SET Name = @name, TfsId = @tfsId WHERE Id = @projectId";
+      command.Parameters.AddWithValue("@name", name);
+      command.Parameters.AddWithValue("@projectId", projectId);
+      if (tfsId.HasValue)
+        command.Parameters.AddWithValue("@tfsId", tfsId.Value);
+      else
+        command.Parameters.AddWithValue("@tfsId", DBNull.Value);
+
+      command.ExecuteNonQuery();
+    }
+
+    public static void MergeProjects(string directoryPath, long sourceId, long targetId, int? newTfsId)
+    {
+      if (!DatabaseExists(directoryPath)) return;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      using var transaction = connection.BeginTransaction();
+      try
+      {
+        // 1. Update TimeEntries to point to targetId
+        var updateEntriesCmd = connection.CreateCommand();
+        updateEntriesCmd.Transaction = transaction;
+        updateEntriesCmd.CommandText = "UPDATE TimeEntries SET ProjectId = @targetId WHERE ProjectId = @sourceId";
+        updateEntriesCmd.Parameters.AddWithValue("@targetId", targetId);
+        updateEntriesCmd.Parameters.AddWithValue("@sourceId", sourceId);
+        updateEntriesCmd.ExecuteNonQuery();
+
+        // 2. Update target project's TFS ID if provided
+        if (newTfsId.HasValue)
+        {
+          var updateTfsIdCmd = connection.CreateCommand();
+          updateTfsIdCmd.Transaction = transaction;
+          updateTfsIdCmd.CommandText = "UPDATE Projects SET TfsId = @tfsId WHERE Id = @targetId AND TfsId IS NULL";
+          updateTfsIdCmd.Parameters.AddWithValue("@tfsId", newTfsId.Value);
+          updateTfsIdCmd.Parameters.AddWithValue("@targetId", targetId);
+          updateTfsIdCmd.ExecuteNonQuery();
+        }
+
+        // 3. Delete source project
+        var deleteProjectCmd = connection.CreateCommand();
+        deleteProjectCmd.Transaction = transaction;
+        deleteProjectCmd.CommandText = "DELETE FROM Projects WHERE Id = @sourceId";
+        deleteProjectCmd.Parameters.AddWithValue("@sourceId", sourceId);
+        deleteProjectCmd.ExecuteNonQuery();
+
+        transaction.Commit();
+      }
+      catch (Exception ex)
+      {
+        transaction.Rollback();
+        Log.Error($"Fehler beim Zusammenführen der Projekte (Source: {sourceId}, Target: {targetId}): {ex.Message}");
+        throw;
+      }
+    }
+
+    /// <summary>
+    /// Returns the Projects.Id for a given name, inserting a new row if needed.
+    /// </summary>
+    internal static long GetOrCreateProjectId(SqliteConnection connection, SqliteTransaction transaction, string projectName)
+    {
+      ParseProjectNameAndTfsId(projectName, out string cleanedName, out int? extractedTfsId);
+
+      // 1. Try to find by cleanedName first
+      var selectCmd = connection.CreateCommand();
+      selectCmd.Transaction = transaction;
+      selectCmd.CommandText = "SELECT Id, TfsId FROM Projects WHERE Name = @name";
+      selectCmd.Parameters.AddWithValue("@name", cleanedName);
+
+      using (var reader = selectCmd.ExecuteReader())
+      {
+        if (reader.Read())
+        {
+          long existingId = reader.GetInt64(0);
+          int? existingTfsId = reader.IsDBNull(1) ? null : reader.GetInt32(1);
+
+          if (extractedTfsId.HasValue && !existingTfsId.HasValue)
+          {
+            var updateCmd = connection.CreateCommand();
+            updateCmd.Transaction = transaction;
+            updateCmd.CommandText = "UPDATE Projects SET TfsId = @tfsId WHERE Id = @id";
+            updateCmd.Parameters.AddWithValue("@tfsId", extractedTfsId.Value);
+            updateCmd.Parameters.AddWithValue("@id", existingId);
+            updateCmd.ExecuteNonQuery();
+          }
+
+          return existingId;
+        }
+      }
+
+      // 2. If extractedTfsId is present, try to find by TfsId
+      if (extractedTfsId.HasValue)
+      {
+        var selectByTfsCmd = connection.CreateCommand();
+        selectByTfsCmd.Transaction = transaction;
+        selectByTfsCmd.CommandText = "SELECT Id FROM Projects WHERE TfsId = @tfsId";
+        selectByTfsCmd.Parameters.AddWithValue("@tfsId", extractedTfsId.Value);
+        var res = selectByTfsCmd.ExecuteScalar();
+        if (res != null && res != DBNull.Value)
+        {
+          return Convert.ToInt64(res);
+        }
+      }
+
+      // 3. Create new project with cleanedName and extractedTfsId
+      var insertCmd = connection.CreateCommand();
+      insertCmd.Transaction = transaction;
+      insertCmd.CommandText = "INSERT INTO Projects (Name, TfsId) VALUES (@name, @tfsId)";
+      insertCmd.Parameters.AddWithValue("@name", cleanedName);
+      if (extractedTfsId.HasValue)
+        insertCmd.Parameters.AddWithValue("@tfsId", extractedTfsId.Value);
+      else
+        insertCmd.Parameters.AddWithValue("@tfsId", DBNull.Value);
+      insertCmd.ExecuteNonQuery();
+
+      var getIdCmd = connection.CreateCommand();
+      getIdCmd.Transaction = transaction;
+      getIdCmd.CommandText = "SELECT Id FROM Projects WHERE Name = @name";
+      getIdCmd.Parameters.AddWithValue("@name", cleanedName);
+      return Convert.ToInt64(getIdCmd.ExecuteScalar()!);
+    }
+
+    private static void AddOrUpdateSummaryObject(List<SummaryObject> summaryObjects, string summaryObjectName, TimeSpan duration, int? tfsId = null)
+    {
+      if (duration <= TimeSpan.Zero) return;
+      var existing = summaryObjects.FirstOrDefault(x => x.Name == summaryObjectName);
+      if (existing is not null)
+      {
+        existing.Duration += duration;
+        if (tfsId.HasValue)
+        {
+          existing.TfsId = tfsId;
+        }
+      }
+      else
+      {
+        summaryObjects.Add(new SummaryObject(summaryObjectName, duration, tfsId: tfsId));
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    public static Dictionary<DateTime, DayDetails> LoadMonthDayDetails(string directoryPath, DateTime displayDate)
+    {
+      var dict = new Dictionary<DateTime, DayDetails>();
+      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return dict;
+      InitializeDatabase(directoryPath);
+
+      try
+      {
+        DateTime start = new DateTime(displayDate.Year, displayDate.Month, 1).AddDays(-10);
+        DateTime end = new DateTime(displayDate.Year, displayDate.Month, 1).AddMonths(1).AddDays(10);
+
+        string fromStr = start.ToString("yyyy-MM-dd");
+        string toStr   = end.ToString("yyyy-MM-dd");
+
+        using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+        connection.Open();
+
+        var command = connection.CreateCommand();
+        command.CommandText = @"
+          SELECT te.EntryDate, te.DurationTicks, p.Name
+          FROM   TimeEntries te
+          JOIN   Projects    p  ON p.Id = te.ProjectId
+          WHERE  te.EntryDate >= @from AND te.EntryDate <= @to AND te.DurationTicks > 0
+          ORDER BY te.EntryDate";
+        command.Parameters.AddWithValue("@from", fromStr);
+        command.Parameters.AddWithValue("@to",   toStr);
+
+        using var reader = command.ExecuteReader();
+        var tempDict = new Dictionary<DateTime, (TimeSpan totalDuration, Dictionary<string, TimeSpan> projectDurations)>();
+
+        while (reader.Read())
+        {
+          string entryDateStr = reader.GetString(0);
+          TimeSpan duration = TimeSpan.FromTicks(reader.GetInt64(1));
+          string project = reader.GetString(2);
+
+          if (!DateTime.TryParseExact(entryDateStr, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out DateTime dt)) continue;
+          dt = dt.Date;
+
+          if (!tempDict.ContainsKey(dt))
+          {
+            tempDict[dt] = (TimeSpan.Zero, new Dictionary<string, TimeSpan>(StringComparer.OrdinalIgnoreCase));
+          }
+
+          var item = tempDict[dt];
+          if (!string.Equals(project, "Pause", StringComparison.OrdinalIgnoreCase) && !string.Equals(project, "Feierabend", StringComparison.OrdinalIgnoreCase))
+          {
+            item.totalDuration += duration;
+          }
+          if (!item.projectDurations.ContainsKey(project))
+            item.projectDurations[project] = TimeSpan.Zero;
+          item.projectDurations[project] += duration;
+          tempDict[dt] = item;
+        }
+
+        foreach (var kvp in tempDict)
+        {
+          DateTime date = kvp.Key;
+          TimeSpan totalDuration = kvp.Value.totalDuration;
+          var projDict = kvp.Value.projectDurations;
+
+          string primaryAbsence = string.Empty;
+          TimeSpan maxAbsenceDur = TimeSpan.Zero;
+
+          foreach (var projKvp in projDict)
+          {
+            if (IsAbsenceProject(projKvp.Key) && projKvp.Value > maxAbsenceDur)
+            {
+              maxAbsenceDur = projKvp.Value;
+              primaryAbsence = projKvp.Key;
+            }
+          }
+
+          dict[date] = new DayDetails
+          {
+            Duration = totalDuration,
+            PrimaryAbsence = primaryAbsence
+          };
+        }
+
+        return dict;
+      }
+      catch (Exception ex)
+      {
+        Log.Error($"Fehler beim Laden der detaillierten Monatsdaten: {ex.Message}");
+        return dict;
+      }
+    }
+
+    public static Dictionary<DateTime, TimeSpan> LoadMonthDurations(string directoryPath, DateTime displayDate)
+    {
+      var dayDetails = LoadMonthDayDetails(directoryPath, displayDate);
+      var dict = new Dictionary<DateTime, TimeSpan>();
+      foreach (var kvp in dayDetails)
+      {
+        dict[kvp.Key] = kvp.Value.Duration;
+      }
+      return dict;
+    }
+
+    public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries, List<DayStat> dayStats)
+        ReadFilesInRange(string directoryPath, DateTime fromDate, DateTime toDate, string searchProject = "")
+    {
+      List<SummaryObject> dailySummaries = [];
+      List<SummaryObject> projectSummaries = [];
+      List<DayStat> dayStats = [];
+
+      if (!DatabaseExists(directoryPath)) return (dailySummaries, projectSummaries, dayStats);
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      string fromStr = fromDate.ToString("yyyy-MM-dd");
+      string toStr   = toDate.ToString("yyyy-MM-dd");
+
+      var command = connection.CreateCommand();
+      command.CommandText = @"
+        SELECT te.EntryDate, te.StartTime, te.EndTime, te.DurationTicks, p.Name, p.TfsId
+        FROM   TimeEntries te
+        JOIN   Projects    p  ON p.Id = te.ProjectId
+        WHERE  te.EntryDate >= @from AND te.EntryDate <= @to
+        ORDER BY te.EntryDate, te.StartTime";
+      command.Parameters.AddWithValue("@from", fromStr);
+      command.Parameters.AddWithValue("@to",   toStr);
+
+      using var reader = command.ExecuteReader();
+      var entriesByDate = new Dictionary<string, List<(TimeSpan duration, string project, TimeSpan start, TimeSpan end, int? tfsId)>>();
+
+      while (reader.Read())
+      {
+        string   entryDate = reader.GetString(0);
+        TimeSpan start     = TimeSpan.Parse(reader.GetString(1));
+        TimeSpan end       = TimeSpan.Parse(reader.GetString(2));
+        TimeSpan duration  = TimeSpan.FromTicks(reader.GetInt64(3));
+        string   project   = reader.GetString(4);
+        int?     tfsId     = reader.IsDBNull(5) ? null : reader.GetInt32(5);
+
+        if (!entriesByDate.ContainsKey(entryDate))
+          entriesByDate[entryDate] = [];
+        entriesByDate[entryDate].Add((duration, project, start, end, tfsId));
+      }
+
+      foreach (var kvp in entriesByDate.OrderBy(x => x.Key))
+      {
+        DateTime date       = DateTime.ParseExact(kvp.Key, "yyyy-MM-dd", null);
+        TimeSpan dailyTotal = TimeSpan.Zero;
+        TimeSpan breakTotal = TimeSpan.Zero;
+        TimeSpan dayStart   = kvp.Value.First().start;
+        TimeSpan dayEnd     = kvp.Value.Last().end;
+
+        string primaryAbsence = string.Empty;
+        TimeSpan maxAbsenceDur = TimeSpan.Zero;
+        string mainWorkProject = string.Empty;
+        TimeSpan maxWorkDur = TimeSpan.Zero;
+
+        TimeSpan actualWorkTotal = TimeSpan.Zero;
+
+        foreach (var entry in kvp.Value)
+        {
+          if (entry.project.Equals("Pause", StringComparison.OrdinalIgnoreCase))
+          {
+            breakTotal += entry.duration;
+          }
+          else if (!excludedProjects.Contains(entry.project))
+          {
+            if (string.IsNullOrEmpty(searchProject))
+            {
+              dailyTotal += entry.duration;
+              AddOrUpdateSummaryObject(projectSummaries, entry.project, entry.duration, entry.tfsId);
+              if (IsAbsenceProject(entry.project))
+              {
+                if (entry.duration > maxAbsenceDur)
+                {
+                  maxAbsenceDur = entry.duration;
+                  primaryAbsence = entry.project;
+                }
+              }
+              else
+              {
+                actualWorkTotal += entry.duration;
+                if (entry.duration > maxWorkDur)
+                {
+                  maxWorkDur = entry.duration;
+                  mainWorkProject = entry.project;
+                }
+              }
+            }
+            else if (searchProject == entry.project)
+            {
+              dailyTotal += entry.duration;
+              if (!IsAbsenceProject(entry.project))
+              {
+                actualWorkTotal += entry.duration;
+              }
+              AddOrUpdateSummaryObject(projectSummaries, "Gesamt", entry.duration, entry.tfsId);
+              AddOrUpdateSummaryObject(projectSummaries, date.ToString("ddd dd.MM.yyyy"), entry.duration, entry.tfsId);
+            }
+          }
+        }
+
+        if (dailyTotal > TimeSpan.Zero)
+        {
+          string primaryProj = !string.IsNullOrEmpty(primaryAbsence) ? primaryAbsence : mainWorkProject;
+          bool hasWarning = false;
+          string? warningMsg = null;
+
+          if (Properties.Settings.Default.EnableBreakWarnings && actualWorkTotal > TimeSpan.Zero)
+          {
+            var warning = ArbZgHelper.CheckRules(actualWorkTotal, breakTotal);
+            if (warning.HasWarning)
+            {
+              hasWarning = true;
+              warningMsg = warning.Message;
+            }
+          }
+
+          dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(date), dailyTotal, date.ToString("yyyyMMdd"), primaryProject: primaryProj, hasWarning: hasWarning, warningMessage: warningMsg));
+          dayStats.Add(new DayStat(dailyTotal, breakTotal, dayStart, dayEnd));
+        }
+      }
+
+      return (dailySummaries, projectSummaries, dayStats);
+    }
+
+    public static List<string> GetUniqueProjects(string directoryPath)
+    {
+      var projects = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+      {
+        "Pause", "Feierabend", "Urlaub", "Berufsschule", "Krankheit", "Freizeitausgleich"
+      };
+
+      if (!DatabaseExists(directoryPath)) return projects.OrderBy(p => p).ToList();
+      InitializeDatabase(directoryPath);
+
+      try
+      {
+        using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+        connection.Open();
+        var command = connection.CreateCommand();
+        // Join via FK; exclude cap entries (DurationTicks == 0)
+        command.CommandText = @"
+          SELECT DISTINCT p.Name
+          FROM   Projects    p
+          JOIN   TimeEntries te ON te.ProjectId = p.Id
+          WHERE  te.DurationTicks > 0";
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+          string name = reader.GetString(0);
+          if (!string.IsNullOrEmpty(name))
+            projects.Add(name);
+        }
+      }
+      catch (Exception ex)
+      {
+        Log.Warning($"Fehler beim Ermitteln der Projektnamen aus DB: {ex.Message}");
+      }
+
+      return projects.OrderBy(p => p).ToList();
+    }
+
+    public static List<SummaryObject> GetProjectDays(string directoryPath, string projectName)
+    {
+      var days = new List<SummaryObject>();
+      if (!DatabaseExists(directoryPath)) return days;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var command = connection.CreateCommand();
+      command.CommandText = @"
+        SELECT te.EntryDate, SUM(te.DurationTicks)
+        FROM   TimeEntries te
+        JOIN   Projects    p  ON p.Id = te.ProjectId
+        WHERE  p.Name = @project
+        GROUP BY te.EntryDate
+        HAVING SUM(te.DurationTicks) > 0
+        ORDER BY te.EntryDate DESC";
+      command.Parameters.AddWithValue("@project", projectName);
+
+      using var reader = command.ExecuteReader();
+      while (reader.Read())
+      {
+        string   entryDateStr = reader.GetString(0);
+        DateTime date         = DateTime.ParseExact(entryDateStr, "yyyy-MM-dd", null);
+        TimeSpan duration     = TimeSpan.FromTicks(reader.GetInt64(1));
+        days.Add(new SummaryObject(TimeHelper.FormatDateTime(date), duration, date.ToString("yyyyMMdd")));
+      }
+
+      return days;
+    }
+
+    /// <summary>
+    /// Renames a project. With the normalised schema this is a single UPDATE on
+    /// the Projects table – no TimeEntries rows are touched at all.
+    /// </summary>
+    public static void RenameProjectInAllFiles(string directoryPath, string oldProjectName, string newProjectName)
+    {
+      if (!DatabaseExists(directoryPath)) return;
+      InitializeDatabase(directoryPath);
+
+      Log.Information($"Starte Projektumbenennung: '{oldProjectName}' -> '{newProjectName}'");
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+      var command = connection.CreateCommand();
+      command.CommandText = "UPDATE Projects SET Name = @new WHERE Name = @old";
+      command.Parameters.AddWithValue("@new", newProjectName);
+      command.Parameters.AddWithValue("@old", oldProjectName);
+      int rows = command.ExecuteNonQuery();
+
+      Log.Information($"Projektumbenennung abgeschlossen. {rows} Projekt-Eintrag aktualisiert (alle TimeEntries automatisch via FK).");
+    }
+
+    public static void SaveEntriesForDate(string directoryPath, DateTime date, List<TimeEntryItem> entries)
+    {
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      using var transaction = connection.BeginTransaction();
+
+      try
+      {
+        string dateStr = date.ToString("yyyy-MM-dd");
+
+        var deleteCmd = connection.CreateCommand();
+        deleteCmd.Transaction = transaction;
+        deleteCmd.CommandText = "DELETE FROM TimeEntries WHERE EntryDate = @date";
+        deleteCmd.Parameters.AddWithValue("@date", dateStr);
+        deleteCmd.ExecuteNonQuery();
+
+        TimeSpan previousTime    = TimeSpan.Zero;
+        string   previousProject = string.Empty;
+
+        foreach (var entry in entries)
+        {
+          if (string.IsNullOrEmpty(entry.Time) || entry.Time.Length < 4) continue;
+
+          string timeString = entry.Time.Replace(":", "");
+          if (!TimeSpan.TryParseExact(timeString, "hhmm", null, out var currentTime)) continue;
+
+          if (previousTime != TimeSpan.Zero && !string.IsNullOrEmpty(previousProject))
+          {
+            TimeSpan duration  = currentTime - previousTime;
+            long     projectId = GetOrCreateProjectId(connection, transaction, previousProject);
+
+            var insertCmd = connection.CreateCommand();
+            insertCmd.Transaction = transaction;
+            insertCmd.CommandText = @"
+              INSERT INTO TimeEntries (EntryDate, StartTime, EndTime, DurationTicks, ProjectId)
+              VALUES (@date, @start, @end, @ticks, @projectId)";
+            insertCmd.Parameters.AddWithValue("@date",      dateStr);
+            insertCmd.Parameters.AddWithValue("@start",     previousTime.ToString());
+            insertCmd.Parameters.AddWithValue("@end",       currentTime.ToString());
+            insertCmd.Parameters.AddWithValue("@ticks",     duration.Ticks);
+            insertCmd.Parameters.AddWithValue("@projectId", projectId);
+            insertCmd.ExecuteNonQuery();
+          }
+
+          previousTime    = currentTime;
+          previousProject = entry.Project ?? string.Empty;
+        }
+
+        // Insert the final cap entry (StartTime == EndTime, DurationTicks == 0)
+        if (previousTime != TimeSpan.Zero)
+        {
+          long projectId = GetOrCreateProjectId(connection, transaction, previousProject);
+
+          var insertCmd = connection.CreateCommand();
+          insertCmd.Transaction = transaction;
+          insertCmd.CommandText = @"
+            INSERT INTO TimeEntries (EntryDate, StartTime, EndTime, DurationTicks, ProjectId)
+            VALUES (@date, @start, @end, 0, @projectId)";
+          insertCmd.Parameters.AddWithValue("@date",      dateStr);
+          insertCmd.Parameters.AddWithValue("@start",     previousTime.ToString());
+          insertCmd.Parameters.AddWithValue("@end",       previousTime.ToString());
+          insertCmd.Parameters.AddWithValue("@projectId", projectId);
+          insertCmd.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+        Log.Information($"Eintraege fuer den {dateStr} erfolgreich in der Datenbank gespeichert.");
+      }
+      catch (Exception ex)
+      {
+        transaction.Rollback();
+        Log.Error($"Fehler beim Speichern in die Datenbank: {ex.Message}");
+        throw;
+      }
+    }
+
+    public static List<TimeEntryItem> GetEntriesForDate(string directoryPath, DateTime date)
+    {
+      var items = new List<TimeEntryItem>();
+      if (!DatabaseExists(directoryPath)) return items;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var command = connection.CreateCommand();
+      command.CommandText = @"
+        SELECT te.StartTime, p.Name, te.EndTime
+        FROM   TimeEntries te
+        JOIN   Projects    p  ON p.Id = te.ProjectId
+        WHERE  te.EntryDate = @date
+        ORDER BY te.StartTime";
+      command.Parameters.AddWithValue("@date", date.ToString("yyyy-MM-dd"));
+
+      using var reader = command.ExecuteReader();
+      TimeSpan lastStartTime = TimeSpan.Zero;
+      TimeSpan lastEndTime   = TimeSpan.Zero;
+      bool     hasRecords    = false;
+
+      while (reader.Read())
+      {
+        TimeSpan start   = TimeSpan.Parse(reader.GetString(0));
+        string   project = reader.GetString(1);
+        lastEndTime   = TimeSpan.Parse(reader.GetString(2));
+        lastStartTime = start;
+        hasRecords    = true;
+
+        items.Add(new TimeEntryItem { Time = start.ToString(@"hh\:mm"), Project = project });
+      }
+
+      // Backwards compatibility: legacy records without a cap row get Feierabend appended
+      if (hasRecords && lastStartTime != lastEndTime)
+      {
+        items.Add(new TimeEntryItem { Time = lastEndTime.ToString(@"hh\:mm"), Project = "Feierabend" });
+      }
+
+      return items;
+    }
+
+    public static int SaveAbsenceRange(string directoryPath, DateTime startDate, DateTime endDate, string projectName, bool skipWeekends, bool useTargetHours, double customHoursPerDay)
+    {
+      if (!DatabaseExists(directoryPath)) return 0;
+      InitializeDatabase(directoryPath);
+
+      var targetConfig = GetTargetHoursConfig(directoryPath);
+      int savedDays = 0;
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+      using var transaction = connection.BeginTransaction();
+
+      try
+      {
+        for (DateTime dt = startDate.Date; dt <= endDate.Date; dt = dt.AddDays(1))
+        {
+          if (skipWeekends && (dt.DayOfWeek == DayOfWeek.Saturday || dt.DayOfWeek == DayOfWeek.Sunday))
+          {
+            continue;
+          }
+
+          double hours = useTargetHours ? targetConfig.GetTargetHoursForDay(dt.DayOfWeek) : customHoursPerDay;
+          if (hours <= 0) continue;
+
+          string dateStr = dt.ToString("yyyy-MM-dd");
+
+          var deleteCmd = connection.CreateCommand();
+          deleteCmd.Transaction = transaction;
+          deleteCmd.CommandText = "DELETE FROM TimeEntries WHERE EntryDate = @date";
+          deleteCmd.Parameters.AddWithValue("@date", dateStr);
+          deleteCmd.ExecuteNonQuery();
+
+          TimeSpan startTime = new TimeSpan(8, 0, 0);
+          TimeSpan endTime = startTime + TimeSpan.FromHours(hours);
+          TimeSpan duration = TimeSpan.FromHours(hours);
+
+          long projectId = GetOrCreateProjectId(connection, transaction, projectName);
+
+          var insertCmd = connection.CreateCommand();
+          insertCmd.Transaction = transaction;
+          insertCmd.CommandText = @"
+            INSERT INTO TimeEntries (EntryDate, StartTime, EndTime, DurationTicks, ProjectId)
+            VALUES (@date, @start, @end, @ticks, @projectId)";
+          insertCmd.Parameters.AddWithValue("@date", dateStr);
+          insertCmd.Parameters.AddWithValue("@start", startTime.ToString(@"hh\:mm\:ss"));
+          insertCmd.Parameters.AddWithValue("@end", endTime.ToString(@"hh\:mm\:ss"));
+          insertCmd.Parameters.AddWithValue("@ticks", duration.Ticks);
+          insertCmd.Parameters.AddWithValue("@projectId", projectId);
+          insertCmd.ExecuteNonQuery();
+
+          // Cap entry
+          var capCmd = connection.CreateCommand();
+          capCmd.Transaction = transaction;
+          capCmd.CommandText = @"
+            INSERT INTO TimeEntries (EntryDate, StartTime, EndTime, DurationTicks, ProjectId)
+            VALUES (@date, @start, @end, 0, @projectId)";
+          capCmd.Parameters.AddWithValue("@date", dateStr);
+          capCmd.Parameters.AddWithValue("@start", endTime.ToString(@"hh\:mm\:ss"));
+          capCmd.Parameters.AddWithValue("@end", endTime.ToString(@"hh\:mm\:ss"));
+          capCmd.Parameters.AddWithValue("@projectId", projectId);
+          capCmd.ExecuteNonQuery();
+
+          savedDays++;
+        }
+
+        transaction.Commit();
+        Log.Information($"Abwesenheits-Zeitraum ({projectName}) vom {startDate:yyyy-MM-dd} bis {endDate:yyyy-MM-dd} für {savedDays} Tage gespeichert.");
+        return savedDays;
+      }
+      catch (Exception ex)
+      {
+        transaction.Rollback();
+        Log.Error($"Fehler beim Speichern des Abwesenheits-Zeitraums: {ex.Message}");
+        throw;
+      }
+    }
+
+    public static int DeleteAbsenceRange(string directoryPath, DateTime startDate, DateTime endDate, bool skipWeekends)
+    {
+      if (!DatabaseExists(directoryPath)) return 0;
+      InitializeDatabase(directoryPath);
+
+      int deletedDays = 0;
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+      using var transaction = connection.BeginTransaction();
+
+      try
+      {
+        for (DateTime dt = startDate.Date; dt <= endDate.Date; dt = dt.AddDays(1))
+        {
+          if (skipWeekends && (dt.DayOfWeek == DayOfWeek.Saturday || dt.DayOfWeek == DayOfWeek.Sunday))
+          {
+            continue;
+          }
+
+          string dateStr = dt.ToString("yyyy-MM-dd");
+
+          var deleteCmd = connection.CreateCommand();
+          deleteCmd.Transaction = transaction;
+          deleteCmd.CommandText = "DELETE FROM TimeEntries WHERE EntryDate = @date";
+          deleteCmd.Parameters.AddWithValue("@date", dateStr);
+          int rows = deleteCmd.ExecuteNonQuery();
+          if (rows > 0)
+          {
+            deletedDays++;
+          }
+        }
+
+        transaction.Commit();
+        Log.Information($"Abwesenheits-Zeitraum gelöscht vom {startDate:yyyy-MM-dd} bis {endDate:yyyy-MM-dd} ({deletedDays} Tage).");
+        return deletedDays;
+      }
+      catch (Exception ex)
+      {
+        transaction.Rollback();
+        Log.Error($"Fehler beim Löschen des Abwesenheits-Zeitraums: {ex.Message}");
+        throw;
+      }
+    }
+  }
+}
+
+

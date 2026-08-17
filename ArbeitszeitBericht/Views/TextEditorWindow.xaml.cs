@@ -1,134 +1,54 @@
 using System;
-using System.IO;
+using System.ComponentModel;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Threading;
-using ArbeitszeitBericht.ViewModels;
-using Serilog;
 
 namespace ArbeitszeitBericht.Views
 {
     public partial class TextEditorWindow : Window
     {
-        private readonly TextEditorViewModel _viewModel;
-        private DispatcherTimer _previewTimer;
+        public TextEditorControl Editor => EditorControl;
 
-        public TextEditorWindow(string? filePath = null)
+        public TextEditorWindow(string directoryPath = "", DateTime? date = null)
         {
             InitializeComponent();
-            
-            _viewModel = new TextEditorViewModel(filePath);
-            
-            _previewTimer = new DispatcherTimer();
-            _previewTimer.Interval = TimeSpan.FromMilliseconds(500);
-            _previewTimer.Tick += PreviewTimer_Tick;
 
-            if (_viewModel.FileExists())
+            if (string.IsNullOrEmpty(directoryPath))
             {
-                TextBoxEditor.Text = string.Join(Environment.NewLine, _viewModel.ReadAllLinesFromFile());
-                Title = $"Bearbeiten - {_viewModel.GetFileName()}";
-            }
-            else
-            {
-                Title = "Neu";
+                directoryPath = Properties.Settings.Default.FolderPath;
             }
 
-            // Command binding for save
-            CommandBindings.Add(new CommandBinding(ApplicationCommands.Save, MenuItemSave_Click));
+            EditorControl.LoadDate(directoryPath, date ?? DateTime.Today);
+            EditorControl.DateChanged += EditorControl_DateChanged;
+
+            CommandBindings.Add(new CommandBinding(ApplicationCommands.Save, (s, e) => EditorControl.SaveCurrentFile()));
             InputBindings.Add(new KeyBinding(ApplicationCommands.Save, Key.S, ModifierKeys.Control));
-            
-            UpdatePreview();
+
+            UpdateTitle();
         }
 
-        private void MenuItemSave_Click(object sender, RoutedEventArgs e)
+        private void EditorControl_DateChanged(object? sender, DateTime newDate)
         {
-            if (string.IsNullOrEmpty(_viewModel.filePath))
+            UpdateTitle();
+        }
+
+        private void UpdateTitle()
+        {
+            Title = $"Bearbeiten - {EditorControl.CurrentDate:dd.MM.yyyy}";
+        }
+
+        public void LoadDate(string directoryPath, DateTime date)
+        {
+            EditorControl.LoadDate(directoryPath, date);
+            UpdateTitle();
+        }
+
+        private void Window_Closing(object sender, CancelEventArgs e)
+        {
+            if (!EditorControl.PromptToSaveIfDirty())
             {
-                var saveFileDialog = new Microsoft.Win32.SaveFileDialog
-                {
-                    Filter = "Textdateien (*.txt)|*.txt|Alle Dateien (*.*)|*.*",
-                    DefaultExt = "txt"
-                };
-
-                if (saveFileDialog.ShowDialog() == true)
-                {
-                    _viewModel.filePath = saveFileDialog.FileName;
-                    Title = $"Bearbeiten - {Path.GetFileName(_viewModel.filePath)}";
-                }
-                else
-                {
-                    return;
-                }
+                e.Cancel = true;
             }
-
-            var lines = TextBoxEditor.Text.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
-            if (_viewModel.WriteToFile(lines))
-            {
-                MessageBox.Show("Datei erfolgreich gespeichert.", "Erfolg", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            else
-            {
-                MessageBox.Show("Fehler beim Speichern der Datei.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
-
-        private void MenuItemExit_Click(object sender, RoutedEventArgs e)
-        {
-            Close();
-        }
-
-        private void MenuItemOverviews_CheckedChanged(object sender, RoutedEventArgs e)
-        {
-            if (OverviewsCtrl != null && ColumnSplitter != null)
-            {
-                bool isChecked = MenuItemOverviews.IsChecked;
-                OverviewsCtrl.Visibility = isChecked ? Visibility.Visible : Visibility.Collapsed;
-                ColumnSplitter.Width = isChecked ? new GridLength(5) : new GridLength(0);
-                
-                // Adjust columns
-                if (isChecked)
-                {
-                    var grid = (Grid)OverviewsCtrl.Parent;
-                    grid.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
-                }
-                else
-                {
-                    var grid = (Grid)OverviewsCtrl.Parent;
-                    grid.ColumnDefinitions[2].Width = new GridLength(0);
-                }
-            }
-        }
-
-        private void TextBoxEditor_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            _previewTimer.Stop();
-            _previewTimer.Start();
-        }
-
-        private void PreviewTimer_Tick(object sender, EventArgs e)
-        {
-            _previewTimer.Stop();
-            UpdatePreview();
-        }
-
-        private void UpdatePreview()
-        {
-            var lines = TextBoxEditor.Text.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
-            
-            try 
-            {
-                TextEditorViewModel.CreatePreviewForLines(OverviewsCtrl, lines, _viewModel.filePath);
-            }
-            catch (Exception ex)
-            {
-                Log.Warning($"Vorschau konnte nicht erstellt werden: {ex.Message}");
-            }
-        }
-
-        private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
-        {
-            _previewTimer.Stop();
         }
     }
 }

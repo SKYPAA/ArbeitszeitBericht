@@ -1,0 +1,305 @@
+<UserControl x:Class="ArbeitszeitBericht.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             mc:Ignorable="d" 
+             d:DesignHeight="600" d:DesignWidth="800">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Margin="0,0,0,20" Padding="15" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.68 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"
+                      Fill="{DynamicResource PrimaryBrush}" Stretch="Uniform" Width="24" Height="24" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Einstellungen" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
+                    <TextBlock Text="Anwendungseinstellungen und Farbschema anpassen" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Main Content -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel HorizontalAlignment="Stretch">
+                
+                <!-- Section 0: Datenbank -->
+                <Border Padding="20" Margin="0,0,0,15" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Path Data="M12,3C7.58,3 4,4.79 4,7V17C4,19.21 7.58,21 12,21C16.42,21 20,19.21 20,17V7C20,4.79 16.42,3 12,3M18,9C17.08,9.75 14.73,10.3 12,10.3C9.27,10.3 6.92,9.75 6,9V7.53C7.23,8.4 9.47,9 12,9C14.53,9 16.77,8.4 18,7.53V9M18,13C17.08,13.75 14.73,14.3 12,14.3C9.27,14.3 6.92,13.75 6,13V11.53C7.23,12.4 9.47,13 12,13C14.53,13 16.77,12.4 18,11.53V13M18,17C17.08,17.75 14.73,18.3 12,18.3C9.27,18.3 6.92,17.75 6,17V15.53C7.23,16.4 9.47,17 12,17C14.53,17 16.77,16.4 18,15.53V17Z"
+                                  Fill="{DynamicResource PrimaryBrush}" Stretch="Uniform" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Arbeitszeit-Datenbank" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock Text="Verwalten und wechseln Sie die SQLite-Datenbankdatei (.db) für Ihre Arbeitszeiten." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15"/>
+
+                        <!-- Current DB Path & Picker Controls -->
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBox x:Name="TextDbPath" IsReadOnly="True" Padding="10,8" FontSize="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                            
+                            <Button x:Name="ButtonSelectDb" Grid.Column="1" Content="Datenbank auswählen..." Margin="10,0,0,0" Padding="12,8" FontSize="12" FontWeight="SemiBold" Click="ButtonSelectDb_Click" Cursor="Hand"/>
+                            <Button x:Name="ButtonClearDb" Grid.Column="2" Content="Zurücksetzen" Margin="8,0,0,0" Padding="10,8" FontSize="12" Click="ButtonClearDb_Click" Cursor="Hand"/>
+                        </Grid>
+
+                        <!-- Status Badge Container -->
+                        <Border x:Name="BorderDbStatus" Padding="10,6" CornerRadius="6" HorizontalAlignment="Left" Background="{DynamicResource ControlHoverBrush}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="EllipseStatusDot" Width="8" Height="8" Margin="0,0,8,0" Fill="{DynamicResource PrimaryBrush}"/>
+                                <TextBlock x:Name="TextDbStatus" Text="Status der Datenbank wird geladen..." FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            </StackPanel>
+                        </Border>
+                        <!-- Auto-Backup Checkbox & Manual Backup Button -->
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <CheckBox x:Name="CheckBoxAutoBackup" Content="Automatisches Backup bei App-Start / Änderungen" FontWeight="SemiBold" FontSize="12" Click="CheckBoxAutoBackup_Click"/>
+                                <TextBlock Text="Erstellt täglich vor Datenbankänderungen automatisch eine zeitgestempelte .db.bak Kopie." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="24,2,0,0"/>
+                            </StackPanel>
+                            <Button x:Name="ButtonCreateBackup" Grid.Column="1" Content="💾 Backup jetzt erstellen" Padding="12,6" FontSize="12" FontWeight="SemiBold" Click="ButtonCreateBackup_Click" Cursor="Hand" VerticalAlignment="Center"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Section 1: Farbschema -->
+                <Border Padding="20" Margin="0,0,0,15" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel>
+                        <TextBlock Text="Erscheinungsbild" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="Wählen Sie das gewünschte Farbschema für die Benutzeroberfläche aus." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15"/>
+
+                        <!-- Theme Selection ComboBox -->
+                        <ComboBox x:Name="ComboBoxTheme" HorizontalAlignment="Left" MinWidth="340" MaxWidth="420" Padding="12,10" FontSize="13" SelectionChanged="ComboBoxTheme_SelectionChanged">
+                            <!-- Option 1: System -->
+                            <ComboBoxItem Tag="System" Padding="6,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M4,6H20V16H4M20,18A2,2 0 0,0 22,16V6C22,4.89 21.1,4 20,4H4C2.89,4 2,4.89 2,6V16A2,2 0 0,0 4,18H0V20H24V18H20Z"
+                                          Fill="{DynamicResource PrimaryBrush}" Stretch="Uniform" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="System" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="Folgt automatisch dem Windows-Design" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ComboBoxItem>
+
+                            <!-- Option 2: Light -->
+                            <ComboBoxItem Tag="Light" Padding="6,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.4 6.45,8.27 6.18,9.23L3.34,7M20.66,7L17.82,9.23C17.55,8.27 17.1,7.4 16.5,6.65L20.66,7M12,22L9.61,18.58C10.35,18.85 11.16,19 12,19C12.84,19 13.65,18.85 14.39,18.58L12,22M3.34,17L6.18,14.77C6.45,15.73 6.9,16.6 7.5,17.35L3.34,17M20.66,17L16.5,17.35C17.1,16.6 17.55,15.73 17.82,14.77L20.66,17Z"
+                                          Fill="{DynamicResource PrimaryBrush}" Stretch="Uniform" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Hell (Light)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="Klassisches, helles Erscheinungsbild" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ComboBoxItem>
+
+                            <!-- Option 3: Dark -->
+                            <ComboBoxItem Tag="Dark" Padding="6,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M12.3,2A10,10 0 0,0 2,12.3A10,10 0 0,0 12,22A10,10 0 0,0 22,12C22,11.2 21.9,10.4 21.7,9.7C20.7,11.7 18.7,13 16.4,13A6.4,6.4 0 0,1 10,6.6C10,4.3 11.3,2.3 13.3,1.3C12.9,1.1 12.6,1 12.3,2Z"
+                                          Fill="{DynamicResource PrimaryBrush}" Stretch="Uniform" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Dunkel (Dark)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="Dunkles Design zur Augenschonung" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ComboBoxItem>
+
+                            <!-- Option 4: Nord -->
+                            <ComboBoxItem Tag="Nord" Padding="6,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M12,2V22M2,12H22M4.93,4.93L19.07,19.07M4.93,19.07L19.07,4.93"
+                                          Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="2" Stretch="Uniform" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Nord (Nordic Slate)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="Kühles Schieferblau &amp; Frost-Akzente" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ComboBoxItem>
+
+                            <!-- Option 5: Midnight -->
+                            <ComboBoxItem Tag="Midnight" Padding="6,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M12,2L14.5,8.5L21,9.5L16.5,14L18,20.5L12,17L6,20.5L7.5,14L3,9.5L9.5,8.5L12,2Z"
+                                          Fill="{DynamicResource PrimaryBrush}" Stretch="Uniform" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Midnight (OLED)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="Obsidian-Schwarz &amp; Platin-Silber" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ComboBoxItem>
+
+                            <!-- Option 6: Emerald -->
+                            <ComboBoxItem Tag="Emerald" Padding="6,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M17,8C8,10 5,16 5,16C5,16 7,20 12,20C17,20 19,16 19,16C19,16 18,12 17,8Z"
+                                          Fill="{DynamicResource PrimaryBrush}" Stretch="Uniform" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Emerald (Forest)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="Tiefes Wald-Teal &amp; Smaragdgrün" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ComboBoxItem>
+
+                            <!-- Option 7: Sunset -->
+                            <ComboBoxItem Tag="Sunset" Padding="6,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M12,4A6,6 0 0,1 18,10C18,12.5 16.5,14.6 14.5,15.5H9.5C7.5,14.6 6,12.5 6,10A6,6 0 0,1 12,4M3,19H21V21H3V19Z"
+                                          Fill="{DynamicResource PrimaryBrush}" Stretch="Uniform" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Sunset (Terracotta)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="Warme Terrakotta- &amp; Bernsteintöne" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ComboBoxItem>
+
+                            <!-- Option 8: Crimson -->
+                            <ComboBoxItem Tag="Crimson" Padding="6,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,18A6,6 0 0,1 6,12C6,8.69 8.69,6 12,6A6,6 0 0,1 18,12A6,6 0 0,1 12,18Z"
+                                          Fill="{DynamicResource PrimaryBrush}" Stretch="Uniform" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Crimson (Ruby Red)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="Dunkles Rubinrot &amp; Karmesin-Akzente" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ComboBoxItem>
+
+                            <!-- Option 9: Amethyst -->
+                            <ComboBoxItem Tag="Amethyst" Padding="6,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M12,2L14.39,8.26L21,9.7L16,14.14L17.47,20.66L12,17.25L6.53,20.66L8,14.14L3,9.7L9.61,8.26L12,2Z"
+                                          Fill="{DynamicResource PrimaryBrush}" Stretch="Uniform" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Amethyst (Synthwave Purple)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Text="Elektrisches Violett &amp; Neon-Purpur" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ComboBoxItem>
+                        </ComboBox>
+                    </StackPanel>
+                </Border>
+
+                <!-- Section 2: Arbeitszeit- & Pausen-Regeln (ArbZG §4) -->
+                <Border Padding="20" Margin="0,0,0,15" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel>
+                        <TextBlock Text="Arbeitszeit- &amp; Pausen-Regeln (ArbZG §4)" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="Konfigurieren Sie Warnhinweise zur Einhaltung gesetzlicher Ruhepausen und Tageshöchstarbeitszeiten." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15"/>
+
+                        <CheckBox x:Name="CheckBoxEnableBreakWarnings" Content="Gesetzliche Pausen- &amp; Höchstarbeitszeit-Warnungen aktivieren" FontWeight="SemiBold" FontSize="13" Click="CheckBoxEnableBreakWarnings_Click"/>
+                        <TextBlock Text="Weist in Tagesübersichten hin bei unzureichenden Pausen (>6 Std. mind. 30 Min. / >9 Std. mind. 45 Min.) oder Überschreitung von 10 Std. Tagesarbeitszeit." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="24,4,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Section 3: TFS & Issue-Tracker Link-Integration -->
+                <Border Padding="20" Margin="0,0,0,15" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel>
+                        <TextBlock Text="TFS &amp; Issue-Tracker Verknüpfung" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="Legen Sie das Basis-URL-Muster fest, um Projekt-Workitem-IDs in anklickbare Links zu verwandeln." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12"/>
+
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TextTfsUrlPattern" Padding="10,8" FontSize="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" Foreground="{DynamicResource TextBrush}" LostFocus="TextTfsUrlPattern_LostFocus"/>
+                            <Button x:Name="ButtonResetTfsUrl" Grid.Column="1" Content="Standard" Margin="8,0,0,0" Padding="10,8" FontSize="12" Click="ButtonResetTfsUrl_Click" Cursor="Hand"/>
+                        </Grid>
+                        <TextBlock Text="Hinweis: Verwenden Sie {id} als Platzhalter für die Workitem-ID (z. B. https://dev.azure.com/org/project/_workitems/edit/{id})." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Section 4: Benutzeroberfläche & Verhalten -->
+                <Border Padding="20" Margin="0,0,0,15" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel>
+                        <TextBlock Text="Benutzeroberfläche &amp; Verhalten" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="Passen Sie Startverhalten, Kalenderdarstellung und Editor-Reaktionszeit an." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15"/>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="220"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Startansicht beim App-Start:" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                            <ComboBox x:Name="ComboBoxStartupView" Grid.Column="1" HorizontalAlignment="Left" MinWidth="240" Padding="10,6" FontSize="12" SelectionChanged="ComboBoxStartupView_SelectionChanged">
+                                <ComboBoxItem Tag="Dashboard" Content="Hauptübersicht (Dashboard)"/>
+                                <ComboBoxItem Tag="TodayEditor" Content="Heutigen Tag im Editor öffnen"/>
+                            </ComboBox>
+                        </Grid>
+
+                        <CheckBox x:Name="CheckBoxShowCalendarWeeks" Content="Kalenderwochen (KW) im Monatskalender anzeigen" FontWeight="SemiBold" FontSize="13" Click="CheckBoxShowCalendarWeeks_Click"/>
+                        <TextBlock Text="Blendet eine zusätzliche Spalte für die Kalenderwochen nach ISO 8601 im Monatskalender ein." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="24,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Section 5: Anzeige & Entwickler-Optionen -->
+                <Border Padding="20" Margin="0,0,0,15" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel>
+                        <TextBlock Text="Anzeige &amp; Entwickler" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="Optionen zur Anpassung von Zusatzanzeigen in der Hauptübersicht." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15"/>
+
+                        <CheckBox x:Name="CheckBoxShowLog" Content="Anwendungs-Log auf Hauptübersicht anzeigen" FontWeight="SemiBold" FontSize="13" Click="CheckBoxShowLog_Click"/>
+                        <TextBlock Text="Blendet die serilog Protokoll-Konsole im unterem Bereich der Hauptübersicht ein." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="24,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Section 3: Über ArbeitszeitBericht -->
+                <Border Padding="20" Margin="0,0,0,15" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Path Data="M11,9H13V7H11M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z"
+                                  Fill="{DynamicResource PrimaryBrush}" Stretch="Uniform" Width="20" Height="20" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Über ArbeitszeitBericht" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
+                                <TextBlock Text="System- &amp; Anwendungsinformationen" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <WrapPanel Orientation="Horizontal" Margin="0,5,0,0">
+                            <Border Width="200" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                <StackPanel>
+                                    <TextBlock Text="Version" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    <TextBlock x:Name="TextAppVersion" Text="v1.0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Width="200" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                <StackPanel>
+                                    <TextBlock Text="Build-Datum" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    <TextBlock x:Name="TextBuildDate" Text="-" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Width="200" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                <StackPanel>
+                                    <TextBlock Text="Laufzeitumgebung" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    <TextBlock x:Name="TextFramework" Text="-" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Width="200" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                <StackPanel>
+                                    <TextBlock Text="Betriebssystem" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    <TextBlock x:Name="TextOSVersion" Text="-" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

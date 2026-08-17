@@ -16,6 +16,9 @@
     <Color x:Key="PrimaryHoverColor">#60A5FA</Color>
     <SolidColorBrush x:Key="PrimaryHoverBrush" Color="{StaticResource PrimaryHoverColor}" />
 
+    <Color x:Key="PrimaryForegroundColor">#FFFFFF</Color>
+    <SolidColorBrush x:Key="PrimaryForegroundBrush" Color="{StaticResource PrimaryForegroundColor}" />
+
     <Color x:Key="TextColor">#F9FAFB</Color>
     <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
 
@@ -27,6 +30,13 @@
 
     <Color x:Key="SuccessColor">#34D399</Color>
     <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+
+    <!-- Absence Category Colors -->
+    <SolidColorBrush x:Key="AbsenceUrlaubBrush" Color="#FFAB91" />
+    <SolidColorBrush x:Key="AbsenceSchuleBrush" Color="#80DEEA" />
+    <SolidColorBrush x:Key="AbsenceKrankheitBrush" Color="#EF9A9A" />
+    <SolidColorBrush x:Key="AbsenceFreizeitBrush" Color="#CE93D8" />
+    <SolidColorBrush x:Key="AbsenceFeiertagBrush" Color="#FFF59D" />
 
     <Color x:Key="MenuBackgroundColor">#1F2937</Color>
     <SolidColorBrush x:Key="MenuBackgroundBrush" Color="{StaticResource MenuBackgroundColor}" />
@@ -53,5 +63,40 @@
     
     <Color x:Key="ErrorColor">#F87171</Color>
     <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
+
+    <!-- Summary Accent Colors -->
+    <SolidColorBrush x:Key="SummaryTotalBrush" Color="{StaticResource PrimaryColor}" />
+    <SolidColorBrush x:Key="SummaryAverageBrush" Color="{StaticResource PrimaryColor}" />
+    <SolidColorBrush x:Key="SummaryPositiveBrush" Color="{StaticResource SuccessColor}" />
+    <SolidColorBrush x:Key="SummaryNegativeBrush" Color="{StaticResource WarningColor}" />
+    
+    <Color x:Key="SummaryBreakColor">#FBBF24</Color>
+    <SolidColorBrush x:Key="SummaryBreakBrush" Color="{StaticResource SummaryBreakColor}" />
+
+    <!-- Caption / Title Bar Controls -->
+    <Color x:Key="CaptionForegroundColor">#9CA3AF</Color>
+    <SolidColorBrush x:Key="CaptionForegroundBrush" Color="{StaticResource CaptionForegroundColor}" />
+
+    <Color x:Key="CaptionHoverBackgroundColor">#374151</Color>
+    <SolidColorBrush x:Key="CaptionHoverBackgroundBrush" Color="{StaticResource CaptionHoverBackgroundColor}" />
+
+    <Color x:Key="CaptionCloseHoverBackgroundColor">#E81123</Color>
+    <SolidColorBrush x:Key="CaptionCloseHoverBackgroundBrush" Color="{StaticResource CaptionCloseHoverBackgroundColor}" />
+    <SolidColorBrush x:Key="CaptionCloseHoverForegroundBrush" Color="White" />
+
+    <!-- Calendar Day Hover -->
+    <SolidColorBrush x:Key="CalendarDayHoverBrush" Color="White" Opacity="0.15" />
+
+    <!-- Timeline Editor Badges & Hover States -->
+    <SolidColorBrush x:Key="InsertEntryHoverBrush" Color="{StaticResource PrimaryColor}" Opacity="0.2" />
+    <SolidColorBrush x:Key="DeleteEntryHoverBrush" Color="{StaticResource ErrorColor}" Opacity="0.2" />
+    <SolidColorBrush x:Key="WarningBadgeBackgroundBrush" Color="{StaticResource WarningColor}" Opacity="0.2" />
+    <SolidColorBrush x:Key="SuccessBadgeBackgroundBrush" Color="{StaticResource SuccessColor}" Opacity="0.2" />
+
+    <!-- Heat Map Colors (Refined for Dark Mode: Rich, desaturated jewel tones for optimal contrast and zero glare) -->
+    <Color x:Key="HeatMapLowColor">#991B1B</Color>
+    <Color x:Key="HeatMapMediumColor">#92400E</Color>
+    <Color x:Key="HeatMapTargetColor">#065F46</Color>
+    <Color x:Key="HeatMapHighColor">#1E40AF</Color>
 
 </ResourceDictionary>

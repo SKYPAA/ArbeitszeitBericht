@@ -1,4 +1,4 @@
-﻿namespace ArbeitszeitBericht.Helpers
+namespace ArbeitszeitBericht.Helpers
 {
   using ArbeitszeitBericht.Models;
 
@@ -6,12 +6,22 @@
   {
     #region Methods
 
-    public static (DateTime FromDate, DateTime ToDate) ChangePeriod(DatePreset? selectedPreset, DateTime previousDate, int prevOrNext)
+    public static (DateTime FromDate, DateTime ToDate) ChangePeriod(DatePreset? selectedPreset, DateTime previousDate, int prevOrNext, TargetHoursConfig? targetConfig = null)
     {
       switch (selectedPreset?.Name)
       {
         case "Tag":
-          DateTime targetDay = previousDate.AddDays(prevOrNext);
+          DateTime targetDay = previousDate;
+          int step = prevOrNext > 0 ? 1 : -1;
+          int iterations = 0;
+          do
+          {
+            targetDay = targetDay.AddDays(step);
+            iterations++;
+            if (targetConfig == null) break;
+            if (targetConfig.GetTargetHoursForDay(targetDay.DayOfWeek) > 0) break;
+          } while (iterations < 14);
+
           return (targetDay, targetDay);
         case "Woche":
           DateTime targetWeekStart = previousDate.AddDays(7 * prevOrNext);
@@ -32,7 +42,7 @@
 
     public static string FormatDateTime(DateTime date)
     {
-      return date.ToString("ddd dd.MM.yyyy");
+      return date.ToString("dd.MM.yyyy (ddd)");
     }
 
     public static string FormatFileName(DateTime date)

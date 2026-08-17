@@ -1,0 +1,76 @@
+<UserControl x:Class="ArbeitszeitBericht.Views.CustomMonthCalendar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             mc:Ignorable="d" 
+             d:DesignHeight="450" d:DesignWidth="550"
+             SnapsToDevicePixels="True"
+             UseLayoutRounding="True">
+
+    <Border Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Month Navigation Header -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                    <Button x:Name="ButtonPrevMonth" Content="&lt;" Width="32" Height="32" Click="ButtonPrevMonth_Click" FontWeight="Bold" Margin="0,0,4,0"/>
+                    <Button x:Name="ButtonNextMonth" Content="&gt;" Width="32" Height="32" Click="ButtonNextMonth_Click" FontWeight="Bold"/>
+                </StackPanel>
+                <Button Content="Heute" DockPanel.Dock="Right" Padding="10,4" Click="ButtonToday_Click"/>
+                <TextBlock x:Name="TextMonthYear" Text="August 2026" FontSize="16" FontWeight="Bold" 
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+            </DockPanel>
+
+            <!-- Weekday Headers Row -->
+            <Grid Grid.Row="1" Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="ColKwHeader" Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock x:Name="TextKwHeader" Grid.Column="0" Text="KW" FontWeight="Bold" FontSize="11" Width="28" TextAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" Visibility="Collapsed"/>
+                <TextBlock Grid.Column="1" Text="Mo" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Grid.Column="2" Text="Di" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Grid.Column="3" Text="Mi" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Grid.Column="4" Text="Do" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Grid.Column="5" Text="Fr" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Grid.Column="6" Text="Sa" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Grid.Column="7" Text="So" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+            </Grid>
+
+            <!-- 6x7 Days Grid (Stretches 100% Width & Height) -->
+            <Grid Grid.Row="2" x:Name="GridDays">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="ColKwDays" Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>
