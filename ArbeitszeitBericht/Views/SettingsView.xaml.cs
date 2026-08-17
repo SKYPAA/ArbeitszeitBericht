@@ -55,7 +55,7 @@ namespace ArbeitszeitBericht.Views
                 var currentMode = App.CurrentThemeMode;
                 foreach (ComboBoxItem item in ComboBoxTheme.Items)
                 {
-                    if (item.Tag is string tag && Enum.TryParse<ThemeMode>(tag, true, out var mode) && mode == currentMode)
+                    if (item.Tag is string tag && Enum.TryParse<AppThemeMode>(tag, true, out var mode) && mode == currentMode)
                     {
                         ComboBoxTheme.SelectedItem = item;
                         break;
@@ -220,7 +220,7 @@ namespace ArbeitszeitBericht.Views
 
             if (ComboBoxTheme.SelectedItem is ComboBoxItem selectedItem &&
                 selectedItem.Tag is string themeTag &&
-                Enum.TryParse<ThemeMode>(themeTag, true, out var mode))
+                Enum.TryParse<AppThemeMode>(themeTag, true, out var mode))
             {
                 App.SetThemeMode(mode);
                 UpdateSettingsUI();

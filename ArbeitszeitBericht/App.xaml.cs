@@ -5,7 +5,7 @@ using Serilog;
 
 namespace ArbeitszeitBericht
 {
-    public enum ThemeMode
+    public enum AppThemeMode
     {
         System,
         Light,
@@ -21,7 +21,7 @@ namespace ArbeitszeitBericht
     public partial class App : Application
     {
         public static bool IsDarkMode { get; private set; } = false;
-        public static ThemeMode CurrentThemeMode { get; private set; } = ThemeMode.System;
+        public static AppThemeMode CurrentThemeMode { get; private set; } = AppThemeMode.System;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -30,7 +30,7 @@ namespace ArbeitszeitBericht
             // Listen for system theme changes in real time
             SystemEvents.UserPreferenceChanged += (s, ev) =>
             {
-                if (CurrentThemeMode == ThemeMode.System)
+                if (CurrentThemeMode == AppThemeMode.System)
                 {
                     Current?.Dispatcher.Invoke(ApplyTheme);
                 }
@@ -38,13 +38,13 @@ namespace ArbeitszeitBericht
 
             // Load saved theme mode from settings
             string savedTheme = ArbeitszeitBericht.Properties.Settings.Default.ThemeMode;
-            if (Enum.TryParse<ThemeMode>(savedTheme, true, out var mode))
+            if (Enum.TryParse<AppThemeMode>(savedTheme, true, out var mode))
             {
                 CurrentThemeMode = mode;
             }
             else
             {
-                CurrentThemeMode = ThemeMode.System;
+                CurrentThemeMode = AppThemeMode.System;
             }
             ApplyTheme();
 
@@ -69,7 +69,7 @@ namespace ArbeitszeitBericht
             Log.Information("Application Started (WPF)");
         }
 
-        public static void SetThemeMode(ThemeMode mode)
+        public static void SetThemeMode(AppThemeMode mode)
         {
             CurrentThemeMode = mode;
             ArbeitszeitBericht.Properties.Settings.Default.ThemeMode = mode.ToString();
@@ -84,39 +84,39 @@ namespace ArbeitszeitBericht
 
             switch (CurrentThemeMode)
             {
-                case ThemeMode.Light:
+                case AppThemeMode.Light:
                     themeXamlPath = "pack://application:,,,/Themes/Light.xaml";
                     isDark = false;
                     break;
-                case ThemeMode.Dark:
+                case AppThemeMode.Dark:
                     themeXamlPath = "pack://application:,,,/Themes/Dark.xaml";
                     isDark = true;
                     break;
-                case ThemeMode.Nord:
+                case AppThemeMode.Nord:
                     themeXamlPath = "pack://application:,,,/Themes/Nord.xaml";
                     isDark = true;
                     break;
-                case ThemeMode.Midnight:
+                case AppThemeMode.Midnight:
                     themeXamlPath = "pack://application:,,,/Themes/Midnight.xaml";
                     isDark = true;
                     break;
-                case ThemeMode.Emerald:
+                case AppThemeMode.Emerald:
                     themeXamlPath = "pack://application:,,,/Themes/Emerald.xaml";
                     isDark = true;
                     break;
-                case ThemeMode.Sunset:
+                case AppThemeMode.Sunset:
                     themeXamlPath = "pack://application:,,,/Themes/Sunset.xaml";
                     isDark = true;
                     break;
-                case ThemeMode.Crimson:
+                case AppThemeMode.Crimson:
                     themeXamlPath = "pack://application:,,,/Themes/Crimson.xaml";
                     isDark = true;
                     break;
-                case ThemeMode.Amethyst:
+                case AppThemeMode.Amethyst:
                     themeXamlPath = "pack://application:,,,/Themes/Amethyst.xaml";
                     isDark = true;
                     break;
-                case ThemeMode.System:
+                case AppThemeMode.System:
                 default:
                     isDark = IsWindowsInDarkMode();
                     themeXamlPath = isDark ? "pack://application:,,,/Themes/Dark.xaml" : "pack://application:,,,/Themes/Light.xaml";
