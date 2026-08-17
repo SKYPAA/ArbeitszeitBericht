@@ -98,8 +98,10 @@ namespace ArbeitszeitBericht.Views
             // System & App Info
             try
             {
-                var assemblyLocation = System.Reflection.Assembly.GetExecutingAssembly().Location;
-                TextAppVersion.Text = "v1.0";
+                var assembly = System.Reflection.Assembly.GetExecutingAssembly();
+                var version = assembly.GetName().Version;
+                TextAppVersion.Text = version != null ? $"v{version}" : "v1.0.0.0";
+                var assemblyLocation = assembly.Location;
                 if (!string.IsNullOrEmpty(assemblyLocation) && File.Exists(assemblyLocation))
                 {
                     TextBuildDate.Text = File.GetLastWriteTime(assemblyLocation).ToString("dd.MM.yyyy HH:mm");

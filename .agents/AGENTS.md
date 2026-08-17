@@ -4,6 +4,34 @@
 **EVERY AGENT MUST READ AND FOLLOW THIS RULE:**
 You must keep this `AGENTS.md` file up to date! Whenever you add a new major feature, modify the architecture, or change how the application works, update this file to reflect the new state of the project. This ensures future agents have an accurate understanding of the system.
 
+## 🔢 Versioning Policy
+**EVERY AGENT MUST EVALUATE AND UPDATE THE VERSION after making changes.**
+
+The application uses **4-part versioning**: `Major.Minor.Patch.Build` (e.g. `1.0.0.0`).
+
+The version is defined in **one place**: `ArbeitszeitBericht/ArbeitszeitBericht.csproj` — update all three properties together:
+```xml
+<Version>X.Y.Z.W</Version>
+<AssemblyVersion>X.Y.Z.W</AssemblyVersion>
+<FileVersion>X.Y.Z.W</FileVersion>
+```
+The Settings UI (`SettingsView`) reads the version dynamically from the assembly at runtime — no hardcoded version strings elsewhere.
+
+### Which part to bump
+
+| Segment | When to bump | Examples |
+|---------|-------------|----------|
+| **Major** (`X.0.0.0`) | Breaking changes, complete rewrites, major architecture overhauls, target framework upgrades (e.g. .NET 8 → .NET 10) | Rewriting the data layer from files to SQLite; changing from multi-window to single-window tabbed UI; upgrading .NET major version |
+| **Minor** (`1.X.0.0`) | New features, new views, new functional capabilities that don't break existing behavior | Adding a new sidebar tab (e.g. Absence Booking view); adding a new theme; adding visual analytics charts; adding a new settings section |
+| **Patch** (`1.0.X.0`) | Bug fixes, small behavioral corrections, performance improvements, dependency security updates | Fixing a crash when opening an empty database; correcting overtime calculation rounding; updating a NuGet package for a security fix; fixing a layout glitch |
+| **Build** (`1.0.0.X`) | Cosmetic-only changes, text/label corrections, tooltip wording, comment updates, code refactoring with no user-visible change | Fixing a typo in a German label; renaming internal variables; adjusting padding/margins; reordering code for readability |
+
+### Rules
+1. **Always bump exactly one segment** — the highest applicable one. When you bump a segment, reset all lower segments to `0`. Example: `1.2.3.4` → new feature → `1.3.0.0`.
+2. **Multiple changes in one session**: evaluate the highest-impact change and bump that segment once.
+3. **When in doubt**, prefer bumping the higher segment. It's better to over-communicate change than to under-communicate it.
+4. **Commit the version bump** together with the code changes it describes — never in a separate commit.
+
 ## 🎯 Project Purpose
 "ArbeitszeitBericht" (Working Time Report) is a C# WPF MVVM desktop application designed for quick logging and evaluation of working hours. It stores working times in a local SQLite database, allowing it to provide fast overviews, statistics, and detailed breakdowns per project and per day.
 

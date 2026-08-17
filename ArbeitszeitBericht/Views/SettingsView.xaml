@@ -271,7 +271,7 @@
                             <Border Width="200" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                 <StackPanel>
                                     <TextBlock Text="Version" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                    <TextBlock x:Name="TextAppVersion" Text="v1.0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
+                                    <TextBlock x:Name="TextAppVersion" Text="v1.0.0.0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </Border>
 
