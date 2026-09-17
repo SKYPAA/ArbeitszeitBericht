@@ -1,9 +1,7 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using ArbeitszeitBericht.Models;
@@ -61,6 +59,7 @@ namespace ArbeitszeitBericht.Views
 
       // 1. Render Project Distribution Stacked Bar & Legend
       double totalTicks = validProjects.Sum(p => p.Duration.Ticks);
+      double maxTicks = validProjects.Count > 0 ? validProjects.Max(p => p.Duration.Ticks) : 0;
       GridDistributionBar.ColumnDefinitions.Clear();
       GridDistributionBar.Children.Clear();
 
@@ -70,13 +69,56 @@ namespace ArbeitszeitBericht.Views
       {
         var proj = validProjects[i];
         double pct = totalTicks > 0 ? (double)proj.Duration.Ticks / totalTicks : 0;
-        double remaining = Math.Max(0.0001, 1.0 - pct);
+        double relativeToMax = maxTicks > 0 ? (double)proj.Duration.Ticks / maxTicks : 0;
+        double remaining = Math.Max(0.0001, 1.0 - relativeToMax);
         string hexColor = ColorPaletteHex[i % ColorPaletteHex.Count];
         var colorBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hexColor));
 
-        // Stacked Bar Column
         GridDistributionBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(pct, GridUnitType.Star) });
-        var rect = new Rectangle { Fill = colorBrush, ToolTip = $"{proj.Name}: {MainViewModel.FormatTimeSpan(proj.Duration)} h ({pct * 100:F1}%)" };
+
+        string currentProjName = proj.Name;
+        string projDurationStr = MainViewModel.FormatTimeSpan(proj.Duration);
+        string badgeText = $"{proj.Name} ({projDurationStr} h - {pct * 100:F1}%)";
+
+        var rect = new Rectangle
+        {
+          Fill = colorBrush,
+          Cursor = System.Windows.Input.Cursors.Hand,
+          Opacity = 1.0
+        };
+
+        // Hover animation for bar segment: display Popup tooltip precisely centered over active segment
+        rect.MouseEnter += (s, e) =>
+        {
+          TxtBarHoverBadge.Text = badgeText;
+          RectBarHoverColor.Fill = colorBrush;
+          PopupBarHover.PlacementTarget = rect;
+          PopupBarHover.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
+          {
+            // Center the popup horizontally above the segment accounting for Grid Margin="5" drop shadow padding
+            double x = ((targetSize.Width - popupSize.Width) / 2.0) - 5;
+            double y = -popupSize.Height - 7;
+            return new CustomPopupPlacement[] { new CustomPopupPlacement(new Point(x, y), PopupPrimaryAxis.Horizontal) };
+          };
+          PopupBarHover.IsOpen = true;
+        };
+        rect.MouseLeave += (s, e) =>
+        {
+          PopupBarHover.IsOpen = false;
+        };
+
+        var barContextMenu = new ContextMenu();
+        var barMenuItem = new MenuItem { Header = "✏️ Im Projekt-Editor öffnen" };
+        barMenuItem.Click += (s, e) => (Window.GetWindow(this) as MainWindow)?.OpenProjectEditorAndSelect(currentProjName);
+        barContextMenu.Items.Add(barMenuItem);
+        rect.ContextMenu = barContextMenu;
+        rect.MouseLeftButtonDown += (s, e) =>
+        {
+          if (e.ClickCount == 2)
+          {
+            (Window.GetWindow(this) as MainWindow)?.OpenProjectEditorAndSelect(currentProjName);
+          }
+        };
         Grid.SetColumn(rect, i);
         GridDistributionBar.Children.Add(rect);
 
@@ -87,7 +129,7 @@ namespace ArbeitszeitBericht.Views
           FormattedDuration = $"{MainViewModel.FormatTimeSpan(proj.Duration)} h",
           PercentageText = $"{pct * 100:F1}%",
           ColorBrush = colorBrush,
-          PercentageGridLength = new GridLength(Math.Max(0.0001, pct), GridUnitType.Star),
+          PercentageGridLength = new GridLength(Math.Max(0.0001, relativeToMax), GridUnitType.Star),
           RemainingGridLength = new GridLength(remaining, GridUnitType.Star)
         });
       }
@@ -330,8 +372,33 @@ namespace ArbeitszeitBericht.Views
             Height = barH,
             Background = barBrush,
             CornerRadius = new CornerRadius(3, 3, 0, 0),
-            ToolTip = toolTipText
+            ToolTip = toolTipText,
+            RenderTransformOrigin = new Point(0.5, 1.0)
           };
+
+          var scaleTransform = new ScaleTransform(1.0, 0.0);
+          rect.RenderTransform = scaleTransform;
+
+          // Grow-up animation for bar
+          var growAnimation = new System.Windows.Media.Animation.DoubleAnimation
+          {
+            From = 0.0,
+            To = 1.0,
+            Duration = TimeSpan.FromMilliseconds(450 + (idx * 25)),
+            EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
+          };
+          scaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, growAnimation);
+
+          // Hover zoom animation
+          rect.MouseEnter += (s, e) =>
+          {
+            scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(1.15, TimeSpan.FromMilliseconds(120)));
+          };
+          rect.MouseLeave += (s, e) =>
+          {
+            scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(1.0, TimeSpan.FromMilliseconds(120)));
+          };
+
           Canvas.SetLeft(rect, xCenter - (barWidth / 2));
           Canvas.SetTop(rect, barY);
           canvas.Children.Add(rect);
@@ -369,6 +436,25 @@ namespace ArbeitszeitBericht.Views
       }
 
       canvas.Children.Add(targetLine);
+    }
+
+    private void LegendItem_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+      if (sender is FrameworkElement element && element.DataContext is ProjectLegendItem item)
+      {
+        if (e.ClickCount == 2)
+        {
+          (Window.GetWindow(this) as MainWindow)?.OpenProjectEditorAndSelect(item.ProjectName);
+        }
+      }
+    }
+
+    private void MenuItemOpenInProjectEditor_Click(object sender, RoutedEventArgs e)
+    {
+      if (sender is FrameworkElement element && element.DataContext is ProjectLegendItem item)
+      {
+        (Window.GetWindow(this) as MainWindow)?.OpenProjectEditorAndSelect(item.ProjectName);
+      }
     }
   }
 }

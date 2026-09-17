@@ -5,14 +5,28 @@ namespace ArbeitszeitBericht.Services
   using System.IO;
   using System.Linq;
   using Microsoft.Data.Sqlite;
-  using ArbeitszeitBericht.Helpers;
-  using ArbeitszeitBericht.Models;
+  using Helpers;
+  using Models;
   using Serilog;
 
   public class DatabaseService
   {
     private const int CurrentSchemaVersion = 3;
     private static readonly List<string> excludedProjects = ["Pause", "Feierabend"];
+    private static readonly HashSet<string> _initializedDatabases = new(StringComparer.OrdinalIgnoreCase);
+
+    public static void ResetDatabaseInitialization(string? path = null)
+    {
+      if (string.IsNullOrEmpty(path))
+      {
+        _initializedDatabases.Clear();
+      }
+      else
+      {
+        string dbPath = GetDatabasePath(path);
+        _initializedDatabases.Remove(dbPath);
+      }
+    }
 
     public static string GetDatabasePath(string path)
     {
@@ -70,6 +84,13 @@ namespace ArbeitszeitBericht.Services
 
         File.Copy(dbPath, backupPath, overwrite: true);
         Log.Information("Datensicherung erfolgreich erstellt: {BackupPath}", backupPath);
+
+        int retentionDays = Properties.Settings.Default.BackupRetentionDays;
+        if (retentionDays > 0)
+        {
+          CleanOldBackups(directoryPath, retentionDays);
+        }
+
         return backupPath;
       }
       catch (Exception ex)
@@ -79,21 +100,193 @@ namespace ArbeitszeitBericht.Services
       }
     }
 
+    public static int CleanOldBackups(string directoryPath, int retentionDays)
+    {
+      if (retentionDays <= 0) return 0;
+      try
+      {
+        string dbPath = GetDatabasePath(directoryPath);
+        string backupDir = Path.Combine(Path.GetDirectoryName(dbPath) ?? directoryPath, "Backups");
+        if (!Directory.Exists(backupDir)) return 0;
+
+        DateTime cutoff = DateTime.Now.AddDays(-retentionDays);
+        var files = new DirectoryInfo(backupDir).GetFiles("*.db.bak");
+        int deleted = 0;
+        foreach (var file in files)
+        {
+          DateTime fileDate = file.LastWriteTime;
+          // Attempt to extract timestamp from filename pattern: Arbeitszeiten_yyyyMMdd_HHmmss.db.bak or Arbeitszeiten_yyyyMMdd.db.bak
+          string name = Path.GetFileNameWithoutExtension(file.Name); // e.g. Arbeitszeiten_20240101_120000.db
+          if (name.EndsWith(".db", StringComparison.OrdinalIgnoreCase))
+          {
+            name = Path.GetFileNameWithoutExtension(name); // e.g. Arbeitszeiten_20240101_120000
+          }
+
+          if (name.StartsWith("Arbeitszeiten_", StringComparison.OrdinalIgnoreCase))
+          {
+            string datePart = name.Substring("Arbeitszeiten_".Length);
+            if (datePart.Length >= 8 && DateTime.TryParseExact(datePart.Substring(0, 8), "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedDate))
+            {
+              fileDate = parsedDate;
+            }
+          }
+
+          if (fileDate < cutoff)
+          {
+            try
+            {
+              file.Delete();
+              deleted++;
+              Log.Information("Altes Backup gelöscht: {FileName} (Datum: {Date:dd.MM.yyyy}, älter als {Days} Tage)", file.Name, fileDate, retentionDays);
+            }
+            catch (Exception delEx)
+            {
+              Log.Warning(delEx, "Konnte altes Backup {FileName} nicht löschen", file.Name);
+            }
+          }
+        }
+        if (deleted > 0)
+        {
+          Log.Information("Backup-Bereinigung abgeschlossen: {Count} alte Backups entfernt (Aufbewahrungsfrist: {Days} Tage).", deleted, retentionDays);
+        }
+        else
+        {
+          Log.Debug("Backup-Bereinigung geprüft: Keine Backups älter als {Days} Tage gefunden.", retentionDays);
+        }
+        return deleted;
+      }
+      catch (Exception ex)
+      {
+        Log.Error(ex, "Fehler beim Bereinigen alter Backups");
+        return 0;
+      }
+    }
+
+    public static (bool Success, string Message) RestoreBackup(string directoryPath, string backupFilePath)
+    {
+      try
+      {
+        if (string.IsNullOrWhiteSpace(backupFilePath) || !File.Exists(backupFilePath))
+        {
+          return (false, "Die ausgewählte Backup-Datei existiert nicht.");
+        }
+
+        string dbPath = GetDatabasePath(directoryPath);
+
+        // 1. Create safety backup of current database state if it exists
+        if (File.Exists(dbPath))
+        {
+          string backupDir = Path.Combine(Path.GetDirectoryName(dbPath) ?? directoryPath, "Backups");
+          if (!Directory.Exists(backupDir)) Directory.CreateDirectory(backupDir);
+          string preRestorePath = Path.Combine(backupDir, $"Arbeitszeiten_PreRestore_{DateTime.Now:yyyyMMdd_HHmmss}.db.bak");
+          File.Copy(dbPath, preRestorePath, overwrite: true);
+          Log.Information("Sicherheitsbackup vor Wiederherstellung erstellt: {PreRestorePath}", preRestorePath);
+        }
+
+        // 2. Clear SQLite connection pools to release file lock
+        SqliteConnection.ClearAllPools();
+
+        // 3. Copy backup file over active database
+        File.Copy(backupFilePath, dbPath, overwrite: true);
+
+        // 4. Initialize database & verify schema
+        ResetDatabaseInitialization(directoryPath);
+        InitializeDatabase(directoryPath);
+
+        Log.Information("Backup erfolgreich wiederhergestellt: {BackupPath} -> {DbPath}", backupFilePath, dbPath);
+        return (true, "Das Backup wurde erfolgreich wiederhergestellt.");
+      }
+      catch (Exception ex)
+      {
+        Log.Error(ex, "Fehler beim Wiederherstellen des Backups");
+        return (false, $"Fehler bei der Wiederherstellung: {ex.Message}");
+      }
+    }
+
+    public static (bool Success, long BytesSaved, string Message) OptimizeDatabase(string directoryPath)
+    {
+      try
+      {
+        string dbPath = GetDatabasePath(directoryPath);
+        if (!File.Exists(dbPath)) return (false, 0, "Datenbankdatei nicht gefunden.");
+
+        long sizeBefore = new FileInfo(dbPath).Length;
+        using (var connection = new SqliteConnection($"Data Source={dbPath}"))
+        {
+          connection.Open();
+          using var cmd = connection.CreateCommand();
+          cmd.CommandText = "VACUUM;";
+          cmd.ExecuteNonQuery();
+        }
+        long sizeAfter = new FileInfo(dbPath).Length;
+        long saved = Math.Max(0, sizeBefore - sizeAfter);
+        Log.Information("Datenbank VACUUM erfolgreich durchgeführt. Vorher: {SizeBefore} Bytes, Nachher: {SizeAfter} Bytes, Ersparnis: {SavedBytes} Bytes", sizeBefore, sizeAfter, saved);
+
+        string message;
+        if (saved > 0)
+        {
+          double percent = sizeBefore > 0 ? (saved * 100.0 / sizeBefore) : 0.0;
+          message = $"Datenbank erfolgreich optimiert!\n\n" +
+                    $"• Vorher: {FormatBytes(sizeBefore)}\n" +
+                    $"• Nachher: {FormatBytes(sizeAfter)}\n" +
+                    $"• Freigegeben: {FormatBytes(saved)} ({percent:F1} % gespart)";
+        }
+        else
+        {
+          message = $"Datenbank erfolgreich überprüft!\n\n" +
+                    $"• Aktuelle Größe: {FormatBytes(sizeAfter)}\n" +
+                    $"• Die Datenbank ist bereits optimal komprimiert. Keine ungenutzten Speicherseiten vorhanden.";
+        }
+
+        return (true, saved, message);
+      }
+      catch (Exception ex)
+      {
+        Log.Error(ex, "Fehler beim Optimieren der Datenbank (VACUUM)");
+        return (false, 0, $"Fehler bei der Optimierung: {ex.Message}");
+      }
+    }
+
+    public static string FormatBytes(long bytes)
+    {
+      if (bytes < 1024) return $"{bytes} B";
+      if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
+      if (bytes < 1024L * 1024L * 1024L) return $"{bytes / (1024.0 * 1024.0):F2} MB";
+      return $"{bytes / (1024.0 * 1024.0 * 1024.0):F2} GB";
+    }
+
     public static void InitializeDatabase(string directoryPath)
     {
-      if (string.IsNullOrEmpty(directoryPath) || !Directory.Exists(directoryPath)) return;
+      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return;
 
-      if (Properties.Settings.Default.AutoBackup && DatabaseExists(directoryPath))
+      string dbPath = GetDatabasePath(directoryPath);
+      lock (_initializedDatabases)
+      {
+        if (_initializedDatabases.Contains(dbPath))
+        {
+          return;
+        }
+      }
+
+      int retentionDays = Properties.Settings.Default.BackupRetentionDays;
+
+      if (Properties.Settings.Default.AutoBackup)
       {
         try
         {
-          string backupDir = Path.Combine(directoryPath, "Backups");
+          string backupDir = Path.Combine(Path.GetDirectoryName(dbPath) ?? directoryPath, "Backups");
           string todayPrefix = $"Arbeitszeiten_{DateTime.Now:yyyyMMdd}";
           bool todayBackupExists = Directory.Exists(backupDir) && Directory.GetFiles(backupDir, $"{todayPrefix}*.db.bak").Length > 0;
 
           if (!todayBackupExists)
           {
+            Log.Information("Erstelle automatisches Tages-Backup für '{DbPath}'...", dbPath);
             CreateBackup(directoryPath);
+          }
+          else if (retentionDays > 0)
+          {
+            // Prune backups even if today's backup was already created earlier
+            CleanOldBackups(directoryPath, retentionDays);
           }
         }
         catch (Exception ex)
@@ -101,8 +294,12 @@ namespace ArbeitszeitBericht.Services
           Log.Warning(ex, "Automatisches Backup konnte nicht geprüft/erstellt werden");
         }
       }
+      else if (retentionDays > 0)
+      {
+        CleanOldBackups(directoryPath, retentionDays);
+      }
 
-      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      using var connection = new SqliteConnection($"Data Source={dbPath}");
       connection.Open();
 
       int version = GetSchemaVersion(connection);
@@ -139,6 +336,11 @@ namespace ArbeitszeitBericht.Services
 
       Log.Information("Datenbank initialisiert (Schema v{V}): {P}", CurrentSchemaVersion, GetDatabasePath(directoryPath));
       ConvertOldProjectsToTfsIds(directoryPath);
+
+      lock (_initializedDatabases)
+      {
+        _initializedDatabases.Add(dbPath);
+      }
     }
 
     private static int GetSchemaVersion(SqliteConnection connection)
@@ -342,7 +544,7 @@ namespace ArbeitszeitBericht.Services
 
     public static void SaveTargetHoursConfig(string directoryPath, TargetHoursConfig config)
     {
-      if (string.IsNullOrEmpty(directoryPath) || !Directory.Exists(directoryPath)) return;
+      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return;
       InitializeDatabase(directoryPath);
 
       using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
@@ -946,6 +1148,8 @@ namespace ArbeitszeitBericht.Services
           tempDict[dt] = item;
         }
 
+        var targetConfig = GetTargetHoursConfig(directoryPath);
+
         foreach (var kvp in tempDict)
         {
           DateTime date = kvp.Key;
@@ -967,7 +1171,8 @@ namespace ArbeitszeitBericht.Services
           dict[date] = new DayDetails
           {
             Duration = totalDuration,
-            PrimaryAbsence = primaryAbsence
+            PrimaryAbsence = primaryAbsence,
+            TargetHours = targetConfig.GetTargetHoursForDay(date.DayOfWeek)
           };
         }
 
@@ -1327,6 +1532,40 @@ namespace ArbeitszeitBericht.Services
       }
 
       return items;
+    }
+
+    public static List<DateTime> GetDatesWithExistingEntries(string directoryPath, DateTime startDate, DateTime endDate, bool skipWeekends)
+    {
+      var datesWithEntries = new List<DateTime>();
+      if (!DatabaseExists(directoryPath)) return datesWithEntries;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var command = connection.CreateCommand();
+      command.CommandText = @"
+        SELECT DISTINCT EntryDate
+        FROM   TimeEntries
+        WHERE  EntryDate >= @startDate AND EntryDate <= @endDate";
+      command.Parameters.AddWithValue("@startDate", startDate.Date.ToString("yyyy-MM-dd"));
+      command.Parameters.AddWithValue("@endDate", endDate.Date.ToString("yyyy-MM-dd"));
+
+      using var reader = command.ExecuteReader();
+      while (reader.Read())
+      {
+        if (DateTime.TryParse(reader.GetString(0), out var entryDate))
+        {
+          if (skipWeekends && (entryDate.DayOfWeek == DayOfWeek.Saturday || entryDate.DayOfWeek == DayOfWeek.Sunday))
+          {
+            continue;
+          }
+          datesWithEntries.Add(entryDate.Date);
+        }
+      }
+
+      datesWithEntries.Sort();
+      return datesWithEntries;
     }
 
     public static int SaveAbsenceRange(string directoryPath, DateTime startDate, DateTime endDate, string projectName, bool skipWeekends, bool useTargetHours, double customHoursPerDay)

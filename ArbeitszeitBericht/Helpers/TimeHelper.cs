@@ -1,6 +1,6 @@
 namespace ArbeitszeitBericht.Helpers
 {
-  using ArbeitszeitBericht.Models;
+  using Models;
 
   public static class TimeHelper
   {
@@ -53,7 +53,7 @@ namespace ArbeitszeitBericht.Helpers
     public static string FormatTimeSpan(TimeSpan timeSpan)
     {
       var absTimeSpan = timeSpan.Duration();
-      string formatted = $"{(int)absTimeSpan.TotalHours}:{absTimeSpan.Minutes:D2}";
+      string formatted = $"{(int)absTimeSpan.TotalHours:D2}:{absTimeSpan.Minutes:D2}";
       return timeSpan < TimeSpan.Zero ? $"-{formatted}" : formatted;
     }
 

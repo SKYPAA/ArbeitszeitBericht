@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -14,6 +12,8 @@ namespace ArbeitszeitBericht.Views
     {
         public event EventHandler<EventArgs>? SelectedRangeChanged;
         public event EventHandler<EventArgs>? DisplayDateChanged;
+        public event EventHandler<DateTime>? DayOpenInEditorRequested;
+        public event EventHandler<DateTime>? DayRemoveAbsenceRequested;
 
         private DateTime _displayDate = DateTime.Today;
         private DateTime? _selectedStartDate = DateTime.Today;
@@ -189,7 +189,7 @@ namespace ArbeitszeitBericht.Views
                         {
                             // Work duration heatmap
                             badgeText = $"{details.Duration.TotalHours:F1}h";
-                            statusFill = DayColorConverter.GetBrushForHours(details.Duration.TotalHours);
+                            statusFill = DayColorConverter.GetBrushForHours(details.Duration.TotalHours, details.TargetHours);
                         }
                     }
 
@@ -276,6 +276,51 @@ namespace ArbeitszeitBericht.Views
                         {
                             _isDragging = false;
                             ((UIElement)s).ReleaseMouseCapture();
+                        }
+                    };
+
+                    // Context Menu for Day Actions
+                    var dayContextMenu = new ContextMenu();
+                    var menuOpenEditor = new MenuItem
+                    {
+                        Header = "✏️ Im Editor öffnen",
+                        Tag = cellDate
+                    };
+                    menuOpenEditor.Click += (s, e) =>
+                    {
+                        if (s is MenuItem mi && mi.Tag is DateTime dt)
+                        {
+                            DayOpenInEditorRequested?.Invoke(this, dt);
+                        }
+                    };
+                    dayContextMenu.Items.Add(menuOpenEditor);
+                    dayContextMenu.Items.Add(new Separator());
+
+                    var menuRemoveAbsence = new MenuItem
+                    {
+                        Header = "🗑️ Abwesenheit entfernen",
+                        Tag = cellDate
+                    };
+                    menuRemoveAbsence.Click += (s, e) =>
+                    {
+                        if (s is MenuItem mi && mi.Tag is DateTime dt)
+                        {
+                            DayRemoveAbsenceRequested?.Invoke(this, dt);
+                        }
+                    };
+                    dayContextMenu.Items.Add(menuRemoveAbsence);
+
+                    cellBorder.ContextMenu = dayContextMenu;
+                    cellBorder.MouseRightButtonDown += (s, e) =>
+                    {
+                        DateTime rightClickedDate = (DateTime)((Border)s!).Tag;
+                        // If the right-clicked date is not already inside the active selection, select it
+                        if (!minSelected.HasValue || !maxSelected.HasValue || rightClickedDate < minSelected.Value || rightClickedDate > maxSelected.Value)
+                        {
+                            _selectedStartDate = rightClickedDate;
+                            _selectedEndDate = rightClickedDate;
+                            BuildCalendarGrid();
+                            SelectedRangeChanged?.Invoke(this, EventArgs.Empty);
                         }
                     };
 

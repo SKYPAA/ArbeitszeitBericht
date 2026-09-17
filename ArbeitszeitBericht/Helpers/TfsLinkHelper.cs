@@ -1,5 +1,5 @@
-using System;
 using System.Diagnostics;
+using ArbeitszeitBericht.Services;
 using Serilog;
 
 namespace ArbeitszeitBericht.Helpers
@@ -12,6 +12,7 @@ namespace ArbeitszeitBericht.Helpers
         {
             if (!tfsId.HasValue || tfsId.Value <= 0)
             {
+                ToastService.Error("Arbeitselement konnte nicht geöffnet werden: Ungültige TFS-ID.");
                 return;
             }
 
@@ -33,6 +34,7 @@ namespace ArbeitszeitBericht.Helpers
             }
             catch (Exception ex)
             {
+                ToastService.Error("Arbeitselement konnte nicht geöffnet werden: Fehler beim öffnen des Links.");
                 Log.Error(ex, "Fehler beim Öffnen des TFS-Links: {Url}", url);
             }
         }

@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -61,7 +58,7 @@ namespace ArbeitszeitBericht.Views
             }
             else
             {
-                MessageBox.Show(this, "Bitte wählen Sie ein Datum aus.", "Hinweis", MessageBoxButton.OK, MessageBoxImage.Information);
+                CustomMessageBox.Show(this, "Bitte wählen Sie ein Datum aus.", "Hinweis", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             this.Close();

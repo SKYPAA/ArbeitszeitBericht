@@ -3,10 +3,7 @@ using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
 using ArbeitszeitBericht.ViewModels;
 using Serilog;
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -179,12 +176,12 @@ namespace ArbeitszeitBericht.Views
                         var duration = currentTime - previousTime;
                         if (duration < TimeSpan.Zero)
                         {
-                            prev.DurationText = "Ungültig";
+                            prev.DurationText = "Error";
                             prev.IsDurationWarning = true;
                         }
                         else
                         {
-                            prev.DurationText = ArbeitszeitBericht.Helpers.TimeHelper.FormatTimeSpan(duration);
+                            prev.DurationText = TimeHelper.FormatTimeSpan(duration);
                             prev.IsDurationWarning = false;
                         }
                     }
@@ -201,7 +198,7 @@ namespace ArbeitszeitBericht.Views
             if (TimelineItems.Count > 0)
             {
                 var last = TimelineItems[^1];
-                last.DurationText = last.IsFeierabend ? "Ende" : "Aktiv...";
+                last.DurationText = last.IsFeierabend ? "Ende" : "Aktiv";
                 last.IsDurationWarning = false;
             }
         }
@@ -233,12 +230,21 @@ namespace ArbeitszeitBericht.Views
         public bool SaveCurrentFile()
         {
             CommitAllPendingEdits();
+
+            string dateFormatted = _viewModel.CurrentDate.ToString("dd.MM.yyyy");
+
+            if (!_isDirty)
+            {
+                ToastService.Success($"Einträge vom {dateFormatted} bereits gespeichert.");
+                return true;
+            }
+
             var entries = TimelineItems.ToList();
 
             if (_viewModel.SaveEntries(entries))
             {
                 SetDirtyState(false);
-                ShowStatusMessage("Einträge erfolgreich gespeichert.");
+                ToastService.Success($"Einträge vom {dateFormatted} gespeichert.");
                 LoadAvailableProjects();
                 LoadMonthData(_viewModel.CurrentDate);
                 Saved?.Invoke(this, EventArgs.Empty);
@@ -246,8 +252,7 @@ namespace ArbeitszeitBericht.Views
             }
             else
             {
-                MessageBox.Show(Window.GetWindow(this), "Fehler beim Speichern der Einträge.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
-                ShowStatusMessage("Fehler beim Speichern.");
+                CustomMessageBox.Show(Window.GetWindow(this), "Fehler beim Speichern der Einträge.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
             }
         }
@@ -265,7 +270,7 @@ namespace ArbeitszeitBericht.Views
                 var (workTotal, breakTotal) = TextEditorViewModel.CalculateWorkAndBreakDuration(TimelineItems.ToList());
                 if (TextBlockTotalTime != null)
                 {
-                    TextBlockTotalTime.Text = $"Arbeitszeit: {ArbeitszeitBericht.Helpers.TimeHelper.FormatTimeSpan(workTotal)} h";
+                    TextBlockTotalTime.Text = $"Arbeitszeit: {TimeHelper.FormatTimeSpan(workTotal)} h";
                 }
 
                 if (BorderArbZgWarning != null && TextArbZgWarningMessage != null)
@@ -349,7 +354,7 @@ namespace ArbeitszeitBericht.Views
             if (!_isDirty) return true;
 
             var window = Window.GetWindow(this);
-            var result = MessageBox.Show(
+            var result = CustomMessageBox.Show(
                 window,
                 $"Möchten Sie die Änderungen für {_viewModel.CurrentDate:dd.MM.yyyy} speichern?",
                 "Ungespeicherte Änderungen",
@@ -367,12 +372,45 @@ namespace ArbeitszeitBericht.Views
             return false;
         }
 
+        private static TimeSpan RoundTimeSpan(TimeSpan ts)
+        {
+            int roundMinutes = Properties.Settings.Default.TimeRoundingMinutes;
+            if (roundMinutes <= 1) return ts;
+
+            double totalMinutes = ts.TotalMinutes;
+            double roundedMinutes = Math.Round(totalMinutes / roundMinutes, MidpointRounding.AwayFromZero) * roundMinutes;
+            int roundedTotal = (int)roundedMinutes;
+            int hours = (roundedTotal / 60) % 24;
+            int minutes = roundedTotal % 60;
+            return new TimeSpan(hours, minutes, 0);
+        }
+
+        private string GetDefaultProjectForNewRow(TimeEntryItem? precedingItem = null)
+        {
+            string mode = Properties.Settings.Default.DefaultProjectMode ?? "None";
+            if (string.Equals(mode, "LastUsed", StringComparison.OrdinalIgnoreCase))
+            {
+                if (precedingItem != null && !string.IsNullOrWhiteSpace(precedingItem.Project))
+                {
+                    return precedingItem.Project;
+                }
+                var lastWithProject = TimelineItems.LastOrDefault(i => !string.IsNullOrWhiteSpace(i.Project));
+                if (lastWithProject != null) return lastWithProject.Project;
+            }
+            else if (string.Equals(mode, "Custom", StringComparison.OrdinalIgnoreCase))
+            {
+                return Properties.Settings.Default.DefaultCustomProject ?? "Allgemein";
+            }
+            return string.Empty;
+        }
+
         private void TimeTextBox_LostFocus(object sender, RoutedEventArgs e)
         {
             if (sender is TextBox textBox && textBox.DataContext is TimeEntryItem item)
             {
                 if (TimeEntryItem.TryParseTime(item.Time, out var ts))
                 {
+                    ts = RoundTimeSpan(ts);
                     item.Time = ts.ToString(@"hh\:mm");
                 }
             }
@@ -517,7 +555,7 @@ namespace ArbeitszeitBericht.Views
                 int index = TimelineItems.IndexOf(item);
                 if (index >= 0)
                 {
-                    var newItem = new TimeEntryItem { Time = string.Empty, Project = string.Empty };
+                    var newItem = new TimeEntryItem { Time = string.Empty, Project = GetDefaultProjectForNewRow(item) };
                     newItem.PropertyChanged += TimelineItem_PropertyChanged;
                     TimelineItems.Insert(index + 1, newItem);
 
@@ -560,17 +598,18 @@ namespace ArbeitszeitBericht.Views
         private void AddNewEntryAndFocus()
         {
             string initialTime = string.Empty;
+            TimeEntryItem? lastItem = null;
 
             if (TimelineItems.Count > 0)
             {
-                var lastItem = TimelineItems[^1];
+                lastItem = TimelineItems[^1];
                 if (TimeEntryItem.TryParseTime(lastItem.Time, out var ts))
                 {
                     initialTime = ts.ToString(@"hh\:mm");
                 }
             }
 
-            var newItem = new TimeEntryItem { Time = initialTime, Project = string.Empty };
+            var newItem = new TimeEntryItem { Time = initialTime, Project = GetDefaultProjectForNewRow(lastItem) };
             newItem.PropertyChanged += TimelineItem_PropertyChanged;
             TimelineItems.Add(newItem);
 

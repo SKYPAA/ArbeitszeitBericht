@@ -20,7 +20,7 @@
             <StackPanel>
                 <TextBlock Text="Abwesenheit &amp; Kalender" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
                 <TextBlock Text="Wählen Sie einen Abwesenheitstyp und markieren Sie den Zeitraum direkt im Kalender." 
-                           FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12"/>
+                           FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
 
                 <!-- Category Action Palette (Sliding Segmented Slider) -->
                 <Border x:Name="BorderCategoryPillTrack" Padding="3" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,5" HorizontalAlignment="Left">
@@ -178,7 +178,9 @@
                     <local:CustomMonthCalendar x:Name="CustomCalendar" Grid.Row="0"
                                                 DayDetails="{Binding DayDurations, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 SelectedRangeChanged="CustomCalendar_SelectedRangeChanged"
-                                                DisplayDateChanged="CustomCalendar_DisplayDateChanged"/>
+                                                DisplayDateChanged="CustomCalendar_DisplayDateChanged"
+                                                DayOpenInEditorRequested="CustomCalendar_DayOpenInEditorRequested"
+                                                DayRemoveAbsenceRequested="CustomCalendar_DayRemoveAbsenceRequested"/>
 
                     <!-- Legend Footer -->
                     <WrapPanel Grid.Row="1" Margin="0,8,0,0" HorizontalAlignment="Center">
@@ -353,21 +355,7 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- Bottom Action Bar -->
-        <Border Grid.Row="2" Padding="15" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,11,0">
-            <DockPanel>
-                <Border x:Name="BorderSuccessBadge" Padding="8,4" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1" CornerRadius="4" Visibility="Collapsed" VerticalAlignment="Center">
-                    <TextBlock x:Name="TextSuccessMessage" Text="✓ Abwesenheit erfolgreich gespeichert!" Foreground="{DynamicResource SuccessBrush}" FontWeight="SemiBold" FontSize="12"/>
-                </Border>
-
-                <TextBlock x:Name="TextNotice" Text="Bestehende Einträge an den gewählten Arbeitstagen werden überschrieben." 
-                           VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" Margin="10,0,0,0"/>
-
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right">
-                    <Button x:Name="ButtonSave" Content="Abwesenheit eintragen" Width="170" Style="{StaticResource PrimaryButton}" 
-                            FontWeight="SemiBold" Click="ButtonSave_Click"/>
-                </StackPanel>
-            </DockPanel>
-        </Border>
+        <!-- Action Footer Bar (unified Save-button template used across the app) -->
+        <local:SaveActionBar x:Name="SaveBar" Grid.Row="2" SaveButtonText="Abwesenheit eintragen" SaveButtonMinWidth="170" CornerRadius="0,0,11,0" SaveClick="ButtonSave_Click"/>
     </Grid>
 </UserControl>

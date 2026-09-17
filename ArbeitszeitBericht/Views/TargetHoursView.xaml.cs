@@ -1,10 +1,8 @@
-using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Threading;
 using ArbeitszeitBericht.Helpers;
 using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
@@ -15,7 +13,6 @@ namespace ArbeitszeitBericht.Views
     public partial class TargetHoursView : UserControl
     {
         private string _directoryPath = string.Empty;
-        private DispatcherTimer? _statusTimer;
         private bool _isUpdating = false;
 
         public event EventHandler? TargetHoursSaved;
@@ -237,7 +234,7 @@ namespace ArbeitszeitBericht.Views
                 !TryParse(TxtSun.Text, out double sun) ||
                 !TryParse(TxtInitialOvertime.Text, out double initOvertime))
             {
-                MessageBox.Show(Window.GetWindow(this), "Bitte geben Sie gültige Zahlenwerte ein.", "Ungültige Eingabe", MessageBoxButton.OK, MessageBoxImage.Warning);
+                CustomMessageBox.Show(Window.GetWindow(this), "Bitte geben Sie gültige Zahlenwerte ein.", "Ungültige Eingabe", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
 
@@ -254,13 +251,13 @@ namespace ArbeitszeitBericht.Views
             {
                 DatabaseService.SaveTargetHoursConfig(_directoryPath, Config);
                 Log.Information($"Sollzeiten-Konfiguration für '{_directoryPath}' erfolgreich gespeichert.");
-                ShowStatusMessage("✓ Sollzeiten erfolgreich gespeichert.");
+                ToastService.Success("Sollzeiten erfolgreich gespeichert.");
                 TargetHoursSaved?.Invoke(this, EventArgs.Empty);
                 return true;
             }
             catch (Exception ex)
             {
-                MessageBox.Show(Window.GetWindow(this), $"Fehler beim Speichern der Sollzeiten:\n{ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+                CustomMessageBox.Show(Window.GetWindow(this), $"Fehler beim Speichern der Sollzeiten:\n{ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
             }
         }
@@ -273,24 +270,6 @@ namespace ArbeitszeitBericht.Views
         private static bool TryParse(string input, out double value)
         {
             return double.TryParse(input.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out value);
-        }
-
-        private void ShowStatusMessage(string message)
-        {
-            TextBlockStatus.Text = message;
-
-            if (_statusTimer == null)
-            {
-                _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-                _statusTimer.Tick += (s, ev) =>
-                {
-                    _statusTimer.Stop();
-                    TextBlockStatus.Text = string.Empty;
-                };
-            }
-
-            _statusTimer.Stop();
-            _statusTimer.Start();
         }
 
         private void Slider_DragStarted(object sender, DragStartedEventArgs e)

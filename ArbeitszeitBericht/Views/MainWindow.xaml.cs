@@ -1,16 +1,15 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Runtime.InteropServices;
 
 using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
@@ -87,12 +86,280 @@ namespace ArbeitszeitBericht.Views
       DataContext = this;
       EditorTabsItemsControl.ItemsSource = EditorTabs;
       SizeChanged += MainWindow_SizeChanged;
+      Loaded += MainWindow_Loaded;
+      StateChanged += MainWindow_StateChanged;
+      ToastService.OnShowToast += ToastService_OnShowToast;
       Init();
+    }
+
+    #region Corner radius (flatten when maximized or snapped/paired)
+
+    // Bindable from XAML (RelativeSource AncestorType=Window) so every Border that mirrors the
+    // outer window shape - the root chrome, the title bar's top corners, the sidebar's bottom
+    // corner, etc. - can flatten itself in lockstep instead of drifting out of sync.
+    public static readonly DependencyProperty IsChromeFlattenedProperty =
+        DependencyProperty.Register(nameof(IsChromeFlattened), typeof(bool), typeof(MainWindow), new PropertyMetadata(false));
+
+    public bool IsChromeFlattened
+    {
+      get => (bool)GetValue(IsChromeFlattenedProperty);
+      set => SetValue(IsChromeFlattenedProperty, value);
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+      base.OnSourceInitialized(e);
+
+      if (PresentationSource.FromVisual(this) is HwndSource hwndSource)
+      {
+        hwndSource.AddHook(WndProc);
+      }
+
+      UpdateWindowCornerRadius();
+    }
+
+    private void MainWindow_StateChanged(object? sender, EventArgs e)
+    {
+      UpdateWindowCornerRadius();
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+      const int WM_GETMINMAXINFO = 0x0024;
+      const int WM_WINDOWPOSCHANGED = 0x0047;
+      const int WM_DPICHANGED = 0x02E0;
+
+      if (msg == WM_GETMINMAXINFO)
+      {
+        // Because this window uses WindowStyle="None" + AllowsTransparency="True" with
+        // WindowChrome instead of the native frame, Windows has no border metrics to fall
+        // back on when maximizing: left unhandled, it maximizes the window to the full
+        // monitor bounds (including the area under the taskbar and, on multi-monitor setups,
+        // past the actual screen edges), so content gets clipped on every side. Handling
+        // WM_GETMINMAXINFO ourselves and constraining the maximized size/position to the
+        // correct monitor's work area is the standard fix for borderless WindowChrome windows.
+        ApplyWorkAreaToMinMaxInfo(hwnd, lParam);
+        handled = true;
+      }
+      else if (msg == WM_WINDOWPOSCHANGED || msg == WM_DPICHANGED)
+      {
+        // Runs on move/resize (including Aero Snap / Snap Layouts), so it catches
+        // the window being paired to a screen edge without needing a state change.
+        UpdateWindowCornerRadius();
+      }
+
+      return IntPtr.Zero;
+    }
+
+    private void ApplyWorkAreaToMinMaxInfo(IntPtr hwnd, IntPtr lParam)
+    {
+      IntPtr monitor = NativeMethods.MonitorFromWindow(hwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
+      if (monitor == IntPtr.Zero)
+      {
+        return;
+      }
+
+      var monitorInfo = NativeMethods.MONITORINFO.Create();
+      if (!NativeMethods.GetMonitorInfo(monitor, ref monitorInfo))
+      {
+        return;
+      }
+
+      NativeMethods.RECT workArea = monitorInfo.rcWorkArea;
+      NativeMethods.RECT monitorArea = monitorInfo.rcMonitor;
+
+      var mmi = (NativeMethods.MINMAXINFO)Marshal.PtrToStructure(lParam, typeof(NativeMethods.MINMAXINFO))!;
+
+      // ptMaxPosition/ptMaxSize are relative to the monitor's own origin, not the virtual
+      // desktop, so offset by how far the work area is inset from the monitor's edges
+      // (this is what excludes the taskbar and any other docked bars).
+      mmi.ptMaxPosition.X = workArea.Left - monitorArea.Left;
+      mmi.ptMaxPosition.Y = workArea.Top - monitorArea.Top;
+      mmi.ptMaxSize.X = workArea.Right - workArea.Left;
+      mmi.ptMaxSize.Y = workArea.Bottom - workArea.Top;
+
+      // Handling WM_GETMINMAXINFO ourselves replaces WPF's own default handling of this
+      // message, which is what normally enforces Window.MinWidth/MinHeight/MaxWidth/MaxHeight
+      // (declared on this window as MinHeight="550" MinWidth="600"). Without reapplying them
+      // here too, the window could be resized to any size - including down to nothing - since
+      // nothing else clamps it once we take over this message. Values are in device-independent
+      // units, so convert to physical pixels using this window's current DPI scale.
+      double dpiScaleX = 1.0;
+      double dpiScaleY = 1.0;
+      if (PresentationSource.FromVisual(this) is HwndSource source && source.CompositionTarget != null)
+      {
+        dpiScaleX = source.CompositionTarget.TransformToDevice.M11;
+        dpiScaleY = source.CompositionTarget.TransformToDevice.M22;
+      }
+
+      if (MinWidth > 0 && !double.IsNaN(MinWidth))
+      {
+        mmi.ptMinTrackSize.X = (int)Math.Ceiling(MinWidth * dpiScaleX);
+      }
+
+      if (MinHeight > 0 && !double.IsNaN(MinHeight))
+      {
+        mmi.ptMinTrackSize.Y = (int)Math.Ceiling(MinHeight * dpiScaleY);
+      }
+
+      if (!double.IsNaN(MaxWidth) && !double.IsPositiveInfinity(MaxWidth))
+      {
+        mmi.ptMaxTrackSize.X = (int)Math.Floor(MaxWidth * dpiScaleX);
+      }
+
+      if (!double.IsNaN(MaxHeight) && !double.IsPositiveInfinity(MaxHeight))
+      {
+        mmi.ptMaxTrackSize.Y = (int)Math.Floor(MaxHeight * dpiScaleY);
+      }
+
+      Marshal.StructureToPtr(mmi, lParam, true);
+    }
+
+    private void UpdateWindowCornerRadius()
+    {
+      // Drives IsChromeFlattened, which every corner-rounded Border that touches the outer
+      // window edge (RootBorder, the title bar's Border, the sidebar's Border, ...) reacts to
+      // via a Style DataTrigger, so they all flatten/round together.
+      IsChromeFlattened = WindowState == WindowState.Maximized || IsWindowSnappedToEdge();
+    }
+
+    /// <summary>
+    /// Detects whether the window is currently docked to a screen edge (classic Aero Snap,
+    /// Windows 11 Snap Layouts, or otherwise "paired" with another window in a window group).
+    /// Windows does not expose this as a flag, so we approximate it by comparing the window's
+    /// bounds to the monitor's work area: a snapped window is flush with the work area along
+    /// one full dimension (its full height for a left/right snap, its full width for a top/bottom
+    /// snap) and additionally touches at least one more edge.
+    /// </summary>
+    private bool IsWindowSnappedToEdge()
+    {
+      if (WindowState != WindowState.Normal)
+      {
+        return false;
+      }
+
+      IntPtr hwnd = new WindowInteropHelper(this).Handle;
+      if (hwnd == IntPtr.Zero)
+      {
+        return false;
+      }
+
+      if (!NativeMethods.GetWindowRect(hwnd, out NativeMethods.RECT windowRect))
+      {
+        return false;
+      }
+
+      IntPtr monitor = NativeMethods.MonitorFromWindow(hwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
+      if (monitor == IntPtr.Zero)
+      {
+        return false;
+      }
+
+      var monitorInfo = NativeMethods.MONITORINFO.Create();
+      if (!NativeMethods.GetMonitorInfo(monitor, ref monitorInfo))
+      {
+        return false;
+      }
+
+      const int tolerance = 4; // px slack for resize-border/rounding differences
+      NativeMethods.RECT workArea = monitorInfo.rcWorkArea;
+
+      bool touchesLeft = Math.Abs(windowRect.Left - workArea.Left) <= tolerance;
+      bool touchesTop = Math.Abs(windowRect.Top - workArea.Top) <= tolerance;
+      bool touchesRight = Math.Abs(windowRect.Right - workArea.Right) <= tolerance;
+      bool touchesBottom = Math.Abs(windowRect.Bottom - workArea.Bottom) <= tolerance;
+
+      bool spansFullHeight = touchesTop && touchesBottom;
+      bool spansFullWidth = touchesLeft && touchesRight;
+
+      // Left/right half-snap: full height, flush with left or right edge.
+      // Top/bottom half-snap: full width, flush with top or bottom edge.
+      // Quarter/third snap (Snap Layouts): touches at least two edges (e.g. top+left).
+      int touchCount = (touchesLeft ? 1 : 0) + (touchesTop ? 1 : 0) + (touchesRight ? 1 : 0) + (touchesBottom ? 1 : 0);
+
+      return (spansFullHeight && (touchesLeft || touchesRight))
+          || (spansFullWidth && (touchesTop || touchesBottom))
+          || touchCount >= 2;
+    }
+
+    private static class NativeMethods
+    {
+      public const uint MONITOR_DEFAULTTONEAREST = 2;
+
+      [StructLayout(LayoutKind.Sequential)]
+      public struct RECT
+      {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+      }
+
+      [StructLayout(LayoutKind.Sequential)]
+      public struct POINT
+      {
+        public int X;
+        public int Y;
+      }
+
+      [StructLayout(LayoutKind.Sequential)]
+      public struct MINMAXINFO
+      {
+        public POINT ptReserved;
+        public POINT ptMaxSize;
+        public POINT ptMaxPosition;
+        public POINT ptMinTrackSize;
+        public POINT ptMaxTrackSize;
+      }
+
+      [StructLayout(LayoutKind.Sequential)]
+      public struct MONITORINFO
+      {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWorkArea;
+        public uint dwFlags;
+
+        public static MONITORINFO Create()
+        {
+          return new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+        }
+      }
+
+      [DllImport("user32.dll")]
+      public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+      [DllImport("user32.dll")]
+      public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+      [DllImport("user32.dll", CharSet = CharSet.Auto)]
+      public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+    }
+
+    #endregion
+
+    private void ToastService_OnShowToast(string message, ToastType type, int durationMs)
+    {
+      Dispatcher.Invoke(() =>
+      {
+        ToastControl?.ShowToast(message, type, durationMs);
+      });
+    }
+
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+      UpdateNavSlidingIndicatorForCurrentView(animate: false);
     }
 
     private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
     {
       IsSidebarCollapsed = ActualWidth < 850;
+      UpdateNavSlidingIndicatorForCurrentView(animate: false);
+    }
+
+    private void PanelNavContainer_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+      UpdateNavSlidingIndicatorForCurrentView(animate: false);
     }
 
     private void Init()
@@ -101,10 +368,12 @@ namespace ArbeitszeitBericht.Views
       Log.Information("Anwendung gestartet.");
 
       ComboBoxPresets.ItemsSource = DatePreset.Presets;
-      var tagPreset = DatePreset.Presets.FirstOrDefault(p => p.Name == "Tag");
-      if (tagPreset != null)
+      string startupPresetName = Properties.Settings.Default.DefaultTimeframePreset;
+      var defaultPreset = DatePreset.Presets.FirstOrDefault(p => string.Equals(p.Name, startupPresetName, StringComparison.OrdinalIgnoreCase))
+                          ?? DatePreset.Presets.FirstOrDefault(p => p.Name == "Tag");
+      if (defaultPreset != null)
       {
-        ComboBoxPresets.SelectedItem = tagPreset;
+        ComboBoxPresets.SelectedItem = defaultPreset;
       }
       else
       {
@@ -210,7 +479,7 @@ namespace ArbeitszeitBericht.Views
       {
         TextEditStatCards.Text = "Karten anpassen";
         IconEditStatCards.Data = Geometry.Parse("M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.68 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z");
-        ButtonEditStatCards.ClearValue(Button.StyleProperty);
+        ButtonEditStatCards.ClearValue(StyleProperty);
         if (!_hasWorkedSummaryData)
         {
           SummaryPlaceholder.Visibility = Visibility.Visible;
@@ -314,6 +583,7 @@ namespace ArbeitszeitBericht.Views
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
+      UpdateNavSlidingIndicator(NavButtonDashboard, animate: true);
     }
 
     public void SelectAbsenceView()
@@ -328,6 +598,7 @@ namespace ArbeitszeitBericht.Views
       EditorHostGrid.Visibility = Visibility.Collapsed;
 
       AbsenceCtrl.InitializeData(TextBoxDataPath.Text);
+      UpdateNavSlidingIndicator(NavButtonAbsence, animate: true);
     }
 
     public void SelectProjectsView()
@@ -342,6 +613,7 @@ namespace ArbeitszeitBericht.Views
       EditorHostGrid.Visibility = Visibility.Collapsed;
 
       ProjectsCtrl.InitializeData(TextBoxDataPath.Text);
+      UpdateNavSlidingIndicator(NavButtonProjects, animate: true);
     }
 
     public void SelectTargetHoursView()
@@ -356,6 +628,7 @@ namespace ArbeitszeitBericht.Views
       EditorHostGrid.Visibility = Visibility.Collapsed;
 
       TargetHoursCtrl.InitializeData(TextBoxDataPath.Text);
+      UpdateNavSlidingIndicator(NavButtonTargetHours, animate: true);
     }
 
     public void SelectSettingsView()
@@ -372,6 +645,162 @@ namespace ArbeitszeitBericht.Views
         SettingsCtrl.UpdateSettingsUI();
       }
       EditorHostGrid.Visibility = Visibility.Collapsed;
+      UpdateNavSlidingIndicator(null, animate: true);
+    }
+
+    private void UpdateNavSlidingIndicatorForCurrentView(bool animate = false)
+    {
+      if (ActiveNavView == "Editor")
+      {
+        var selectedTab = EditorTabs.FirstOrDefault(t => t.IsSelected);
+        if (selectedTab != null)
+        {
+          UpdateNavSlidingIndicatorForEditorTab(selectedTab, animate: animate);
+          return;
+        }
+      }
+
+      Button? target = ActiveNavView switch
+      {
+        "Dashboard" => NavButtonDashboard,
+        "Absence" => NavButtonAbsence,
+        "Projects" => NavButtonProjects,
+        "TargetHours" => NavButtonTargetHours,
+        _ => null
+      };
+
+      UpdateNavSlidingIndicator(target, animate);
+    }
+
+    private void UpdateNavSlidingIndicatorForEditorTab(EditorTabItem tab, bool animate = true, Button? targetButton = null)
+    {
+      Button? resolvedBtn = targetButton;
+      if (resolvedBtn == null && EditorTabsItemsControl != null)
+      {
+        var container = EditorTabsItemsControl.ItemContainerGenerator.ContainerFromItem(tab) as FrameworkElement;
+        if (container != null)
+        {
+          resolvedBtn = container as Button ?? FindVisualChild<Button>(container);
+        }
+        if (resolvedBtn == null)
+        {
+          resolvedBtn = FindVisualChildMatching<Button>(EditorTabsItemsControl, b => ReferenceEquals(b.Tag, tab) || ReferenceEquals(b.DataContext, tab));
+        }
+      }
+
+      if (resolvedBtn != null && resolvedBtn.ActualWidth > 0 && resolvedBtn.ActualHeight > 0)
+      {
+        UpdateNavSlidingIndicator(resolvedBtn, animate);
+      }
+      else
+      {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+          if (EditorTabsItemsControl == null || GridNavContainer == null) return;
+          if (ActiveNavView != "Editor") return;
+
+          Button? btn = targetButton;
+          if (btn == null)
+          {
+            var container = EditorTabsItemsControl.ItemContainerGenerator.ContainerFromItem(tab) as FrameworkElement;
+            if (container != null)
+            {
+              btn = container as Button ?? FindVisualChild<Button>(container);
+            }
+            if (btn == null)
+            {
+              btn = FindVisualChildMatching<Button>(EditorTabsItemsControl, b => ReferenceEquals(b.Tag, tab) || ReferenceEquals(b.DataContext, tab));
+            }
+          }
+
+          if (btn != null)
+          {
+            UpdateNavSlidingIndicator(btn, animate);
+          }
+        }), System.Windows.Threading.DispatcherPriority.Loaded);
+      }
+    }
+
+    private void UpdateNavSlidingIndicator(Button? targetButton, bool animate = true)
+    {
+      if (NavSlidingIndicator == null || GridNavContainer == null) return;
+
+      if (targetButton == null)
+      {
+        if (animate && IsLoaded)
+        {
+          var fadeOut = new DoubleAnimation(NavSlidingIndicator.Opacity, 0, TimeSpan.FromMilliseconds(180))
+          {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+          };
+          fadeOut.Completed += (s, e) =>
+          {
+            if (ActiveNavView != "Dashboard" && ActiveNavView != "Absence" && ActiveNavView != "Projects" && ActiveNavView != "TargetHours" && ActiveNavView != "Editor")
+            {
+              NavSlidingIndicator.Visibility = Visibility.Collapsed;
+            }
+          };
+          NavSlidingIndicator.BeginAnimation(OpacityProperty, fadeOut);
+        }
+        else
+        {
+          NavSlidingIndicator.BeginAnimation(OpacityProperty, null);
+          NavSlidingIndicator.Opacity = 0;
+          NavSlidingIndicator.Visibility = Visibility.Collapsed;
+        }
+        return;
+      }
+
+      NavSlidingIndicator.Visibility = Visibility.Visible;
+      GridNavContainer.UpdateLayout();
+
+      try
+      {
+        GeneralTransform transform = targetButton.TransformToAncestor(GridNavContainer);
+        Point pos = transform.Transform(new Point(0, 0));
+        double width = targetButton.ActualWidth;
+        double height = targetButton.ActualHeight;
+
+        if (width <= 0 || height <= 0) return;
+
+        NavSlidingIndicator.BorderBrush = (Brush)FindResource("PrimaryBrush");
+
+        if (animate && IsLoaded)
+        {
+          var duration = TimeSpan.FromMilliseconds(220);
+          var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+          var animX = new DoubleAnimation(NavIndicatorTransform.X, pos.X, duration) { EasingFunction = easing };
+          var animY = new DoubleAnimation(NavIndicatorTransform.Y, pos.Y, duration) { EasingFunction = easing };
+          var animWidth = new DoubleAnimation(NavSlidingIndicator.Width, width, duration) { EasingFunction = easing };
+          var animHeight = new DoubleAnimation(NavSlidingIndicator.Height, height, duration) { EasingFunction = easing };
+          var animOpacity = new DoubleAnimation(NavSlidingIndicator.Opacity, 1.0, duration) { EasingFunction = easing };
+
+          NavIndicatorTransform.BeginAnimation(TranslateTransform.XProperty, animX);
+          NavIndicatorTransform.BeginAnimation(TranslateTransform.YProperty, animY);
+          NavSlidingIndicator.BeginAnimation(WidthProperty, animWidth);
+          NavSlidingIndicator.BeginAnimation(HeightProperty, animHeight);
+          NavSlidingIndicator.BeginAnimation(OpacityProperty, animOpacity);
+        }
+        else
+        {
+          NavIndicatorTransform.BeginAnimation(TranslateTransform.XProperty, null);
+          NavIndicatorTransform.BeginAnimation(TranslateTransform.YProperty, null);
+          NavSlidingIndicator.BeginAnimation(WidthProperty, null);
+          NavSlidingIndicator.BeginAnimation(HeightProperty, null);
+          NavSlidingIndicator.BeginAnimation(OpacityProperty, null);
+
+          NavIndicatorTransform.X = pos.X;
+          NavIndicatorTransform.Y = pos.Y;
+          NavSlidingIndicator.Width = width;
+          NavSlidingIndicator.Height = height;
+          NavSlidingIndicator.Opacity = 1.0;
+        }
+      }
+      catch (Exception ex)
+      {
+        Log.Warning($"Fehler beim Animieren des Navigations-Indikators: {ex.Message}");
+      }
     }
 
     private void NavButtonDashboard_Click(object sender, RoutedEventArgs e)
@@ -498,7 +927,7 @@ namespace ArbeitszeitBericht.Views
       {
         if (selectTab)
         {
-          MessageBox.Show(this, "Ungültiger Dateipfad. Bitte wählen Sie zuerst einen gültigen Ordner aus.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Warning);
+          CustomMessageBox.Show(this, "Ungültiger Dateipfad. Bitte wählen Sie zuerst einen gültigen Ordner aus.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         return;
       }
@@ -534,7 +963,15 @@ namespace ArbeitszeitBericht.Views
       }
     }
 
-    public void SelectTab(EditorTabItem? tab)
+    public void OpenProjectEditorAndSelect(string projectName)
+    {
+      if (string.IsNullOrWhiteSpace(projectName) || projectName == "Gesamt") return;
+
+      SelectProjectsView();
+      ProjectsCtrl.SelectAndFocusProject(projectName);
+    }
+
+    public void SelectTab(EditorTabItem? tab, Button? targetButton = null)
     {
       if (tab == null) return;
 
@@ -551,6 +988,7 @@ namespace ArbeitszeitBericht.Views
       EditorHostGrid.Children.Clear();
       EditorHostGrid.Children.Add(tab.Control);
       EditorHostGrid.Visibility = Visibility.Visible;
+      UpdateNavSlidingIndicatorForEditorTab(tab, animate: true, targetButton: targetButton);
     }
 
     public void CloseTab(EditorTabItem tab)
@@ -578,6 +1016,46 @@ namespace ArbeitszeitBericht.Views
           SelectDashboardView();
         }
       }
+      else
+      {
+        UpdateNavSlidingIndicatorForCurrentView(animate: false);
+      }
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+      for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+      {
+        DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+        if (child is T typedChild)
+        {
+          return typedChild;
+        }
+        T? childOfChild = FindVisualChild<T>(child);
+        if (childOfChild != null)
+        {
+          return childOfChild;
+        }
+      }
+      return null;
+    }
+
+    private static T? FindVisualChildMatching<T>(DependencyObject parent, Func<T, bool> predicate) where T : DependencyObject
+    {
+      for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+      {
+        DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+        if (child is T typedChild && predicate(typedChild))
+        {
+          return typedChild;
+        }
+        T? childOfChild = FindVisualChildMatching<T>(child, predicate);
+        if (childOfChild != null)
+        {
+          return childOfChild;
+        }
+      }
+      return null;
     }
 
     private void DeselectAllTabs()
@@ -592,7 +1070,7 @@ namespace ArbeitszeitBericht.Views
     {
       if (sender is Button btn && btn.Tag is EditorTabItem tab)
       {
-        SelectTab(tab);
+        SelectTab(tab, btn);
       }
     }
 
@@ -721,7 +1199,7 @@ namespace ArbeitszeitBericht.Views
       else if (RadioPresetWoche?.IsChecked == true || (fromDate.DayOfWeek == DayOfWeek.Monday && toDate == fromDate.AddDays(6)))
       {
         TextPeriodTitle.FontSize = 13;
-        int kw = System.Globalization.ISOWeek.GetWeekOfYear(fromDate);
+        int kw = ISOWeek.GetWeekOfYear(fromDate);
         TextPeriodTitle.Text = $"{fromDate.Year} KW {kw}";
       }
       else if (RadioPresetMonat?.IsChecked == true || (fromDate.Day == 1 && toDate == fromDate.AddMonths(1).AddDays(-1)))
@@ -849,6 +1327,15 @@ namespace ArbeitszeitBericht.Views
       TriggerAutoRefresh();
     }
 
+    private void SettingsCtrl_HeatMapConfigChanged(object? sender, EventArgs e)
+    {
+      if (AbsenceCtrl != null && MainViewModel.DirectoryExists(TextBoxDataPath.Text))
+      {
+        AbsenceCtrl.InitializeData(TextBoxDataPath.Text);
+      }
+      TriggerAutoRefresh();
+    }
+
     private void TextBoxDataPath_TextChanged(object sender, TextChangedEventArgs e)
     {
       if (OverviewsCtrl != null)
@@ -872,7 +1359,7 @@ namespace ArbeitszeitBericht.Views
     private void TriggerAutoRefresh()
     {
       string path = TextBoxDataPath.Text;
-      bool hasValidDb = !string.IsNullOrWhiteSpace(path) && System.IO.File.Exists(path);
+      bool hasValidDb = !string.IsNullOrWhiteSpace(path) && File.Exists(path);
 
       if (BannerNoDatabase != null)
       {
@@ -886,6 +1373,7 @@ namespace ArbeitszeitBericht.Views
         return;
       }
 
+      DatabaseService.InitializeDatabase(path);
       FileService.MigrateToSqlite(path);
       ReadDataFromDateRange(path);
       UpdateDbChipVisuals(path);
@@ -898,7 +1386,7 @@ namespace ArbeitszeitBericht.Views
     {
       if (TextDbName != null)
       {
-        string filename = System.IO.Path.GetFileName(path);
+        string filename = Path.GetFileName(path);
         TextDbName.Text = string.IsNullOrEmpty(filename) ? "Keine Datenbank" : filename;
       }
       if (ButtonDbChip != null)
@@ -916,7 +1404,7 @@ namespace ArbeitszeitBericht.Views
 
       if (fromDate > toDate)
       {
-        MessageBox.Show("Das Startdatum muss vor dem Enddatum liegen.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+        CustomMessageBox.Show("Das Startdatum muss vor dem Enddatum liegen.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
         return;
       }
 
@@ -967,7 +1455,21 @@ namespace ArbeitszeitBericht.Views
         string totalBalanceFormatted = MainViewModel.FormatTimeSpan(summary.TotalOvertimeBalance);
         string sign = summary.TotalOvertimeBalance > TimeSpan.Zero ? "+" : "";
         CardOvertime.Value = $"{sign}{totalBalanceFormatted} h";
-        CardOvertime.Subtitle = $"Soll: {MainViewModel.FormatTimeSpan(summary.TotalTargetDuration)} h";
+
+        bool isOvertimeWarningEnabled = Properties.Settings.Default.EnableOvertimeWarning;
+        double warningThreshold = Properties.Settings.Default.OvertimeWarningHours;
+        bool isWarningExceeded = isOvertimeWarningEnabled && summary.TotalOvertimeBalance.TotalHours >= warningThreshold;
+
+        if (isWarningExceeded)
+        {
+          CardOvertime.Subtitle = $"⚠️ Soll: {MainViewModel.FormatTimeSpan(summary.TotalTargetDuration)} h (>{warningThreshold:0}h Saldo)";
+          CardOvertime.ToolTip = $"Warnung: Ihr Überstundensaldo ({sign}{totalBalanceFormatted} h) überschreitet die Warnschwelle von {warningThreshold:0} Stunden.";
+        }
+        else
+        {
+          CardOvertime.Subtitle = $"Soll: {MainViewModel.FormatTimeSpan(summary.TotalTargetDuration)} h";
+          CardOvertime.ToolTip = null;
+        }
 
         CardOvertime.AccentBrush = summary.TotalOvertimeBalance >= TimeSpan.Zero
             ? (Brush)FindResource("SummaryPositiveBrush")
@@ -990,6 +1492,7 @@ namespace ArbeitszeitBericht.Views
 
     private void Window_Closing(object sender, CancelEventArgs e)
     {
+      ToastService.OnShowToast -= ToastService_OnShowToast;
       Log.Information("Anwendung beendet.");
     }
   }

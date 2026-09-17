@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
@@ -49,7 +47,7 @@ namespace ArbeitszeitBericht.Converters
             for (int i = 1; i < values.Length; i++)
             {
                 var val = values[i];
-                if (val is Dictionary<DateTime, ArbeitszeitBericht.Models.DayDetails> dayDetailsDict)
+                if (val is Dictionary<DateTime, Models.DayDetails> dayDetailsDict)
                 {
                     if (dayDetailsDict.TryGetValue(date.Date, out var details))
                     {
@@ -87,9 +85,9 @@ namespace ArbeitszeitBericht.Converters
                     _ => string.Empty
                 };
 
-                if (!string.IsNullOrEmpty(resourceKey) && System.Windows.Application.Current != null)
+                if (!string.IsNullOrEmpty(resourceKey) && Application.Current != null)
                 {
-                    if (System.Windows.Application.Current.TryFindResource(resourceKey) is Brush absenceBrush)
+                    if (Application.Current.TryFindResource(resourceKey) is Brush absenceBrush)
                     {
                         return absenceBrush;
                     }
@@ -97,52 +95,76 @@ namespace ArbeitszeitBericht.Converters
             }
 
             double hours = duration.TotalHours;
-            return GetBrushForHours(hours);
+            double targetHours = 8.0;
+
+            for (int i = 1; i < values.Length; i++)
+            {
+                if (values[i] is Dictionary<DateTime, Models.DayDetails> dayDetailsDict)
+                {
+                    if (dayDetailsDict.TryGetValue(date.Date, out var details))
+                    {
+                        targetHours = details.TargetHours;
+                        break;
+                    }
+                }
+            }
+
+            return GetBrushForHours(hours, targetHours);
         }
 
         /// <summary>
-        /// Calculates the heat map SolidColorBrush for a given duration in hours.
+        /// Calculates the heat map SolidColorBrush for a given duration in hours based on day target hours (Soll-Stunden).
         /// Rules:
-        ///   - 0 h ... 5 h           → Solid Red
-        ///   - 5 h ... &lt;8 h        → Linear gradient Red → Bright Yellow
-        ///   - 8 h (break)           → Jump to Green
-        ///   - 8 h ... 10 h          → Linear gradient Green → Cobalt Blue
-        ///   - &gt;= 10 h             → Solid Cobalt Blue
+        ///   - Everything below target hours  → Linear gradient Red → Bright Yellow proportional to hours / targetHours
+        ///   - At target hours or above       → Linear gradient Green → Cobalt Blue
         /// </summary>
-        public static SolidColorBrush GetBrushForHours(double hours)
+        public static SolidColorBrush GetBrushForHours(double hours, double targetHours = 8.0)
         {
-            Color low = Color.FromRgb(231, 76, 60);
-            Color medium = Color.FromRgb(255, 235, 59);
-            Color target = Color.FromRgb(46, 204, 113);
-            Color high = Color.FromRgb(41, 128, 185);
-
-            if (System.Windows.Application.Current != null)
+            // If customized HeatMapConfig is present, use its evaluated color
+            var config = Models.HeatMapConfig.Current;
+            if (config != null && config.Stops != null && config.Stops.Count >= 2)
             {
-                if (System.Windows.Application.Current.TryFindResource("HeatMapLowColor") is Color lowResource) low = lowResource;
-                if (System.Windows.Application.Current.TryFindResource("HeatMapMediumColor") is Color mediumResource) medium = mediumResource;
-                if (System.Windows.Application.Current.TryFindResource("HeatMapTargetColor") is Color targetResource) target = targetResource;
-                if (System.Windows.Application.Current.TryFindResource("HeatMapHighColor") is Color highResource) high = highResource;
+                Color evaluated = config.EvaluateColor(hours, targetHours);
+                return new SolidColorBrush(evaluated);
             }
 
-            // <= 5 h : solid Red
-            if (hours <= 5.0)
+            Color low = Color.FromRgb(231, 76, 60);       // Red (#E74C3C)
+            Color medium = Color.FromRgb(255, 235, 59);   // Yellow (#FFEB3B)
+            Color target = Color.FromRgb(46, 204, 113);   // Green (#2ECC71)
+            Color high = Color.FromRgb(41, 128, 185);     // Cobalt Blue (#2980B9)
+
+            if (Application.Current != null)
             {
-                return new SolidColorBrush(low);
+                if (Application.Current.TryFindResource("HeatMapLowColor") is Color lowResource) low = lowResource;
+                if (Application.Current.TryFindResource("HeatMapMediumColor") is Color mediumResource) medium = mediumResource;
+                if (Application.Current.TryFindResource("HeatMapTargetColor") is Color targetResource) target = targetResource;
+                if (Application.Current.TryFindResource("HeatMapHighColor") is Color highResource) high = highResource;
             }
 
-            // 5 h ... <8 h : linear gradient Red -> Bright Yellow
-            if (hours < 8.0)
+            if (targetHours <= 0)
             {
-                double t = (hours - 5.0) / 3.0;
+                if (hours <= 0) return new SolidColorBrush(Colors.Transparent);
+                double t0 = Math.Min(1.0, hours / 2.0);
+                return new SolidColorBrush(Color.FromRgb(
+                    (byte)(target.R + (high.R - target.R) * t0),
+                    (byte)(target.G + (high.G - target.G) * t0),
+                    (byte)(target.B + (high.B - target.B) * t0)));
+            }
+
+            if (hours < targetHours)
+            {
+                // Below target hours: Red -> Yellow gradient
+                double t = Math.Clamp(hours / targetHours, 0.0, 1.0);
                 return new SolidColorBrush(Color.FromRgb(
                     (byte)(low.R + (medium.R - low.R) * t),
                     (byte)(low.G + (medium.G - low.G) * t),
                     (byte)(low.B + (medium.B - low.B) * t)));
             }
-
-            // 8 h ... 10 h : linear gradient Green -> Cobalt Blue (break at 8 h)
+            else
             {
-                double t = Math.Min(1.0, (hours - 8.0) / 2.0);
+                // At or above target hours: Green -> Cobalt Blue gradient
+                double excess = hours - targetHours;
+                double t = Math.Min(1.0, excess / 2.0);
                 return new SolidColorBrush(Color.FromRgb(
                     (byte)(target.R + (high.R - target.R) * t),
                     (byte)(target.G + (high.G - target.G) * t),

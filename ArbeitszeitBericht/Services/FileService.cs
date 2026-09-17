@@ -4,8 +4,8 @@ namespace ArbeitszeitBericht.Services
   using System.IO;
   using System.Linq;
   using System.Collections.Generic;
-  using ArbeitszeitBericht.Helpers;
-  using ArbeitszeitBericht.Models;
+  using Helpers;
+  using Models;
   using Serilog;
 
   public class FileService

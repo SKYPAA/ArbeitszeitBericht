@@ -111,6 +111,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!-- Header -->
@@ -118,7 +119,7 @@
             <StackPanel>
                 <TextBlock Text="Soll-Arbeitszeiten &amp; Überstunden" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
                 <TextBlock Text="Konfigurieren Sie Ihre täglichen Soll-Arbeitszeiten (0 bis 10 Std.) interaktiv über die Regler oder Eingabefelder." 
-                           FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                           FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>
 
@@ -149,7 +150,7 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" x:Name="HeaderMon" Text="Montag" ToolTip="Montag" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
-                                <TextBox Grid.Row="1" x:Name="TxtMon" Height="28" Width="45" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                                <TextBox Grid.Row="1" x:Name="TxtMon" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
                                 <Slider Grid.Row="2" x:Name="SliderMon" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
                                 <TextBlock Grid.Row="3" x:Name="LblMon" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
                             </Grid>
@@ -165,7 +166,7 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" x:Name="HeaderTue" Text="Dienstag" ToolTip="Dienstag" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
-                                <TextBox Grid.Row="1" x:Name="TxtTue" Height="28" Width="45" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                                <TextBox Grid.Row="1" x:Name="TxtTue" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
                                 <Slider Grid.Row="2" x:Name="SliderTue" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
                                 <TextBlock Grid.Row="3" x:Name="LblTue" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
                             </Grid>
@@ -181,7 +182,7 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" x:Name="HeaderWed" Text="Mittwoch" ToolTip="Mittwoch" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
-                                <TextBox Grid.Row="1" x:Name="TxtWed" Height="28" Width="45" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                                <TextBox Grid.Row="1" x:Name="TxtWed" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
                                 <Slider Grid.Row="2" x:Name="SliderWed" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
                                 <TextBlock Grid.Row="3" x:Name="LblWed" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
                             </Grid>
@@ -197,7 +198,7 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" x:Name="HeaderThu" Text="Donnerstag" ToolTip="Donnerstag" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
-                                <TextBox Grid.Row="1" x:Name="TxtThu" Height="28" Width="45" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                                <TextBox Grid.Row="1" x:Name="TxtThu" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
                                 <Slider Grid.Row="2" x:Name="SliderThu" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
                                 <TextBlock Grid.Row="3" x:Name="LblThu" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
                             </Grid>
@@ -213,7 +214,7 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" x:Name="HeaderFri" Text="Freitag" ToolTip="Freitag" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
-                                <TextBox Grid.Row="1" x:Name="TxtFri" Height="28" Width="45" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                                <TextBox Grid.Row="1" x:Name="TxtFri" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
                                 <Slider Grid.Row="2" x:Name="SliderFri" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
                                 <TextBlock Grid.Row="3" x:Name="LblFri" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
                             </Grid>
@@ -229,7 +230,7 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" x:Name="HeaderSat" Text="Samstag" ToolTip="Samstag" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
-                                <TextBox Grid.Row="1" x:Name="TxtSat" Height="28" Width="45" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                                <TextBox Grid.Row="1" x:Name="TxtSat" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
                                 <Slider Grid.Row="2" x:Name="SliderSat" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
                                 <TextBlock Grid.Row="3" x:Name="LblSat" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
                             </Grid>
@@ -245,7 +246,7 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" x:Name="HeaderSun" Text="Sonntag" ToolTip="Sonntag" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
-                                <TextBox Grid.Row="1" x:Name="TxtSun" Height="28" Width="45" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                                <TextBox Grid.Row="1" x:Name="TxtSun" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
                                 <Slider Grid.Row="2" x:Name="SliderSun" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
                                 <TextBlock Grid.Row="3" x:Name="LblSun" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
                             </Grid>
@@ -270,13 +271,10 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Action / Save Bar -->
-                <DockPanel LastChildFill="False" Margin="4,0">
-                    <Button DockPanel.Dock="Right" Content="💾 Speichern" Style="{StaticResource PrimaryButton}" Padding="20,8" FontWeight="SemiBold" Click="BtnSave_Click"/>
-
-                    <TextBlock x:Name="TextBlockStatus" DockPanel.Dock="Left" Text="" VerticalAlignment="Center" Foreground="{DynamicResource SuccessBrush}" FontWeight="SemiBold" FontSize="13"/>
-                </DockPanel>
             </StackPanel>
         </ScrollViewer>
+
+        <!-- Action Footer Bar (unified Save-button template used across the app) -->
+        <local:SaveActionBar Grid.Row="2" SaveButtonText="Speichern" SaveClick="BtnSave_Click"/>
     </Grid>
 </UserControl>

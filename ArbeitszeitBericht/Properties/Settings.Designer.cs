@@ -213,5 +213,113 @@ namespace ArbeitszeitBericht.Properties {
                 this["ShowCalendarWeeks"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool UpgradeRequired {
+            get {
+                return ((bool)(this["UpgradeRequired"]));
+            }
+            set {
+                this["UpgradeRequired"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("0")]
+        public int TimeRoundingMinutes {
+            get {
+                return ((int)(this["TimeRoundingMinutes"]));
+            }
+            set {
+                this["TimeRoundingMinutes"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("None")]
+        public string DefaultProjectMode {
+            get {
+                return ((string)(this["DefaultProjectMode"]));
+            }
+            set {
+                this["DefaultProjectMode"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Allgemein")]
+        public string DefaultCustomProject {
+            get {
+                return ((string)(this["DefaultCustomProject"]));
+            }
+            set {
+                this["DefaultCustomProject"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("30")]
+        public int BackupRetentionDays {
+            get {
+                return ((int)(this["BackupRetentionDays"]));
+            }
+            set {
+                this["BackupRetentionDays"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Tag")]
+        public string DefaultTimeframePreset {
+            get {
+                return ((string)(this["DefaultTimeframePreset"]));
+            }
+            set {
+                this["DefaultTimeframePreset"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool EnableOvertimeWarning {
+            get {
+                return ((bool)(this["EnableOvertimeWarning"]));
+            }
+            set {
+                this["EnableOvertimeWarning"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("25")]
+        public double OvertimeWarningHours {
+            get {
+                return ((double)(this["OvertimeWarningHours"]));
+            }
+            set {
+                this["OvertimeWarningHours"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string HeatMapGradientConfig {
+            get {
+                return ((string)(this["HeatMapGradientConfig"]));
+            }
+            set {
+                this["HeatMapGradientConfig"] = value;
+            }
+        }
     }
 }

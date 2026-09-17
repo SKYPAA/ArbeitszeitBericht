@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -13,7 +10,10 @@ namespace ArbeitszeitBericht.Views
     public partial class ProjectManagementView : UserControl
     {
         private string _folderPath = string.Empty;
+        private string? _lastLoadedPath;
         private ProjectInfo? _selectedProject;
+        private CancellationTokenSource? _loadCts;
+        private bool _isDataLoaded = false;
 
         public event EventHandler? ProjectsChanged;
 
@@ -31,18 +31,47 @@ namespace ArbeitszeitBericht.Views
 
         public void InitializeData(string folderPath)
         {
-            _folderPath = string.IsNullOrEmpty(folderPath) ? Properties.Settings.Default.FolderPath : folderPath;
+            string newPath = string.IsNullOrEmpty(folderPath) ? Properties.Settings.Default.FolderPath : folderPath;
+            bool pathChanged = !string.Equals(_folderPath, newPath, StringComparison.OrdinalIgnoreCase);
+            _folderPath = newPath;
             LoadColumnVisibilities();
-            LoadProjects();
+            
+            // Only reload if data hasn't been loaded yet or the database path changed
+            if (!_isDataLoaded || pathChanged)
+            {
+                _ = LoadProjectsAsync(forceReload: pathChanged);
+            }
         }
 
         public void LoadProjects()
         {
+            _ = LoadProjectsAsync(forceReload: true);
+        }
+
+        public async Task LoadProjectsAsync(bool forceReload = false)
+        {
             if (string.IsNullOrEmpty(_folderPath)) return;
+            if (_isDataLoaded && !forceReload && string.Equals(_lastLoadedPath, _folderPath, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            _loadCts?.Cancel();
+            var cts = new CancellationTokenSource();
+            _loadCts = cts;
+
+            if (LoadingOverlay != null)
+            {
+                LoadingOverlay.Visibility = Visibility.Visible;
+            }
 
             try
             {
-                var projects = DatabaseService.GetAllProjects(_folderPath);
+                string path = _folderPath;
+                var projects = await Task.Run(() => DatabaseService.GetAllProjects(path), cts.Token);
+
+                if (cts.Token.IsCancellationRequested) return;
+
                 var manageableProjects = projects.Where(p => 
                     !p.Name.Equals("Pause", StringComparison.OrdinalIgnoreCase) && 
                     !p.Name.Equals("Feierabend", StringComparison.OrdinalIgnoreCase) &&
@@ -50,10 +79,26 @@ namespace ArbeitszeitBericht.Views
 
                 DataGridProjects.ItemsSource = manageableProjects;
                 ApplyFilter();
+                _isDataLoaded = true;
+                _lastLoadedPath = path;
+            }
+            catch (OperationCanceledException)
+            {
+                // Task was canceled because a newer load was triggered
             }
             catch (Exception ex)
             {
-                MessageBox.Show(Window.GetWindow(this), $"Fehler beim Laden der Projekte:\n{ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+                if (!cts.Token.IsCancellationRequested)
+                {
+                    CustomMessageBox.Show(Window.GetWindow(this), $"Fehler beim Laden der Projekte:\n{ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+            finally
+            {
+                if (_loadCts == cts && LoadingOverlay != null)
+                {
+                    LoadingOverlay.Visibility = Visibility.Collapsed;
+                }
             }
         }
 
@@ -95,8 +140,10 @@ namespace ArbeitszeitBericht.Views
             {
                 TextBoxProjectName.Text = _selectedProject.Name;
                 TextBoxTfsId.Text = _selectedProject.TfsId?.ToString() ?? string.Empty;
-                ButtonDelete.IsEnabled = true;
-                GroupBoxProjectForm.Header = "Projekt bearbeiten";
+                ProjectSaveBar.IsDeleteVisible = true;
+                TextBlockProjectFormHeader.Text = "Projekt bearbeiten";
+                IconAddProject.Visibility = Visibility.Collapsed;
+                IconEditProject.Visibility = Visibility.Visible;
             }
             else
             {
@@ -115,12 +162,14 @@ namespace ArbeitszeitBericht.Views
             _selectedProject = null;
             TextBoxProjectName.Text = string.Empty;
             TextBoxTfsId.Text = string.Empty;
-            ButtonDelete.IsEnabled = false;
-            GroupBoxProjectForm.Header = "Projekt hinzufügen";
+            ProjectSaveBar.IsDeleteVisible = false;
+            TextBlockProjectFormHeader.Text = "Projekt hinzufügen";
+            IconAddProject.Visibility = Visibility.Visible;
+            IconEditProject.Visibility = Visibility.Collapsed;
             TextBoxProjectName.Focus();
         }
 
-        private void ButtonDelete_Click(object sender, RoutedEventArgs e)
+        private async void ButtonDelete_Click(object sender, RoutedEventArgs e)
         {
             if (_selectedProject == null) return;
 
@@ -131,33 +180,35 @@ namespace ArbeitszeitBericht.Views
                               "Wenn Sie fortfahren, werden alle diese Einträge dem Projekt 'Gelöscht' zugewiesen.";
             }
 
-            var confirm = MessageBox.Show(Window.GetWindow(this), confirmMsg, "Projekt löschen", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            var confirm = CustomMessageBox.Show(Window.GetWindow(this), confirmMsg, "Projekt löschen", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (confirm == MessageBoxResult.Yes)
             {
                 try
                 {
+                    string deletedName = _selectedProject.Name;
                     DatabaseService.DeleteProject(_folderPath, _selectedProject.Id);
-                    Log.Information($"Projekt '{_selectedProject.Name}' (ID: {_selectedProject.Id}) erfolgreich gelöscht.");
+                    Log.Information($"Projekt '{deletedName}' (ID: {_selectedProject.Id}) erfolgreich gelöscht.");
                     HasChanges = true;
                     ClearForm();
-                    LoadProjects();
+                    await LoadProjectsAsync(forceReload: true);
+                    ToastService.Success($"Projekt '{deletedName}' gelöscht.");
                     ProjectsChanged?.Invoke(this, EventArgs.Empty);
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(Window.GetWindow(this), $"Fehler beim Löschen des Projekts:\n{ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+                    CustomMessageBox.Show(Window.GetWindow(this), $"Fehler beim Löschen des Projekts:\n{ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
 
-        private void ButtonSave_Click(object sender, RoutedEventArgs e)
+        private async void ButtonSave_Click(object sender, RoutedEventArgs e)
         {
             string name = TextBoxProjectName.Text.Trim();
             string tfsIdText = TextBoxTfsId.Text.Trim();
 
             if (string.IsNullOrWhiteSpace(name))
             {
-                MessageBox.Show(Window.GetWindow(this), "Bitte geben Sie einen Projekt-Namen ein.", "Eingabefehler", MessageBoxButton.OK, MessageBoxImage.Warning);
+                CustomMessageBox.Show(Window.GetWindow(this), "Bitte geben Sie einen Projekt-Namen ein.", "Eingabefehler", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -165,7 +216,7 @@ namespace ArbeitszeitBericht.Views
                 name.Equals("Feierabend", StringComparison.OrdinalIgnoreCase) ||
                 name.Equals("Gelöscht", StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show(Window.GetWindow(this), "Die Schlüsselwörter 'Pause', 'Feierabend' und 'Gelöscht' können nicht als Projektname verwendet werden.", "Eingabefehler", MessageBoxButton.OK, MessageBoxImage.Warning);
+                CustomMessageBox.Show(Window.GetWindow(this), "Die Schlüsselwörter 'Pause', 'Feierabend' und 'Gelöscht' können nicht als Projektname verwendet werden.", "Eingabefehler", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -178,21 +229,22 @@ namespace ArbeitszeitBericht.Views
                 }
                 else
                 {
-                    MessageBox.Show(Window.GetWindow(this), "Bitte geben Sie eine gültige TFS-ID (Zahl) ein.", "Eingabefehler", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    CustomMessageBox.Show(Window.GetWindow(this), "Bitte geben Sie eine gültige TFS-ID (Zahl) ein.", "Eingabefehler", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
             }
 
             try
             {
-                var allProjects = DatabaseService.GetAllProjects(_folderPath);
+                string path = _folderPath;
+                var allProjects = await Task.Run(() => DatabaseService.GetAllProjects(path));
                 var existingWithName = allProjects.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
                 if (_selectedProject == null)
                 {
                     if (existingWithName != null)
                     {
-                        MessageBox.Show(Window.GetWindow(this), $"Ein Projekt mit dem Namen '{name}' existiert bereits.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        CustomMessageBox.Show(Window.GetWindow(this), $"Ein Projekt mit dem Namen '{name}' existiert bereits.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
 
@@ -203,7 +255,7 @@ namespace ArbeitszeitBericht.Views
                 {
                     if (existingWithName != null && existingWithName.Id != _selectedProject.Id)
                     {
-                        var mergeConfirm = MessageBox.Show(Window.GetWindow(this),
+                        var mergeConfirm = CustomMessageBox.Show(Window.GetWindow(this),
                             $"Ein Projekt mit dem Namen '{name}' existiert bereits.\n\n" +
                             $"Möchten Sie das Projekt '{_selectedProject.Name}' in '{name}' zusammenführen? " +
                             $"Dadurch werden alle {_selectedProject.UsageCount} Einträge des aktuellen Projekts auf '{name}' übertragen " +
@@ -231,12 +283,13 @@ namespace ArbeitszeitBericht.Views
 
                 HasChanges = true;
                 ClearForm();
-                LoadProjects();
+                await LoadProjectsAsync(forceReload: true);
+                ToastService.Success($"Projekt '{name}' gespeichert.");
                 ProjectsChanged?.Invoke(this, EventArgs.Empty);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(Window.GetWindow(this), $"Fehler beim Speichern des Projekts:\n{ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+                CustomMessageBox.Show(Window.GetWindow(this), $"Fehler beim Speichern des Projekts:\n{ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -321,7 +374,15 @@ namespace ArbeitszeitBericht.Views
         {
             if (sender is System.Windows.Documents.Hyperlink hyperlink && hyperlink.DataContext is ProjectInfo project && project.TfsId.HasValue)
             {
-                Helpers.TfsLinkHelper.OpenTfsUrl(project.TfsId.Value);
+                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+                {
+                    Helpers.TfsLinkHelper.OpenTfsUrl(project.TfsId.Value);
+                }
+                else
+                {
+                    Clipboard.SetText(project.TfsId.Value.ToString());
+                    ToastService.Success($"TFS-ID {project.TfsId.Value} in Zwischenablage kopiert");
+                }
                 e.Handled = true;
             }
         }
@@ -331,6 +392,7 @@ namespace ArbeitszeitBericht.Views
             if (sender is MenuItem menuItem && menuItem.DataContext is ProjectInfo project && project.TfsId.HasValue)
             {
                 Clipboard.SetText(project.TfsId.Value.ToString());
+                ToastService.Success($"TFS-ID {project.TfsId.Value} in Zwischenablage kopiert");
             }
         }
 
@@ -340,6 +402,43 @@ namespace ArbeitszeitBericht.Views
             {
                 Helpers.TfsLinkHelper.OpenTfsUrl(project.TfsId.Value);
             }
+        }
+
+        public bool SelectAndFocusProject(string projectName)
+        {
+            if (string.IsNullOrWhiteSpace(projectName)) return false;
+
+            _ = SelectAndFocusProjectAsync(projectName);
+            return true;
+        }
+
+        public async Task<bool> SelectAndFocusProjectAsync(string projectName)
+        {
+            if (string.IsNullOrWhiteSpace(projectName)) return false;
+
+            if (!_isDataLoaded)
+            {
+                await LoadProjectsAsync();
+            }
+
+            if (!string.IsNullOrEmpty(TextBoxSearch.Text))
+            {
+                TextBoxSearch.Text = string.Empty;
+            }
+
+            if (DataGridProjects.ItemsSource is IEnumerable<ProjectInfo> projectList)
+            {
+                var targetProject = projectList.FirstOrDefault(p => string.Equals(p.Name, projectName, StringComparison.OrdinalIgnoreCase));
+                if (targetProject != null)
+                {
+                    DataGridProjects.SelectedItem = targetProject;
+                    DataGridProjects.ScrollIntoView(targetProject);
+                    TextBoxProjectName.Focus();
+                    TextBoxProjectName.SelectAll();
+                    return true;
+                }
+            }
+            return false;
         }
 
         private void DataGridProjects_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -352,17 +451,9 @@ namespace ArbeitszeitBericht.Views
 
             if (dep is DataGridRow row && row.Item is ProjectInfo selectedProject)
             {
-                var detailWindow = new ProjectDetailWindow(_folderPath, selectedProject.Name)
-                {
-                    Owner = Window.GetWindow(this)
-                };
-
-                if (detailWindow.ShowDialog() == true)
-                {
-                    HasChanges = true;
-                    LoadProjects();
-                    ProjectsChanged?.Invoke(this, EventArgs.Empty);
-                }
+                DataGridProjects.SelectedItem = selectedProject;
+                TextBoxProjectName.Focus();
+                TextBoxProjectName.SelectAll();
             }
         }
     }

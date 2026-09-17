@@ -12,6 +12,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!-- Header -->
@@ -19,7 +20,7 @@
             <StackPanel>
                 <TextBlock Text="Projekte verwalten" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
                 <TextBlock Text="Verwalten Sie Ihre Projekte, bearbeiten Sie TFS-IDs oder führen Sie bestehende Projekte zusammen." 
-                           FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                           FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>
 
@@ -68,7 +69,7 @@
                         </DataGrid.ContextMenu>
                         <DataGrid.Columns>
                             <DataGridTextColumn x:Name="colName" Header="Projektname" Binding="{Binding Name}" Width="*"/>
-                            <DataGridTemplateColumn x:Name="colTfsId" Header="TFS ID" SortMemberPath="TfsId" Width="70">
+                            <DataGridTemplateColumn x:Name="colTfsId" Header="TFS ID" SortMemberPath="TfsId" Width="Auto">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock VerticalAlignment="Center">
@@ -78,27 +79,88 @@
                                                     <MenuItem Header="🌐 Im Browser öffnen" Click="MenuItemOpenTfsId_Click"/>
                                                 </ContextMenu>
                                             </TextBlock.ContextMenu>
-                                            <Hyperlink Click="TfsIdLink_Click" Style="{StaticResource TfsLinkStyle}">
+                                            <Hyperlink Click="TfsIdLink_Click" Style="{StaticResource TfsLinkStyle}" ToolTip="Klicken zum Kopieren&#x0a;Strg + Klick zum Öffnen im Browser">
                                                 <Run Text="{Binding TfsId, TargetNullValue=''}" />
                                             </Hyperlink>
                                         </TextBlock>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn x:Name="colUsageCount" Header="Einträge" Binding="{Binding UsageCount}" Width="70"/>
-                            <DataGridTextColumn x:Name="colTotalTime" Header="Gesamtzeit" Binding="{Binding TotalTimeDisplay}" SortMemberPath="TotalDuration" Width="90"/>
-                            <DataGridTextColumn x:Name="colFirstUsed" Header="Erstellt" Binding="{Binding FirstUsedDisplay}" SortMemberPath="FirstUsedDate" Width="95" Visibility="Collapsed"/>
-                            <DataGridTextColumn x:Name="colLastUsed" Header="Zuletzt" Binding="{Binding LastUsedDisplay}" SortMemberPath="LastUsedDate" Width="95" Visibility="Collapsed"/>
+                            <DataGridTextColumn x:Name="colUsageCount" Header="Einträge" Binding="{Binding UsageCount}" Width="Auto"/>
+                            <DataGridTextColumn x:Name="colTotalTime" Header="Gesamtzeit" Binding="{Binding TotalTimeDisplay}" SortMemberPath="TotalDuration" Width="Auto"/>
+                            <DataGridTextColumn x:Name="colFirstUsed" Header="Erstellt" Binding="{Binding FirstUsedDisplay}" SortMemberPath="FirstUsedDate" Width="Auto" Visibility="Collapsed"/>
+                            <DataGridTextColumn x:Name="colLastUsed" Header="Zuletzt" Binding="{Binding LastUsedDisplay}" SortMemberPath="LastUsedDate" Width="Auto" Visibility="Collapsed"/>
                         </DataGrid.Columns>
                     </DataGrid>
+
+                    <!-- Loading Spinner Overlay -->
+                    <Grid x:Name="LoadingOverlay" Grid.Row="1" Background="{DynamicResource ControlBackgroundBrush}" Opacity="0.92" Visibility="Collapsed">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <!-- Circular animated spinner -->
+                            <Viewbox Width="36" Height="36" Margin="0,0,0,12">
+                                <Canvas Width="48" Height="48">
+                                    <Canvas.RenderTransform>
+                                        <RotateTransform x:Name="SpinnerRotate" Angle="0" CenterX="24" CenterY="24"/>
+                                    </Canvas.RenderTransform>
+                                    <Canvas.Triggers>
+                                        <EventTrigger RoutedEvent="Canvas.Loaded">
+                                            <BeginStoryboard>
+                                                <Storyboard RepeatBehavior="Forever">
+                                                    <DoubleAnimation Storyboard.TargetName="SpinnerRotate" 
+                                                                     Storyboard.TargetProperty="Angle" 
+                                                                     From="0" To="360" Duration="0:0:1"/>
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </EventTrigger>
+                                    </Canvas.Triggers>
+                                    <Path Stroke="{DynamicResource BorderBrush}" StrokeThickness="4" 
+                                          Data="M 24,4 A 20,20 0 1 1 23.99,4"/>
+                                    <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Data="M 24,4 A 20,20 0 0 1 44,24"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="Projekte werden geladen..." FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
                 </Grid>
             </Border>
 
-            <!-- Project Form Area -->
-            <GroupBox x:Name="GroupBoxProjectForm" Header="Projekt hinzufügen" Grid.Row="1" Margin="0" Padding="12">
-                <Grid>
+        </Grid>
+
+        <!-- Project Form Area: docked to the bottom, styled like the persistent Anwendungs-Log panel -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource ControlBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,1,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Header (matches the Anwendungs-Log header) -->
+                <Border Grid.Row="0"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="14,6">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- Plus icon: visible while adding a new project -->
+                        <Path x:Name="IconAddProject" Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"
+                              Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="13" Height="13" Margin="0,0,7,0" VerticalAlignment="Center"
+                              Visibility="Visible"/>
+                        <!-- Pen icon: visible while editing an existing project -->
+                        <Path x:Name="IconEditProject" Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.88,8.88M3,17.25V21H6.75L17.81,9.93L14.07,6.19L3,17.25Z"
+                              Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="13" Height="13" Margin="0,0,7,0" VerticalAlignment="Center"
+                              Visibility="Collapsed"/>
+                        <TextBlock x:Name="TextBlockProjectFormHeader" Text="Projekt hinzufügen" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Form Content -->
+                <Grid Grid.Row="1" Margin="14,10">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
@@ -112,22 +174,19 @@
 
                     <TextBlock Text="TFS ID:" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,10" Foreground="{DynamicResource SecondaryTextBrush}"/>
                     <TextBox x:Name="TextBoxTfsId" Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" VerticalAlignment="Center" Padding="6,4"/>
-
-                    <!-- Buttons Row -->
-                    <Grid Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,5,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-
-                        <Button x:Name="ButtonDelete" Content="Löschen" Grid.Column="0" MinWidth="90" Click="ButtonDelete_Click" IsEnabled="False" VerticalAlignment="Center" Padding="12,6"/>
-                        <Button x:Name="ButtonNew" Content="Neu" Grid.Column="2" Margin="0,0,8,0" MinWidth="90" Click="ButtonNew_Click" VerticalAlignment="Center" Padding="12,6"/>
-                        <Button x:Name="ButtonSave" Content="Speichern" Grid.Column="3" MinWidth="90" Style="{StaticResource PrimaryButton}" Click="ButtonSave_Click" VerticalAlignment="Center" Padding="12,6"/>
-                    </Grid>
                 </Grid>
-            </GroupBox>
-        </Grid>
+
+                <!-- Action Footer Bar (unified Save/Delete-button template used across the app).
+                     "Neu" sits in ExtraContent (column 0, far left); Löschen (only while editing)
+                     sits directly left of Speichern (columns 2/3, right). -->
+                <local:SaveActionBar x:Name="ProjectSaveBar" Grid.Row="2"
+                                      SaveButtonText="Speichern" SaveClick="ButtonSave_Click"
+                                      DeleteButtonText="Löschen" IsDeleteVisible="False" DeleteClick="ButtonDelete_Click">
+                    <local:SaveActionBar.ExtraContent>
+                        <Button Content="Neu" MinWidth="90" Click="ButtonNew_Click" VerticalAlignment="Center"/>
+                    </local:SaveActionBar.ExtraContent>
+                </local:SaveActionBar>
+            </Grid>
+        </Border>
     </Grid>
 </UserControl>

@@ -9,9 +9,18 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisConverter"/>
     </UserControl.Resources>
     
-    <Border Background="{DynamicResource ControlBackgroundBrush}" 
-            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" 
-            CornerRadius="11,11,0,0">
+    <Border Background="{DynamicResource ControlBackgroundBrush}"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="CornerRadius" Value="11,11,0,0"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsChromeFlattened, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                        <Setter Property="CornerRadius" Value="0"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
         <Grid>
             <!-- Bind Title to parent Window's Title and show indicators -->
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0">

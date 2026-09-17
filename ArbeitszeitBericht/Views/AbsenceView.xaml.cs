@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -189,6 +187,83 @@ namespace ArbeitszeitBericht.Views
             UpdatePreview();
         }
 
+        private void CustomCalendar_DayOpenInEditorRequested(object? sender, DateTime date)
+        {
+            Window window = Window.GetWindow(this);
+            if (window is MainWindow mainWin)
+            {
+                mainWin.OpenOrSelectEditorTab(date, selectTab: true);
+            }
+            else
+            {
+                var editorWin = new TextEditorWindow(_directoryPath, date);
+                editorWin.Owner = window;
+                if (editorWin.ShowDialog() == true)
+                {
+                    LoadMonthData();
+                    CustomCalendar.BuildCalendarGrid();
+                    UpdatePreview();
+                    AbsenceSaved?.Invoke(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        private void CustomCalendar_DayRemoveAbsenceRequested(object? sender, DateTime date)
+        {
+            if (string.IsNullOrEmpty(_directoryPath)) return;
+
+            DateTime fromDate = date.Date;
+            DateTime toDate = date.Date;
+
+            // If the requested date is within the currently selected range and multiple days are selected, apply to range
+            if (CustomCalendar.SelectedStartDate.HasValue && CustomCalendar.SelectedEndDate.HasValue)
+            {
+                DateTime minSel = CustomCalendar.SelectedStartDate.Value < CustomCalendar.SelectedEndDate.Value ? CustomCalendar.SelectedStartDate.Value.Date : CustomCalendar.SelectedEndDate.Value.Date;
+                DateTime maxSel = CustomCalendar.SelectedStartDate.Value > CustomCalendar.SelectedEndDate.Value ? CustomCalendar.SelectedStartDate.Value.Date : CustomCalendar.SelectedEndDate.Value.Date;
+
+                if (date.Date >= minSel && date.Date <= maxSel)
+                {
+                    fromDate = minSel;
+                    toDate = maxSel;
+                }
+            }
+
+            try
+            {
+                bool skipWeekends = CheckBoxSkipWeekends.IsChecked == true;
+                int deletedCount = DatabaseService.DeleteAbsenceRange(_directoryPath, fromDate, toDate, skipWeekends);
+                Log.Information($"Abwesenheit per Kontextmenü gelöscht ({deletedCount} Tage).");
+                HasChanges = true;
+
+                LoadMonthData();
+                CustomCalendar.BuildCalendarGrid();
+                UpdatePreview();
+
+                ToastService.Success($"Abwesenheit für {deletedCount} Tag{(deletedCount == 1 ? "" : "e")} entfernt.");
+
+                AbsenceSaved?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                CustomMessageBox.Show(Window.GetWindow(this), $"Fehler beim Entfernen der Abwesenheit: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private static string FormatDateListForWarning(List<DateTime> dates)
+        {
+            var culture = new CultureInfo("de-DE");
+            const int maxShown = 10;
+
+            if (dates.Count <= maxShown)
+            {
+                return string.Join(", ", dates.Select(d => d.ToString("dd.MM.yyyy", culture)));
+            }
+
+            int remaining = dates.Count - maxShown;
+            return string.Join(", ", dates.Take(maxShown).Select(d => d.ToString("dd.MM.yyyy", culture)))
+                + $" und {remaining} weitere{(remaining == 1 ? "n Tag" : " Tage")}";
+        }
+
         private string GetSelectedProjectName()
         {
             if (RadioUrlaub.IsChecked == true) return "Urlaub";
@@ -219,7 +294,7 @@ namespace ArbeitszeitBericht.Views
                 TextWorkDays.Text = "0 Tage";
                 TextWeekendDays.Text = "0 Tage";
                 TextTotalHours.Text = "0,0 h";
-                ButtonSave.IsEnabled = false;
+                SaveBar.IsSaveEnabled = false;
                 return;
             }
 
@@ -235,7 +310,7 @@ namespace ArbeitszeitBericht.Views
                 TextSelectedRangeDisplay.Text = $"{fromDate:dd.MM.yyyy} – {toDate:dd.MM.yyyy}";
             }
 
-            ButtonSave.IsEnabled = true;
+            SaveBar.IsSaveEnabled = true;
 
             string selectedProject = GetSelectedProjectName();
             bool skipWeekends = CheckBoxSkipWeekends.IsChecked == true;
@@ -328,19 +403,19 @@ namespace ArbeitszeitBericht.Views
                 }
             }
 
-            if (ButtonSave != null)
+            if (SaveBar != null)
             {
                 if (RadioRemove?.IsChecked == true)
                 {
-                    ButtonSave.Content = "Abwesenheit entfernen";
+                    SaveBar.SaveButtonText = "Abwesenheit entfernen";
                 }
                 else if (RadioFreizeit?.IsChecked == true)
                 {
-                    ButtonSave.Content = "Freizeitausgleich eintragen";
+                    SaveBar.SaveButtonText = "Freizeitausgleich eintragen";
                 }
                 else
                 {
-                    ButtonSave.Content = "Abwesenheit eintragen";
+                    SaveBar.SaveButtonText = "Abwesenheit eintragen";
                 }
             }
 
@@ -408,15 +483,15 @@ namespace ArbeitszeitBericht.Views
 
                     IndicatorTransform.BeginAnimation(TranslateTransform.XProperty, animX);
                     IndicatorTransform.BeginAnimation(TranslateTransform.YProperty, animY);
-                    SlidingIndicator.BeginAnimation(FrameworkElement.WidthProperty, animWidth);
-                    SlidingIndicator.BeginAnimation(FrameworkElement.HeightProperty, animHeight);
+                    SlidingIndicator.BeginAnimation(WidthProperty, animWidth);
+                    SlidingIndicator.BeginAnimation(HeightProperty, animHeight);
                 }
                 else
                 {
                     IndicatorTransform.BeginAnimation(TranslateTransform.XProperty, null);
                     IndicatorTransform.BeginAnimation(TranslateTransform.YProperty, null);
-                    SlidingIndicator.BeginAnimation(FrameworkElement.WidthProperty, null);
-                    SlidingIndicator.BeginAnimation(FrameworkElement.HeightProperty, null);
+                    SlidingIndicator.BeginAnimation(WidthProperty, null);
+                    SlidingIndicator.BeginAnimation(HeightProperty, null);
 
                     IndicatorTransform.X = pos.X;
                     IndicatorTransform.Y = pos.Y;
@@ -591,14 +666,33 @@ namespace ArbeitszeitBericht.Views
             {
                 if (!double.TryParse(TextBoxCustomHours.Text.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out customHours) || customHours <= 0)
                 {
-                    MessageBox.Show(Window.GetWindow(this), "Bitte geben Sie eine gültige positive Stundenzahl an.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    CustomMessageBox.Show(Window.GetWindow(this), "Bitte geben Sie eine gültige positive Stundenzahl an.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+            }
+
+            bool isRemoveMode = RadioRemove?.IsChecked == true;
+
+            var existingDates = DatabaseService.GetDatesWithExistingEntries(_directoryPath, fromDate, toDate, skipWeekends);
+            if (existingDates.Count > 0)
+            {
+                string dateList = FormatDateListForWarning(existingDates);
+
+                string warningMessage = isRemoveMode
+                    ? $"Sollen wirklich alle Einträge an folgenden Tagen gelöscht werden? \n\n{dateList}"
+                    : $"Es existieren bereits Einträge an folgenden Tagen:\n\n{dateList}\n\nSollen diese wirklich überschrieben werden?";
+                string caption = isRemoveMode ? "Einträge löschen" : "Bestehende Einträge überschreiben";
+
+                var result = CustomMessageBox.Show(Window.GetWindow(this), warningMessage, caption, MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (result != MessageBoxResult.Yes)
+                {
                     return;
                 }
             }
 
             try
             {
-                if (RadioRemove?.IsChecked == true)
+                if (isRemoveMode)
                 {
                     int deletedCount = DatabaseService.DeleteAbsenceRange(_directoryPath, fromDate, toDate, skipWeekends);
                     Log.Information($"Abwesenheits-Zeitraum gelöscht ({deletedCount} Tage).");
@@ -608,11 +702,7 @@ namespace ArbeitszeitBericht.Views
                     CustomCalendar.BuildCalendarGrid();
                     UpdatePreview();
 
-                    if (BorderSuccessBadge != null && TextSuccessMessage != null)
-                    {
-                        TextSuccessMessage.Text = $"✓ Abwesenheit für {deletedCount} Tag{(deletedCount == 1 ? "" : "e")} entfernt!";
-                        BorderSuccessBadge.Visibility = Visibility.Visible;
-                    }
+                    ToastService.Success($"Abwesenheit für {deletedCount} Tag{(deletedCount == 1 ? "" : "e")} entfernt.");
 
                     AbsenceSaved?.Invoke(this, EventArgs.Empty);
                 }
@@ -626,18 +716,14 @@ namespace ArbeitszeitBericht.Views
                     CustomCalendar.BuildCalendarGrid();
                     UpdatePreview();
 
-                    if (BorderSuccessBadge != null && TextSuccessMessage != null)
-                    {
-                        TextSuccessMessage.Text = $"✓ '{selectedProject}' ({savedCount} Tag{(savedCount == 1 ? "" : "e")}) gespeichert!";
-                        BorderSuccessBadge.Visibility = Visibility.Visible;
-                    }
+                    ToastService.Success($"'{selectedProject}' ({savedCount} Tag{(savedCount == 1 ? "" : "e")}) gespeichert.");
 
                     AbsenceSaved?.Invoke(this, EventArgs.Empty);
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(Window.GetWindow(this), $"Fehler beim Speichern der Abwesenheit: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+                CustomMessageBox.Show(Window.GetWindow(this), $"Fehler beim Speichern der Abwesenheit: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }

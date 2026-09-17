@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace ArbeitszeitBericht.Models
 {
   public class PeriodSummary

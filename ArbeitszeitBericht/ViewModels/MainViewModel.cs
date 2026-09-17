@@ -1,8 +1,7 @@
 namespace ArbeitszeitBericht.ViewModels
 {
-  using ArbeitszeitBericht.Helpers;
-  using ArbeitszeitBericht.Models;
-  using ArbeitszeitBericht.Services;
+  using Helpers;
+  using Models;
   using System.Data;
 
   public static class MainViewModel

@@ -9,6 +9,6 @@ namespace ArbeitszeitBericht.Models
     public string? PrimaryProject { get; set; } = primaryProject;
     public bool HasWarning { get; set; } = hasWarning;
     public string? WarningMessage { get; set; } = warningMessage;
-    public string Dauer => $"{(int)this.Duration.TotalHours:D2}:{this.Duration.Minutes:D2}";
+    public string Dauer => $"{(int)this.Duration.TotalHours}:{this.Duration.Minutes:D2}";
   }
 }

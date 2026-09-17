@@ -1,5 +1,3 @@
-using System;
-
 namespace ArbeitszeitBericht.Models
 {
   public class ProjectInfo
@@ -12,7 +10,7 @@ namespace ArbeitszeitBericht.Models
     public DateTime? FirstUsedDate { get; set; }
     public DateTime? LastUsedDate { get; set; }
 
-    public string TotalTimeDisplay => $"{(int)this.TotalDuration.TotalHours:D2}:{this.TotalDuration.Minutes:D2}";
+    public string TotalTimeDisplay => $"{(int)this.TotalDuration.TotalHours}:{this.TotalDuration.Minutes:D2}";
 
     public string FirstUsedDisplay => this.FirstUsedDate?.ToString("dd.MM.yyyy") ?? "-";
 

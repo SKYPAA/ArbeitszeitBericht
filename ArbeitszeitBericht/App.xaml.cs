@@ -1,5 +1,5 @@
-using System;
 using System.Windows;
+using ArbeitszeitBericht.Services;
 using Microsoft.Win32;
 using Serilog;
 
@@ -26,6 +26,22 @@ namespace ArbeitszeitBericht
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+
+            // Automatically migrate user settings (database path, theme, options) from previous app version upon update
+            try
+            {
+                if (ArbeitszeitBericht.Properties.Settings.Default.UpgradeRequired)
+                {
+                    ArbeitszeitBericht.Properties.Settings.Default.Upgrade();
+                    ArbeitszeitBericht.Properties.Settings.Default.UpgradeRequired = false;
+                    ArbeitszeitBericht.Properties.Settings.Default.Save();
+                }
+            }
+            catch (Exception ex)
+            {
+                ToastService.Error("Benutzerspezifische Einstellungen konnten nicht geladen werden.");
+                Log.Error(ex, "Benutzerspezifische Einstellungen konnten nicht geladen werden.");
+            }
 
             // Listen for system theme changes in real time
             SystemEvents.UserPreferenceChanged += (s, ev) =>
@@ -124,7 +140,7 @@ namespace ArbeitszeitBericht
             }
 
             IsDarkMode = isDark;
-            if (Application.Current is App app)
+            if (Current is App app)
             {
                 var dict = new ResourceDictionary
                 {
