@@ -188,9 +188,33 @@
 
         <!-- Timeline Section -->
         <Grid Grid.Row="2" Margin="0,5">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl x:Name="TimelineItemsControl" Margin="0,0,10,0">
-                    <ItemsControl.ItemTemplate>
+            <!-- UI virtualization: without this, EVERY row's full visual tree (TextBox,
+                 editable ComboBox with its own popup/template, node, two gradient segments,
+                 duration badge, insert/delete buttons - a lot per row) is measured, arranged
+                 and rendered on every single layout pass, even for rows scrolled out of
+                 view. A window resize triggers many layout passes per second, so that cost
+                 is paid repeatedly and scales with the day's entry count - confirmed by
+                 testing (more entries = worse lag, isolated to this tab). Virtualizing means
+                 only the rows actually visible in the viewport (plus a small buffer) exist
+                 as realized containers at any time.
+                 This requires the ItemsControl to own its OWN scrolling (CanContentScroll,
+                 VirtualizingPanel.IsVirtualizing) rather than being wrapped in a separate
+                 ScrollViewer - a wrapping ScrollViewer would force the ItemsControl to report
+                 its full, unconstrained height (i.e. "lay out everything"), which defeats
+                 virtualization entirely regardless of the panel/mode settings below. -->
+            <ItemsControl x:Name="TimelineItemsControl" Margin="0,0,10,0"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling"
+                          VirtualizingPanel.ScrollUnit="Pixel"
+                          ScrollViewer.CanContentScroll="True"
+                          ScrollViewer.VerticalScrollBarVisibility="Auto"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel Orientation="Vertical"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type models:TimeEntryItem}">
                             <Grid Margin="0,0,0,2">
                                 <Grid.ColumnDefinitions>
@@ -407,7 +431,6 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </ScrollViewer>
         </Grid>
 
         <!-- Status Bar -->

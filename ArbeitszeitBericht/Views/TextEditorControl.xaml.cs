@@ -292,8 +292,20 @@ namespace ArbeitszeitBericht.Views
 
         private void CommitAllPendingEdits()
         {
+            // TimelineItemsControl is now virtualized (see XAML comment on the Timeline
+            // Section), so a row scrolled out of view has NO realized container - a plain
+            // visual-tree walk would silently skip it, which here would mean an edited-but-
+            // not-yet-committed project name in an off-screen row gets lost on save. Scroll
+            // each item into view (which forces the virtualizing panel to realize its
+            // container) before looking it up, then restore the scroll position afterwards
+            // so committing edits doesn't visibly jump the list around.
+            object? previouslyVisible = TimelineItems.Count > 0 ? TimelineItems[0] : null;
+
             foreach (var item in TimelineItems)
             {
+                TimelineItemsControl.ScrollIntoView(item);
+                TimelineItemsControl.UpdateLayout();
+
                 var container = FindVisualChildByDataContext(TimelineItemsControl, item);
                 if (container == null) continue;
 
@@ -306,6 +318,11 @@ namespace ArbeitszeitBericht.Views
                         item.Project = editableTextBox.Text;
                     }
                 }
+            }
+
+            if (previouslyVisible != null)
+            {
+                TimelineItemsControl.ScrollIntoView(previouslyVisible);
             }
         }
 
@@ -706,6 +723,12 @@ namespace ArbeitszeitBericht.Views
         {
             Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
             {
+                // With virtualization, a newly inserted row may not have a realized
+                // container yet (e.g. it landed below the current viewport) - scroll it
+                // into view first so the panel creates its container before we look it up.
+                TimelineItemsControl.ScrollIntoView(item);
+                TimelineItemsControl.UpdateLayout();
+
                 var container = FindVisualChildByDataContext(TimelineItemsControl, item);
                 if (container != null)
                 {
@@ -723,6 +746,10 @@ namespace ArbeitszeitBericht.Views
         {
             Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
             {
+                // Same virtualization consideration as FocusRowTime above.
+                TimelineItemsControl.ScrollIntoView(item);
+                TimelineItemsControl.UpdateLayout();
+
                 var container = FindVisualChildByDataContext(TimelineItemsControl, item);
                 if (container != null)
                 {
