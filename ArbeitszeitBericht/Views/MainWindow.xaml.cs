@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -127,8 +128,28 @@ namespace ArbeitszeitBericht.Views
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
       const int WM_GETMINMAXINFO = 0x0024;
+      const int WM_ENTERSIZEMOVE = 0x0231;
+      const int WM_EXITSIZEMOVE = 0x0232;
       const int WM_WINDOWPOSCHANGED = 0x0047;
       const int WM_DPICHANGED = 0x02E0;
+
+      if (msg == WM_ENTERSIZEMOVE)
+      {
+        // Fires exactly once when the user starts dragging a window edge/corner (as opposed
+        // to WM_SIZE/WM_WINDOWPOSCHANGED, which fire continuously - dozens of times per
+        // second - for every intermediate size during the drag). A profiler trace showed the
+        // resize lag isn't any single expensive element in the timeline; it's WPF running a
+        // full measure/arrange pass on the whole (still fairly heavy, ~12+ elements per row)
+        // timeline list on every one of those many messages. Hiding the timeline's content
+        // for the duration of the drag means those WM_SIZE messages have nothing expensive
+        // to lay out, so the drag itself stays smooth; EndResizeSuspend below restores it the
+        // moment the drag ends.
+        GetActiveEditorControl()?.BeginResizeSuspend();
+      }
+      else if (msg == WM_EXITSIZEMOVE)
+      {
+        GetActiveEditorControl()?.EndResizeSuspend();
+      }
 
       if (msg == WM_GETMINMAXINFO)
       {
@@ -150,6 +171,15 @@ namespace ArbeitszeitBericht.Views
       }
 
       return IntPtr.Zero;
+    }
+
+    private TextEditorControl? GetActiveEditorControl()
+    {
+      // EditorHostGrid only ever hosts the single currently-selected editor tab's control
+      // (see SelectTab: Children.Clear() + Children.Add(tab.Control)), so this is always
+      // exactly the tab the user is looking at, with no need to separately track "the
+      // active tab" here.
+      return EditorHostGrid.Children.OfType<TextEditorControl>().FirstOrDefault();
     }
 
     private void ApplyWorkAreaToMinMaxInfo(IntPtr hwnd, IntPtr lParam)

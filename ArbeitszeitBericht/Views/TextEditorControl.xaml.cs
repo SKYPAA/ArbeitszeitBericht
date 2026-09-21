@@ -285,6 +285,31 @@ namespace ArbeitszeitBericht.Views
             }
         }
 
+        /// <summary>
+        /// Called by MainWindow when the user starts dragging a window edge/corner
+        /// (WM_ENTERSIZEMOVE). Collapsing TimelineItemsControl means WPF has nothing
+        /// expensive to measure/arrange for the many WM_SIZE messages that follow during the
+        /// drag - profiling showed the lag wasn't any single element, but the sheer number of
+        /// full layout passes WPF runs (one per WM_SIZE) against the timeline's ~12+
+        /// elements per row. The Grid it lives in (Grid.Row="2", Height="*") keeps its slot
+        /// either way, so nothing else in the editor reflows - the timeline area is just
+        /// briefly blank for the duration of the drag, then reappears instantly once it ends.
+        /// </summary>
+        public void BeginResizeSuspend()
+        {
+            TimelineItemsControl.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// Called by MainWindow when the drag ends (WM_EXITSIZEMOVE). Restoring visibility
+        /// lets the timeline lay out once, at the final size, instead of on every
+        /// intermediate size during the drag.
+        /// </summary>
+        public void EndResizeSuspend()
+        {
+            TimelineItemsControl.Visibility = Visibility.Visible;
+        }
+
         private void ButtonSave_Click(object sender, RoutedEventArgs e)
         {
             SaveCurrentFile();
