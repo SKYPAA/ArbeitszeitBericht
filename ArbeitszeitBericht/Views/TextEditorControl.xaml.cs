@@ -303,8 +303,7 @@ namespace ArbeitszeitBericht.Views
 
             foreach (var item in TimelineItems)
             {
-                TimelineItemsControl.ScrollIntoView(item);
-                TimelineItemsControl.UpdateLayout();
+                ScrollTimelineItemIntoView(item);
 
                 var container = FindVisualChildByDataContext(TimelineItemsControl, item);
                 if (container == null) continue;
@@ -322,7 +321,7 @@ namespace ArbeitszeitBericht.Views
 
             if (previouslyVisible != null)
             {
-                TimelineItemsControl.ScrollIntoView(previouslyVisible);
+                ScrollTimelineItemIntoView((TimeEntryItem)previouslyVisible);
             }
         }
 
@@ -726,8 +725,7 @@ namespace ArbeitszeitBericht.Views
                 // With virtualization, a newly inserted row may not have a realized
                 // container yet (e.g. it landed below the current viewport) - scroll it
                 // into view first so the panel creates its container before we look it up.
-                TimelineItemsControl.ScrollIntoView(item);
-                TimelineItemsControl.UpdateLayout();
+                ScrollTimelineItemIntoView(item);
 
                 var container = FindVisualChildByDataContext(TimelineItemsControl, item);
                 if (container != null)
@@ -747,8 +745,7 @@ namespace ArbeitszeitBericht.Views
             Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
             {
                 // Same virtualization consideration as FocusRowTime above.
-                TimelineItemsControl.ScrollIntoView(item);
-                TimelineItemsControl.UpdateLayout();
+                ScrollTimelineItemIntoView(item);
 
                 var container = FindVisualChildByDataContext(TimelineItemsControl, item);
                 if (container != null)
@@ -763,6 +760,25 @@ namespace ArbeitszeitBericht.Views
                     }
                 }
             }));
+        }
+
+        /// <summary>
+        /// TimelineItemsControl is a plain ItemsControl (not a Selector), so it has no
+        /// built-in ScrollIntoView. With virtualization enabled, a row that isn't currently
+        /// realized has no container at all, so callers that need to find a row's container
+        /// (CommitAllPendingEdits, FocusRowTime, FocusRowProject) must force it into view
+        /// first via the BringIntoViewStackPanel item panel, then let layout catch up.
+        /// </summary>
+        private void ScrollTimelineItemIntoView(TimeEntryItem item)
+        {
+            int index = TimelineItems.IndexOf(item);
+            if (index < 0) return;
+
+            if (FindVisualChild<BringIntoViewStackPanel>(TimelineItemsControl) is BringIntoViewStackPanel panel)
+            {
+                panel.BringIndexIntoViewPublic(index);
+                TimelineItemsControl.UpdateLayout();
+            }
         }
 
         private DependencyObject? FindVisualChildByDataContext(DependencyObject parent, object dataContext)
