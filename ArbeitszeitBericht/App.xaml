@@ -434,6 +434,7 @@
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6"
+                                    CacheMode="BitmapCache"
                                     Effect="{DynamicResource PrimaryShadowEffect}">
                                 <Grid>
                                     <Border x:Name="tint" Background="{DynamicResource PrimaryTintBrush}" CornerRadius="5"/>
@@ -471,6 +472,7 @@
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6" Padding="{TemplateBinding Padding}"
+                                    CacheMode="BitmapCache"
                                     Effect="{DynamicResource InputShadowEffect}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
@@ -613,6 +615,7 @@
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="4"
+                                    CacheMode="BitmapCache"
                                     Effect="{DynamicResource InputShadowEffect}">
                                 <ScrollViewer x:Name="PART_ContentHost"/>
                             </Border>
@@ -854,6 +857,7 @@
                                                 BorderThickness="1" 
                                                 CornerRadius="6"
                                                 Padding="2"
+                                                CacheMode="BitmapCache"
                                                 Effect="{DynamicResource GroupBoxShadowEffect}">
                                             <ItemsPresenter x:Name="ItemsPresenter" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
                                         </Border>
@@ -894,6 +898,7 @@
                             <Border Background="{TemplateBinding Background}"
                                     CornerRadius="8"
                                     Padding="{TemplateBinding Padding}"
+                                    CacheMode="BitmapCache"
                                     Effect="{DynamicResource GroupBoxShadowEffect}">
                                 <Grid>
                                     <Grid.RowDefinitions>
@@ -927,6 +932,7 @@
                                     Background="{DynamicResource ControlBackgroundBrush}"
                                     BorderBrush="Transparent"
                                     BorderThickness="1"
+                                    CacheMode="BitmapCache"
                                     Effect="{DynamicResource InputShadowEffect}">
                                 <Border x:Name="splitBorder"
                                         Width="20"
@@ -1301,6 +1307,7 @@
                             <Border x:Name="border" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="11"
+                                    CacheMode="BitmapCache"
                                     Effect="{DynamicResource InputShadowEffect}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
@@ -1610,6 +1617,7 @@
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6"
                                     Padding="{TemplateBinding Padding}"
+                                    CacheMode="BitmapCache"
                                     Effect="{DynamicResource InputShadowEffect}">
                                 <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
                             </Border>
@@ -1636,6 +1644,7 @@
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6"
                                     Padding="{TemplateBinding Padding}"
+                                    CacheMode="BitmapCache"
                                     Effect="{DynamicResource GroupBoxShadowEffect}">
                                 <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
                             </Border>

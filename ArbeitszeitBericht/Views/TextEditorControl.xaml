@@ -81,6 +81,7 @@
                                                 BorderBrush="{TemplateBinding BorderBrush}" 
                                                 BorderThickness="{TemplateBinding BorderThickness}"
                                                 CornerRadius="4"
+                                                CacheMode="BitmapCache"
                                                 Effect="{DynamicResource InputShadowEffect}">
                                             <Path x:Name="arrow" 
                                                   VerticalAlignment="Center" 
@@ -175,6 +176,7 @@
                 Background="{DynamicResource WarningBadgeBackgroundBrush}" 
                 BorderBrush="{DynamicResource WarningBrush}" 
                 BorderThickness="1" CornerRadius="6"
+                CacheMode="BitmapCache"
                 Effect="{DynamicResource WarningShadowEffect}"
                 Visibility="Collapsed">
             <DockPanel LastChildFill="True">
@@ -278,6 +280,20 @@
                                          Stroke="{DynamicResource ControlBackgroundBrush}" StrokeThickness="2">
                                     <Ellipse.Style>
                                         <Style TargetType="Ellipse">
+                                            <!-- BitmapCache: rasterizes this element (shadow
+                                                 included) once and reuses that bitmap on
+                                                 subsequent frames, instead of re-running the
+                                                 DropShadowEffect's blur on every layout pass.
+                                                 With a shadowed node on every timeline row,
+                                                 this is what actually stops window-resize
+                                                 from re-blurring every node on every frame -
+                                                 RenderingBias alone only changes how the blur
+                                                 itself is computed, not how often. -->
+                                            <Setter Property="CacheMode">
+                                                <Setter.Value>
+                                                    <BitmapCache/>
+                                                </Setter.Value>
+                                            </Setter>
                                             <Setter Property="Fill" Value="{DynamicResource BorderBrush}"/>
                                             <Setter Property="Effect">
                                                 <Setter.Value>
@@ -339,6 +355,7 @@
                                         HorizontalAlignment="Center" VerticalAlignment="Center"
                                         Background="{DynamicResource ControlBackgroundBrush}"
                                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4"
+                                        CacheMode="BitmapCache"
                                         Effect="{DynamicResource InputShadowEffect}">
                                     <Border.Style>
                                         <Style TargetType="Border">
