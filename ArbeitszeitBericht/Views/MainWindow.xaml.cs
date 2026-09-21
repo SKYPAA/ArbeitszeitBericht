@@ -522,12 +522,29 @@ namespace ArbeitszeitBericht.Views
                           ScrollViewerLog.VerticalOffset >= ScrollViewerLog.ScrollableHeight - 5.0;
 
         LogDocument.Blocks.Add(paragraph);
+        TrimLogDocumentIfNeeded();
 
         if (isAtBottom)
         {
           ScrollViewerLog.ScrollToEnd();
         }
       });
+    }
+
+    // A RichTextBox re-flows its ENTIRE FlowDocument's text layout whenever its available
+    // width changes - which a window resize does continuously. With no cap, every log line
+    // ever written this session (this can run for hours) stays in LogDocument forever, so
+    // the resize-triggered re-flow gets more expensive over the life of the session and can
+    // noticeably lag the whole window, since resizing re-flows this panel regardless of
+    // which tab is currently selected. Keeping only the most recent lines bounds that cost.
+    private const int MaxLogBlocks = 500;
+
+    private void TrimLogDocumentIfNeeded()
+    {
+      while (LogDocument.Blocks.Count > MaxLogBlocks)
+      {
+        LogDocument.Blocks.Remove(LogDocument.Blocks.FirstBlock);
+      }
     }
 
     private void AppendLogSectionHeader(string title)
@@ -552,6 +569,7 @@ namespace ArbeitszeitBericht.Views
                           ScrollViewerLog.VerticalOffset >= ScrollViewerLog.ScrollableHeight - 5.0;
 
         LogDocument.Blocks.Add(paragraph);
+        TrimLogDocumentIfNeeded();
 
         if (isAtBottom)
           ScrollViewerLog.ScrollToEnd();
