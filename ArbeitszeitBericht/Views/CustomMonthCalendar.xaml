@@ -8,7 +8,7 @@
              SnapsToDevicePixels="True"
              UseLayoutRounding="True">
 
-    <Border Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
+    <Border Style="{StaticResource CardBorderShadowStyle}" Padding="12">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -22,7 +22,7 @@
                     <Button x:Name="ButtonPrevMonth" Content="&lt;" Width="32" Height="32" Click="ButtonPrevMonth_Click" FontWeight="Bold" Margin="0,0,4,0"/>
                     <Button x:Name="ButtonNextMonth" Content="&gt;" Width="32" Height="32" Click="ButtonNextMonth_Click" FontWeight="Bold"/>
                 </StackPanel>
-                <Button Content="Heute" DockPanel.Dock="Right" Padding="10,4" Click="ButtonToday_Click"/>
+                <Button Content="Heute" Style="{StaticResource SecondaryButtonStyle}" DockPanel.Dock="Right" Padding="10,4" Click="ButtonToday_Click"/>
                 <TextBlock x:Name="TextMonthYear" Text="August 2026" FontSize="16" FontWeight="Bold" 
                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
             </DockPanel>

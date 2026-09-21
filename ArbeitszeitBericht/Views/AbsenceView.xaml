@@ -169,7 +169,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- Calendar Container (Column 0 in Wide mode, Row 0 in Narrow mode) -->
-                <Grid x:Name="CalendarContainer" Grid.Column="0" Grid.Row="0" Margin="0,0,15,0" MinHeight="350">
+                <Grid x:Name="CalendarContainer" Grid.Column="0" Grid.Row="0" MinHeight="350">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
@@ -221,10 +221,10 @@
                 </Grid>
 
                 <!-- Control Panel & Live Summary Container (Column 1 in Wide mode, Row 1 in Narrow mode) -->
-                <ScrollViewer x:Name="RightPanelScrollViewer" Grid.Column="1" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" PreviewMouseWheel="RightPanelScrollViewer_PreviewMouseWheel">
-                    <StackPanel x:Name="SummaryPanelContainer" Margin="0,0,6,0">
+                <ScrollViewer x:Name="RightPanelScrollViewer" Grid.Column="1" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" PreviewMouseWheel="RightPanelScrollViewer_PreviewMouseWheel" Margin="15,0,0,0">
+                    <StackPanel x:Name="SummaryPanelContainer">
                         <!-- Range & Options Card -->
-                        <Border Padding="15" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,15">
+                        <Border Style="{StaticResource CardBorderShadowStyle}" Padding="15" Margin="0,0,0,15">
                             <StackPanel>
                                 <Border Padding="10,8" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="1" CornerRadius="6" Margin="0,0,0,12">
                                     <StackPanel>
@@ -235,11 +235,11 @@
 
                                 <TextBlock Text="Schnellauswahl:" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                 <WrapPanel Margin="0,0,0,10">
-                                    <Button Content="Heute" Margin="0,0,4,4" Padding="8,4" Click="PresetToday_Click"/>
-                                    <Button Content="Diese Woche" Margin="0,0,4,4" Padding="8,4" Click="PresetThisWeek_Click"/>
-                                    <Button Content="Nächste Woche" Margin="0,0,4,4" Padding="8,4" Click="PresetNextWeek_Click"/>
-                                    <Button Content="Nächste 2 Wochen" Margin="0,0,4,4" Padding="8,4" Click="PresetNextTwoWeeks_Click"/>
-                                    <Button Content="Diesen Monat" Margin="0,0,4,4" Padding="8,4" Click="PresetThisMonth_Click"/>
+                                    <Button Content="Heute" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,4,4" Padding="8,4" Click="PresetToday_Click"/>
+                                    <Button Content="Diese Woche" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,4,4" Padding="8,4" Click="PresetThisWeek_Click"/>
+                                    <Button Content="Nächste Woche" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,4,4" Padding="8,4" Click="PresetNextWeek_Click"/>
+                                    <Button Content="Nächste 2 Wochen" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,4,4" Padding="8,4" Click="PresetNextTwoWeeks_Click"/>
+                                    <Button Content="Diesen Monat" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,4,4" Padding="8,4" Click="PresetThisMonth_Click"/>
                                 </WrapPanel>
 
                                 <Separator Margin="0,0,0,10" Background="{DynamicResource BorderBrush}"/>
@@ -305,7 +305,7 @@
                         </Border>
 
                         <!-- Breakdown Table & Stat Cards -->
-                        <Border Padding="15" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+                        <Border Style="{StaticResource CardBorderShadowStyle}" Padding="15">
                             <StackPanel>
                                 <TextBlock Text="Berechnete Auswirkung:" FontWeight="SemiBold" Margin="0,0,0,8"/>
 

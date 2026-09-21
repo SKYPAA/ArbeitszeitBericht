@@ -52,6 +52,7 @@
             <!-- Optional Delete button: sits directly left of Save -->
             <Button x:Name="ButtonDelete" Grid.Column="2"
                     Content="{Binding DeleteButtonText, ElementName=self}"
+                    Style="{StaticResource SecondaryButtonStyle}"
                     Visibility="{Binding IsDeleteVisible, ElementName=self, Converter={StaticResource BooleanToVisibilityConverter}}"
                     IsEnabled="{Binding IsDeleteEnabled, ElementName=self}"
                     MinWidth="{Binding SaveButtonMinWidth, ElementName=self}"

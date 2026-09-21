@@ -415,23 +415,72 @@
                 </Setter>
             </Style>
 
+            <SolidColorBrush x:Key="PrimaryTintBrush" Color="{DynamicResource PrimaryColor}" Opacity="0.12"/>
+            <SolidColorBrush x:Key="PrimaryTintHoverBrush" Color="{DynamicResource PrimaryColor}" Opacity="0.22"/>
+            <DropShadowEffect x:Key="PrimaryShadowEffect" x:Shared="False" BlurRadius="10" ShadowDepth="1.5" Direction="270" Color="{DynamicResource PrimaryColor}" Opacity="0.45" RenderingBias="Quality"/>
+            <DropShadowEffect x:Key="WarningShadowEffect" x:Shared="False" BlurRadius="20" ShadowDepth="5" Direction="270" Color="{DynamicResource WarningColor}" Opacity="0.9" RenderingBias="Quality"/>
+
             <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
-                <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
-                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Padding" Value="12,6"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="b" Background="{TemplateBinding Background}"
-                                    TextElement.Foreground="{TemplateBinding Foreground}"
-                                    CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="6"
+                                    Effect="{DynamicResource PrimaryShadowEffect}">
+                                <Grid>
+                                    <Border x:Name="tint" Background="{DynamicResource PrimaryTintBrush}" CornerRadius="5"/>
+                                    <ContentPresenter x:Name="content" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      Margin="{TemplateBinding Padding}"
+                                                      TextElement.Foreground="{TemplateBinding Foreground}"/>
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="tint" Property="Background" Value="{DynamicResource PrimaryTintHoverBrush}"/>
+                                    <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource PrimaryHoverBrush}"/>
+                                    <Setter TargetName="content" Property="TextElement.Foreground" Value="{DynamicResource PrimaryHoverBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryHoverBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="b" Property="Opacity" Value="0.5"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="SecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Padding" Value="12,6"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="border" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="6" Padding="{TemplateBinding Padding}"
+                                    Effect="{DynamicResource InputShadowEffect}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource PrimaryHoverBrush}"/>
-                                    <Setter TargetName="b" Property="TextElement.Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
-                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
+                                    <Setter TargetName="border" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                                    <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="border" Property="Opacity" Value="0.5"/>
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -448,6 +497,17 @@
                 <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                 <Setter Property="BorderThickness" Value="0,1,0,0"/>
                 <Setter Property="Padding" Value="20,10"/>
+            </Style>
+
+            <Style x:Key="CardBorderStyle" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="8"/>
+            </Style>
+
+            <Style x:Key="CardBorderShadowStyle" TargetType="Border" BasedOn="{StaticResource CardBorderStyle}">
+                <Setter Property="Effect" Value="{DynamicResource GroupBoxShadowEffect}"/>
             </Style>
 
             <!-- Modern Segmented TabControl Style -->
@@ -541,7 +601,7 @@
                 <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                 <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}"/>
-                <Setter Property="BorderBrush" Value="Transparent"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="Padding" Value="6,5"/>
                 <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -1182,7 +1242,79 @@
                 </Style.Triggers>
             </Style>
 
+            <!-- Small, transparent, icon-only button (a single glyph like ✕, ➕, ✏️) for use
+                 anywhere in ordinary content - a search box's clear button, a closable tab,
+                 a row's inline action, etc. Distinct from CaptionButtonStyle above, which is
+                 specifically for the window's own title bar (WindowChrome hit-testing, fully
+                 circular hover to match the OS caption buttons); this one uses the app's
+                 normal 4px corner radius and general-purpose ControlHoverBrush so it reads as
+                 part of the page rather than window chrome. No separate pressed state, same
+                 as the rest of the app's buttons. -->
+            <Style x:Key="IconButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Width" Value="20"/>
+                <Setter Property="Height" Value="20"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="4">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="border" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
 
+            <!-- Same as IconButtonStyle, but the hover highlight reads as destructive (red-
+                 tinted) - for a close/delete glyph specifically, as opposed to a neutral
+                 action like a search box's clear button. -->
+            <Style x:Key="IconButtonDangerStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- Round, bordered delete/remove button - originally the day-editor's per-row
+                 "remove this entry" button; promoted here so any other view (e.g. the
+                 Project Management search-clear button) can share the exact same look
+                 instead of re-implementing it. -->
+            <Style x:Key="DeleteEntryButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="border" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="11"
+                                    Effect="{DynamicResource InputShadowEffect}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="border" Property="Background" Value="{DynamicResource DeleteEntryHoverBrush}"/>
+                                    <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
 
             <!-- Modern DataGrid & Cell Styles -->
             <Style TargetType="{x:Type DataGrid}">

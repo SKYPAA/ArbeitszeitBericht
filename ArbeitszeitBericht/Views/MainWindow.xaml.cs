@@ -89,6 +89,7 @@ namespace ArbeitszeitBericht.Views
       Loaded += MainWindow_Loaded;
       StateChanged += MainWindow_StateChanged;
       ToastService.OnShowToast += ToastService_OnShowToast;
+      ProjectsCtrl.ProjectMappingChanged += ProjectsCtrl_ProjectMappingChanged;
       Init();
     }
 
@@ -472,7 +473,6 @@ namespace ArbeitszeitBericht.Views
         TextEditStatCards.Text = "Fertig";
         IconEditStatCards.Data = Geometry.Parse("M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z");
         ButtonEditStatCards.Style = (Style)FindResource("PrimaryButton");
-        SummaryPlaceholder.Visibility = Visibility.Collapsed;
         SummaryCardsPanel.Visibility = Visibility.Visible;
       }
       else
@@ -482,7 +482,6 @@ namespace ArbeitszeitBericht.Views
         ButtonEditStatCards.ClearValue(StyleProperty);
         if (!_hasWorkedSummaryData)
         {
-          SummaryPlaceholder.Visibility = Visibility.Visible;
           SummaryCardsPanel.Visibility = Visibility.Collapsed;
         }
       }
@@ -612,8 +611,29 @@ namespace ArbeitszeitBericht.Views
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
 
-      ProjectsCtrl.InitializeData(TextBoxDataPath.Text);
+      if (_projectsCacheStale)
+      {
+        _projectsCacheStale = false;
+        ProjectsCtrl.LoadProjects();
+      }
+      else
+      {
+        ProjectsCtrl.InitializeData(TextBoxDataPath.Text);
+      }
+
       UpdateNavSlidingIndicator(NavButtonProjects, animate: true);
+    }
+
+    // Set whenever a day's entries are saved, since saving can create a brand-new
+    // project on the fly (see DatabaseService.GetOrCreateProjectId). ProjectsCtrl is a
+    // single long-lived instance that otherwise only reloads on folder-path changes, so
+    // without this a newly typed project silently never appears in Project Management
+    // until an unrelated forced reload happens to occur.
+    private bool _projectsCacheStale = false;
+
+    private void MarkProjectsCacheStale()
+    {
+      _projectsCacheStale = true;
     }
 
     public void SelectTargetHoursView()
@@ -944,6 +964,7 @@ namespace ArbeitszeitBericht.Views
 
       var control = new TextEditorControl(path, date);
       control.Saved += (s, e) => RefreshDashboardIfValid();
+      control.Saved += (s, e) => MarkProjectsCacheStale();
 
       var tab = new EditorTabItem
       {
@@ -967,8 +988,21 @@ namespace ArbeitszeitBericht.Views
     {
       if (string.IsNullOrWhiteSpace(projectName) || projectName == "Gesamt") return;
 
-      SelectProjectsView();
-      ProjectsCtrl.SelectAndFocusProject(projectName);
+      // Bypass SelectProjectsView's own (possibly stale-cache) load and go straight to an
+      // awaited forced reload, so a project created moments ago is guaranteed to be found.
+      _projectsCacheStale = false;
+
+      DeselectAllTabs();
+      ActiveNavView = "Projects";
+      GridDashboard.Visibility = Visibility.Collapsed;
+      AbsenceCtrl.Visibility = Visibility.Collapsed;
+      ProjectsCtrl.Visibility = Visibility.Visible;
+      TargetHoursCtrl.Visibility = Visibility.Collapsed;
+      if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
+      EditorHostGrid.Visibility = Visibility.Collapsed;
+      UpdateNavSlidingIndicator(NavButtonProjects, animate: true);
+
+      _ = ProjectsCtrl.RefreshAndSelectProjectAsync(projectName);
     }
 
     public void SelectTab(EditorTabItem? tab, Button? targetButton = null)
@@ -1091,6 +1125,17 @@ namespace ArbeitszeitBericht.Views
     private void ProjectsCtrl_ProjectsChanged(object? sender, EventArgs e)
     {
       RefreshDashboardIfValid();
+    }
+
+    private void ProjectsCtrl_ProjectMappingChanged(object? sender, ProjectMappingChangedEventArgs e)
+    {
+      // Propagate a delete/rename/merge from Project Management into every currently open
+      // day-editor tab, so none of them keep showing a project name that no longer exists
+      // in the database until the tab happens to be closed and reopened.
+      foreach (var tab in EditorTabs)
+      {
+        tab.Control?.ReconcileProjectRename(e.OldName, e.NewName, e.WasDeleted);
+      }
     }
 
     private void TargetHoursCtrl_TargetHoursSaved(object? sender, EventArgs e)
@@ -1443,7 +1488,6 @@ namespace ArbeitszeitBericht.Views
       _hasWorkedSummaryData = summary.WorkedDays > 0;
       if (_hasWorkedSummaryData || _isStatCardsEditMode)
       {
-        SummaryPlaceholder.Visibility = Visibility.Collapsed;
         SummaryCardsPanel.Visibility = Visibility.Visible;
 
         CardTotal.Value = $"{MainViewModel.FormatTimeSpan(summary.TotalActualDuration)} h";
@@ -1485,7 +1529,6 @@ namespace ArbeitszeitBericht.Views
       }
       else
       {
-        SummaryPlaceholder.Visibility = Visibility.Visible;
         SummaryCardsPanel.Visibility = Visibility.Collapsed;
       }
     }

@@ -52,10 +52,10 @@
 
                 <!-- Inline Action Buttons -->
                 <StackPanel x:Name="StackPanelButtons" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                    <Button x:Name="ButtonYes" Content="Ja" Width="85" Padding="10,6" Margin="6,0,0,0" FontWeight="SemiBold" Click="ButtonYes_Click" IsDefault="True"/>
-                    <Button x:Name="ButtonNo" Content="Nein" Width="85" Padding="10,6" Margin="6,0,0,0" FontWeight="SemiBold" Click="ButtonNo_Click"/>
-                    <Button x:Name="ButtonOk" Content="OK" Width="85" Padding="10,6" Margin="6,0,0,0" FontWeight="SemiBold" Click="ButtonOk_Click" IsDefault="True"/>
-                    <Button x:Name="ButtonCancel" Content="Abbrechen" Width="95" Padding="10,6" Margin="6,0,0,0" FontWeight="SemiBold" Click="ButtonCancel_Click" IsCancel="True"/>
+                    <Button x:Name="ButtonYes" Content="Ja" Style="{StaticResource PrimaryButton}" Width="85" Padding="10,6" Margin="6,0,0,0" FontWeight="SemiBold" Click="ButtonYes_Click" IsDefault="True"/>
+                    <Button x:Name="ButtonNo" Content="Nein" Style="{StaticResource SecondaryButtonStyle}" Width="85" Padding="10,6" Margin="6,0,0,0" FontWeight="SemiBold" Click="ButtonNo_Click"/>
+                    <Button x:Name="ButtonOk" Content="OK" Style="{StaticResource PrimaryButton}" Width="85" Padding="10,6" Margin="6,0,0,0" FontWeight="SemiBold" Click="ButtonOk_Click" IsDefault="True"/>
+                    <Button x:Name="ButtonCancel" Content="Abbrechen" Style="{StaticResource SecondaryButtonStyle}" Width="95" Padding="10,6" Margin="6,0,0,0" FontWeight="SemiBold" Click="ButtonCancel_Click" IsCancel="True"/>
                 </StackPanel>
             </Grid>
         </Grid>

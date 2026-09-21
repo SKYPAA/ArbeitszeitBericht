@@ -51,7 +51,7 @@
 
                 <!-- Buttons Area (with margin so it doesn't touch window edges) -->
                 <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="10,4,10,8">
-                    <Button Content="Abbrechen" Width="70" Margin="0,0,6,0" IsCancel="True" Click="ButtonCancel_Click"/>
+                    <Button Content="Abbrechen" Style="{StaticResource SecondaryButtonStyle}" Width="70" Margin="0,0,6,0" IsCancel="True" Click="ButtonCancel_Click"/>
                     <Button Content="OK" Width="70" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="ButtonOk_Click"/>
                 </StackPanel>
             </Grid>

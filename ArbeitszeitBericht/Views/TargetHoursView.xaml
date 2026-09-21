@@ -97,11 +97,7 @@
             </Setter>
         </Style>
 
-        <Style x:Key="EqualizerDayCardStyle" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+        <Style x:Key="EqualizerDayCardStyle" TargetType="Border" BasedOn="{StaticResource CardBorderShadowStyle}">
             <Setter Property="Padding" Value="8,12"/>
             <Setter Property="Margin" Value="4,0"/>
         </Style>
@@ -255,7 +251,7 @@
                 </GroupBox>
 
                 <!-- Initial Overtime Balance Box -->
-                <Border CornerRadius="8" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="20,15" Margin="4,0,4,20" ClipToBounds="False">
+                <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20,15" Margin="4,0,4,20" ClipToBounds="False">
                     <StackPanel>
                         <TextBlock Text="Überstunden Startwert (Übertrag)" FontSize="15" FontWeight="Bold" Margin="0,0,0,6" Foreground="{DynamicResource PrimaryBrush}"/>
                         <TextBlock Text="Start-Saldo für die Überstundenberechnung in Stunden (z.B. +12,5 oder -5):" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" Margin="0,0,0,12"/>

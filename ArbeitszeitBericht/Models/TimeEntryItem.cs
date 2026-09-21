@@ -11,6 +11,7 @@ namespace ArbeitszeitBericht.Models
         private string _validationError = string.Empty;
         private bool _isValid = true;
         private bool _isDurationWarning = false;
+        private bool _isDeletedProject = false;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -40,6 +41,7 @@ namespace ArbeitszeitBericht.Models
                     this.OnPropertyChanged(nameof(this.IsPause));
                     this.OnPropertyChanged(nameof(this.IsFeierabend));
                     this.OnPropertyChanged(nameof(this.IsNormalProject));
+                    this.OnPropertyChanged(nameof(this.WarningBadgeTooltip));
                 }
             }
         }
@@ -68,6 +70,8 @@ namespace ArbeitszeitBericht.Models
                     this._validationError = value;
                     this.OnPropertyChanged();
                     this.OnPropertyChanged(nameof(this.HasError));
+                    this.OnPropertyChanged(nameof(this.HasWarningBadge));
+                    this.OnPropertyChanged(nameof(this.WarningBadgeTooltip));
                 }
             }
         }
@@ -98,7 +102,36 @@ namespace ArbeitszeitBericht.Models
             }
         }
 
+        // Set when this row's Project no longer exists in Project Management (the project
+        // was deleted there). Kept separate from ValidationError/IsValid on purpose: those
+        // two are reset on every keystroke by TextEditorControl.UpdateDurationsAndValidation
+        // and drive whether a row's duration is computed, whereas this is a standing notice
+        // that should survive edits to other rows and never block duration calculation.
+        public bool IsDeletedProject
+        {
+            get => this._isDeletedProject;
+            set
+            {
+                if (this._isDeletedProject != value)
+                {
+                    this._isDeletedProject = value;
+                    this.OnPropertyChanged();
+                    this.OnPropertyChanged(nameof(this.HasWarningBadge));
+                    this.OnPropertyChanged(nameof(this.WarningBadgeTooltip));
+                }
+            }
+        }
+
         public bool HasError => !string.IsNullOrEmpty(this.ValidationError);
+
+        // Drives the existing per-row "!" warning badge: shown for a time-validation error
+        // (as before) or now also when this row's project has been deleted.
+        public bool HasWarningBadge => this.HasError || this.IsDeletedProject;
+
+        public string WarningBadgeTooltip => this.HasError
+            ? this.ValidationError
+            : (this.IsDeletedProject ? $"Das Projekt '{this.Project}' wurde gelöscht." : string.Empty);
+
         public bool IsPause => this.Project.Equals("Pause", StringComparison.OrdinalIgnoreCase);
         public bool IsFeierabend => this.Project.Equals("Feierabend", StringComparison.OrdinalIgnoreCase);
         public bool IsNormalProject => !this.IsPause && !this.IsFeierabend && !string.IsNullOrWhiteSpace(this.Project);

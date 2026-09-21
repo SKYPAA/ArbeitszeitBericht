@@ -1,12 +1,30 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
 using Serilog;
 
 namespace ArbeitszeitBericht.Views
 {
+    // Distinct from OverviewsControl's own (currently unraised) ProjectRenamedEventArgs:
+    // this one also carries WasDeleted, since a delete needs a different tab-side reaction
+    // (a warning toast) than a plain rename or merge (an informational one).
+    public class ProjectMappingChangedEventArgs : EventArgs
+    {
+        public string OldName { get; }
+        public string NewName { get; }
+        public bool WasDeleted { get; }
+
+        public ProjectMappingChangedEventArgs(string oldName, string newName, bool wasDeleted)
+        {
+            OldName = oldName;
+            NewName = newName;
+            WasDeleted = wasDeleted;
+        }
+    }
+
     public partial class ProjectManagementView : UserControl
     {
         private string _folderPath = string.Empty;
@@ -15,7 +33,23 @@ namespace ArbeitszeitBericht.Views
         private CancellationTokenSource? _loadCts;
         private bool _isDataLoaded = false;
 
+        // The full, unfiltered project list from the last load. TextBoxSearch never filters
+        // this synchronously on the UI thread: typing only restarts a short debounce timer,
+        // so keystrokes are never blocked by (re-)computing or re-rendering the grid. The
+        // actual filtering runs on a background thread once typing pauses, with the loading
+        // overlay shown for as long as a filter is pending or in flight.
+        private List<ProjectInfo> _allProjects = new();
+        private DispatcherTimer? _searchDebounceTimer;
+        private CancellationTokenSource? _filterCts;
+        private const int SearchDebounceMs = 200;
+
         public event EventHandler? ProjectsChanged;
+
+        // Raised whenever a project's entries end up under a different name in the database
+        // (deleted -> "Gelöscht", renamed, or merged into another project), so that any
+        // currently open day-editor tabs can relabel their already-loaded rows in place
+        // instead of silently going stale until the tab is closed and reopened.
+        public event EventHandler<ProjectMappingChangedEventArgs>? ProjectMappingChanged;
 
         public bool HasChanges { get; private set; } = false;
 
@@ -62,6 +96,7 @@ namespace ArbeitszeitBericht.Views
 
             if (LoadingOverlay != null)
             {
+                if (TextBlockLoadingOverlay != null) TextBlockLoadingOverlay.Text = "Projekte werden geladen...";
                 LoadingOverlay.Visibility = Visibility.Visible;
             }
 
@@ -72,13 +107,13 @@ namespace ArbeitszeitBericht.Views
 
                 if (cts.Token.IsCancellationRequested) return;
 
-                var manageableProjects = projects.Where(p => 
-                    !p.Name.Equals("Pause", StringComparison.OrdinalIgnoreCase) && 
+                var manageableProjects = projects.Where(p =>
+                    !p.Name.Equals("Pause", StringComparison.OrdinalIgnoreCase) &&
                     !p.Name.Equals("Feierabend", StringComparison.OrdinalIgnoreCase) &&
                     !p.Name.Equals("Gelöscht", StringComparison.OrdinalIgnoreCase)).ToList();
 
-                DataGridProjects.ItemsSource = manageableProjects;
-                ApplyFilter();
+                _allProjects = manageableProjects;
+                ApplyFilter(debounce: false);
                 _isDataLoaded = true;
                 _lastLoadedPath = path;
             }
@@ -104,31 +139,119 @@ namespace ArbeitszeitBericht.Views
 
         private void TextBoxSearch_TextChanged(object sender, TextChangedEventArgs e)
         {
-            ApplyFilter();
+            // Never filter synchronously here - that would re-run the predicate and force the
+            // DataGrid to re-layout on every single keystroke, which is what made typing feel
+            // clunky. Instead just (re)start a short debounce timer; the actual filtering
+            // happens once typing pauses, see ApplyFilter/RunFilterAsync.
+            ApplyFilter(debounce: true);
         }
 
-        private void ApplyFilter()
+        private void ButtonClearSearch_Click(object sender, RoutedEventArgs e)
         {
-            var view = System.Windows.Data.CollectionViewSource.GetDefaultView(DataGridProjects.ItemsSource);
-            if (view != null)
+            TextBoxSearch.Clear();
+            TextBoxSearch.Focus();
+
+            // A deliberate clear click should show the full list right away rather than
+            // waiting out the debounce meant for incidental typing.
+            ApplyFilter(debounce: false);
+        }
+
+        private void ApplyFilter(bool debounce)
+        {
+            if (!debounce)
+            {
+                _searchDebounceTimer?.Stop();
+                _ = RunFilterAsync();
+                return;
+            }
+
+            // Typing itself is never touched by any of this - no overlay, no work - only once
+            // typing actually pauses for SearchDebounceMs does filtering (and, if that turns
+            // out to take a moment, the overlay) kick in.
+            if (_searchDebounceTimer == null)
+            {
+                _searchDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(SearchDebounceMs) };
+                _searchDebounceTimer.Tick += (s, e) =>
+                {
+                    _searchDebounceTimer!.Stop();
+                    _ = RunFilterAsync();
+                };
+            }
+
+            _searchDebounceTimer.Stop();
+            _searchDebounceTimer.Start();
+        }
+
+        // How long a filter pass is allowed to run before the loading overlay appears for it.
+        // Filtering the in-memory list is normally fast enough that this never fires, so the
+        // overlay stays reserved for the rare case the user actually has to wait, instead of
+        // flashing on and off after every pause in typing.
+        private const int FilterOverlayDelayMs = 80;
+
+        private async Task RunFilterAsync()
+        {
+            _filterCts?.Cancel();
+            var cts = new CancellationTokenSource();
+            _filterCts = cts;
+
+            var overlayTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(FilterOverlayDelayMs) };
+            overlayTimer.Tick += (s, e) =>
+            {
+                overlayTimer.Stop();
+                if (_filterCts == cts && LoadingOverlay != null)
+                {
+                    if (TextBlockLoadingOverlay != null) TextBlockLoadingOverlay.Text = "Filtere...";
+                    LoadingOverlay.Visibility = Visibility.Visible;
+                }
+            };
+            overlayTimer.Start();
+
+            try
             {
                 string searchText = TextBoxSearch.Text.Trim();
-                if (string.IsNullOrEmpty(searchText))
+                var source = _allProjects;
+
+                List<ProjectInfo> filtered = await Task.Run(() =>
                 {
-                    view.Filter = null;
-                }
-                else
-                {
-                    view.Filter = obj =>
+                    if (string.IsNullOrEmpty(searchText))
                     {
-                        if (obj is ProjectInfo project)
-                        {
-                            bool matchName = project.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase);
-                            bool matchTfsId = project.TfsId?.ToString().Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false;
-                            return matchName || matchTfsId;
-                        }
-                        return false;
-                    };
+                        return source;
+                    }
+
+                    return source.Where(project =>
+                    {
+                        bool matchName = project.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase);
+                        bool matchTfsId = project.TfsId?.ToString().Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false;
+                        return matchName || matchTfsId;
+                    }).ToList();
+                }, cts.Token);
+
+                if (cts.Token.IsCancellationRequested) return;
+
+                // Swapping ItemsSource always drops the DataGrid's own selection, which would
+                // otherwise blank out the edit form under the user's hands while they're still
+                // typing in the search box. Restore it by reference when the selected project
+                // is still part of the filtered results.
+                var previousSelection = _selectedProject;
+
+                DataGridProjects.ItemsSource = filtered;
+
+                if (previousSelection != null && filtered.Contains(previousSelection))
+                {
+                    DataGridProjects.SelectedItem = previousSelection;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // A newer keystroke superseded this filter pass; its own RunFilterAsync call
+                // will apply the up-to-date result.
+            }
+            finally
+            {
+                overlayTimer.Stop();
+                if (_filterCts == cts && LoadingOverlay != null)
+                {
+                    LoadingOverlay.Visibility = Visibility.Collapsed;
                 }
             }
         }
@@ -193,6 +316,7 @@ namespace ArbeitszeitBericht.Views
                     await LoadProjectsAsync(forceReload: true);
                     ToastService.Success($"Projekt '{deletedName}' gelöscht.");
                     ProjectsChanged?.Invoke(this, EventArgs.Empty);
+                    ProjectMappingChanged?.Invoke(this, new ProjectMappingChangedEventArgs(deletedName, "Gelöscht", wasDeleted: true));
                 }
                 catch (Exception ex)
                 {
@@ -240,6 +364,9 @@ namespace ArbeitszeitBericht.Views
                 var allProjects = await Task.Run(() => DatabaseService.GetAllProjects(path));
                 var existingWithName = allProjects.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
+                string? previousName = _selectedProject?.Name;
+                bool wasMerged = false;
+
                 if (_selectedProject == null)
                 {
                     if (existingWithName != null)
@@ -268,6 +395,7 @@ namespace ArbeitszeitBericht.Views
                         {
                             DatabaseService.MergeProjects(_folderPath, _selectedProject.Id, existingWithName.Id, tfsId);
                             Log.Information($"Projekt '{_selectedProject.Name}' (ID: {_selectedProject.Id}) in '{name}' (ID: {existingWithName.Id}) zusammengeführt.");
+                            wasMerged = true;
                         }
                         else
                         {
@@ -286,6 +414,11 @@ namespace ArbeitszeitBericht.Views
                 await LoadProjectsAsync(forceReload: true);
                 ToastService.Success($"Projekt '{name}' gespeichert.");
                 ProjectsChanged?.Invoke(this, EventArgs.Empty);
+
+                if (previousName != null && !previousName.Equals(name, StringComparison.OrdinalIgnoreCase))
+                {
+                    ProjectMappingChanged?.Invoke(this, new ProjectMappingChangedEventArgs(previousName, name, wasDeleted: wasMerged));
+                }
             }
             catch (Exception ex)
             {
@@ -421,22 +554,43 @@ namespace ArbeitszeitBericht.Views
                 await LoadProjectsAsync();
             }
 
+            return await SelectAndFocusLoadedProjectAsync(projectName);
+        }
+
+        // Forces a fresh reload from the database before selecting, so a project that was
+        // just created elsewhere (e.g. by saving a day's entries) is guaranteed to be
+        // present, instead of racing an in-flight or stale load.
+        public async Task<bool> RefreshAndSelectProjectAsync(string projectName)
+        {
+            if (string.IsNullOrWhiteSpace(projectName)) return false;
+
+            await LoadProjectsAsync(forceReload: true);
+
+            return await SelectAndFocusLoadedProjectAsync(projectName);
+        }
+
+        private async Task<bool> SelectAndFocusLoadedProjectAsync(string projectName)
+        {
             if (!string.IsNullOrEmpty(TextBoxSearch.Text))
             {
+                // Clearing this no longer synchronously repopulates DataGridProjects.ItemsSource
+                // (filtering is now debounced), so look the target project up directly in the
+                // full list instead of whatever the grid happens to be showing right now, and
+                // await an immediate (non-debounced) refresh so the grid has genuinely caught
+                // up before we try to select into it.
                 TextBoxSearch.Text = string.Empty;
+                _searchDebounceTimer?.Stop();
+                await RunFilterAsync();
             }
 
-            if (DataGridProjects.ItemsSource is IEnumerable<ProjectInfo> projectList)
+            var targetProject = _allProjects.FirstOrDefault(p => string.Equals(p.Name, projectName, StringComparison.OrdinalIgnoreCase));
+            if (targetProject != null)
             {
-                var targetProject = projectList.FirstOrDefault(p => string.Equals(p.Name, projectName, StringComparison.OrdinalIgnoreCase));
-                if (targetProject != null)
-                {
-                    DataGridProjects.SelectedItem = targetProject;
-                    DataGridProjects.ScrollIntoView(targetProject);
-                    TextBoxProjectName.Focus();
-                    TextBoxProjectName.SelectAll();
-                    return true;
-                }
+                DataGridProjects.SelectedItem = targetProject;
+                DataGridProjects.ScrollIntoView(targetProject);
+                TextBoxProjectName.Focus();
+                TextBoxProjectName.SelectAll();
+                return true;
             }
             return false;
         }

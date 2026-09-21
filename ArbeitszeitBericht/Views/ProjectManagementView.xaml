@@ -32,7 +32,7 @@
             </Grid.RowDefinitions>
 
             <!-- List of Projects -->
-            <Border Grid.Row="0" Margin="0,0,0,15" CornerRadius="8" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="15">
+            <Border Style="{StaticResource CardBorderShadowStyle}" Grid.Row="0" Margin="0,0,0,15" Padding="15">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -44,9 +44,35 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Suchen:" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                        <TextBox x:Name="TextBoxSearch" Grid.Column="1" Height="28" FontSize="14" Padding="6,2" VerticalContentAlignment="Center" TextChanged="TextBoxSearch_TextChanged"/>
+                        <TextBlock Grid.Column="0" Text="Suchen:" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        <TextBox Grid.Column="1" x:Name="TextBoxSearch" Height="28" FontSize="14" Padding="6,2" VerticalContentAlignment="Center" TextChanged="TextBoxSearch_TextChanged">
+                            <TextBox.Style>
+                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text.Length, RelativeSource={RelativeSource Self}}" Value="0">
+                                            <Setter Property="Margin" Value="0,0,0,0"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBox.Style>
+                        </TextBox>
+                        <Button Grid.Column="2" x:Name="ButtonClearSearch" Content="✕" Click="ButtonClearSearch_Click"
+                                Width="22" Height="22" Padding="0" Margin="8,0,0, 0" FontSize="10"
+                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                ToolTip="Suche löschen">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource DeleteEntryButtonStyle}">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text.Length, ElementName=TextBoxSearch}" Value="0">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                     </Grid>
 
                     <DataGrid x:Name="DataGridProjects" 
@@ -119,7 +145,7 @@
                                           Data="M 24,4 A 20,20 0 0 1 44,24"/>
                                 </Canvas>
                             </Viewbox>
-                            <TextBlock Text="Projekte werden geladen..." FontSize="13" FontWeight="SemiBold"
+                            <TextBlock x:Name="TextBlockLoadingOverlay" Text="Projekte werden geladen..." FontSize="13" FontWeight="SemiBold"
                                        Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
                         </StackPanel>
                     </Grid>
@@ -176,14 +202,11 @@
                     <TextBox x:Name="TextBoxTfsId" Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" VerticalAlignment="Center" Padding="6,4"/>
                 </Grid>
 
-                <!-- Action Footer Bar (unified Save/Delete-button template used across the app).
-                     "Neu" sits in ExtraContent (column 0, far left); Löschen (only while editing)
-                     sits directly left of Speichern (columns 2/3, right). -->
                 <local:SaveActionBar x:Name="ProjectSaveBar" Grid.Row="2"
                                       SaveButtonText="Speichern" SaveClick="ButtonSave_Click"
                                       DeleteButtonText="Löschen" IsDeleteVisible="False" DeleteClick="ButtonDelete_Click">
                     <local:SaveActionBar.ExtraContent>
-                        <Button Content="Neu" MinWidth="90" Click="ButtonNew_Click" VerticalAlignment="Center"/>
+                        <Button Content="Neu" Style="{StaticResource SecondaryButtonStyle}" MinWidth="90" Click="ButtonNew_Click" VerticalAlignment="Center"/>
                     </local:SaveActionBar.ExtraContent>
                 </local:SaveActionBar>
             </Grid>

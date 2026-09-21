@@ -61,6 +61,15 @@ namespace ArbeitszeitBericht.Views
 
             TimelineItemsControl.ItemsSource = TimelineItems;
 
+            // The timeline's per-row track segment (see TextEditorControl.xaml /
+            // TimelineSegmentConverter) draws a gradient from this row's node color to the
+            // NEXT row's node color, so it needs to repaint whenever a neighboring row is
+            // added or removed - not just when its own Time/Project changes. A plain Binding
+            // doesn't react to CollectionChanged, so refresh the ItemsControl explicitly
+            // whenever the collection is structurally mutated (Add/Insert/Remove/Clear);
+            // this re-evaluates every row's bindings, including the segment converter.
+            TimelineItems.CollectionChanged += (s, e) => TimelineItemsControl.Items.Refresh();
+
             // Command bindings for Ctrl+S inside editor
             CommandBindings.Add(new CommandBinding(ApplicationCommands.Save, (s, e) => SaveCurrentFile()));
             InputBindings.Add(new KeyBinding(ApplicationCommands.Save, Key.S, ModifierKeys.Control));
@@ -92,6 +101,66 @@ namespace ArbeitszeitBericht.Views
                 {
                     AvailableProjects.Add(project);
                 }
+            }
+        }
+
+        // Called by MainWindow whenever a project is deleted, renamed, or merged in Project
+        // Management, so this already-open tab reflects the change immediately instead of
+        // going stale until the tab is closed and reopened.
+        //
+        // On delete: the row's project NAME is left as-is (the database has already moved
+        // its entries to "Gelöscht" underneath, but showing that here would erase what the
+        // user typed from view for no benefit) - instead the row's existing warning badge
+        // ("!" icon, otherwise only used for time-validation errors) is turned on to flag
+        // that the project no longer exists.
+        //
+        // On rename/merge: the entries have legitimately moved to a different, still-live
+        // project, so the row is relabeled to match.
+        public void ReconcileProjectRename(string oldName, string newName, bool wasDeleted)
+        {
+            if (string.IsNullOrEmpty(oldName) || oldName.Equals(newName, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            // Neither branch below is a new edit the user needs to save (the database already
+            // reflects it via DeleteProject/UpdateProject/MergeProjects), so suppress the
+            // dirty-tracking that TimelineItem_PropertyChanged would otherwise trigger.
+            bool wasLoading = _isLoading;
+            _isLoading = true;
+            bool affectedThisTab = false;
+            try
+            {
+                foreach (var item in TimelineItems)
+                {
+                    if (string.IsNullOrEmpty(item.Project) || !item.Project.Equals(oldName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    affectedThisTab = true;
+
+                    if (wasDeleted)
+                    {
+                        item.IsDeletedProject = true;
+                    }
+                    else
+                    {
+                        item.Project = newName;
+                    }
+                }
+            }
+            finally
+            {
+                _isLoading = wasLoading;
+            }
+
+            LoadAvailableProjects();
+
+            if (affectedThisTab)
+            {
+                UpdateDurationsAndValidation();
+                UpdatePreview();
             }
         }
 
@@ -134,6 +203,14 @@ namespace ArbeitszeitBericht.Views
             if (e.PropertyName == nameof(TimeEntryItem.Time) ||
                 e.PropertyName == nameof(TimeEntryItem.Project))
             {
+                // A real user edit to the project field supersedes any earlier "this project
+                // was deleted" flag from ReconcileProjectRename - whatever they've typed now
+                // is what matters going forward.
+                if (e.PropertyName == nameof(TimeEntryItem.Project) && sender is TimeEntryItem editedItem)
+                {
+                    editedItem.IsDeletedProject = false;
+                }
+
                 UpdateDurationsAndValidation();
                 MarkAsDirty();
 
@@ -156,7 +233,12 @@ namespace ArbeitszeitBericht.Views
 
                 if (!TimeEntryItem.TryParseTime(current.Time, out var currentTime))
                 {
-                    current.ValidationError = "Ungültige Uhrzeit (z.B. 08:00 oder 830)";
+                    // An empty time is a not-yet-filled-in new row, not a mistake the user
+                    // made - only flag the warning badge once there's actually invalid text
+                    // in the field (e.g. "abc" or "99:99").
+                    current.ValidationError = string.IsNullOrEmpty(current.Time)
+                        ? string.Empty
+                        : "Ungültige Uhrzeit (z.B. 08:00 oder 830)";
                     current.IsValid = false;
                     current.DurationText = string.Empty;
                     continue;
