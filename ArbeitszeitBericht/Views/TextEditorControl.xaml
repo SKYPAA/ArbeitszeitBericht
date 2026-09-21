@@ -432,6 +432,23 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+
+            <!-- Resize placeholder: TimelineItemsControl is briefly collapsed for the
+                 duration of a live window drag-resize (see BeginResizeSuspend/
+                 EndResizeSuspend in the code-behind) so WPF isn't running a full layout pass
+                 on every row on every WM_SIZE message. Without this, that made the timeline
+                 look empty/broken during a resize; this message fills the same Grid.Row="2"
+                 slot only while the timeline is hidden, so it reads as "temporarily paused"
+                 rather than "the data disappeared". Starts Collapsed; the code-behind flips
+                 the two elements' visibility together. -->
+            <StackPanel x:Name="TimelineResizePlaceholder" Visibility="Collapsed"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        IsHitTestVisible="False">
+                <TextBlock Text="Wird während der Größenänderung ausgeblendet..."
+                           HorizontalAlignment="Center"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           FontSize="12" Opacity="0.7"/>
+            </StackPanel>
         </Grid>
 
         <!-- Status Bar -->

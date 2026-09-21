@@ -298,6 +298,7 @@ namespace ArbeitszeitBericht.Views
         public void BeginResizeSuspend()
         {
             TimelineItemsControl.Visibility = Visibility.Collapsed;
+            TimelineResizePlaceholder.Visibility = Visibility.Visible;
         }
 
         /// <summary>
@@ -307,6 +308,7 @@ namespace ArbeitszeitBericht.Views
         /// </summary>
         public void EndResizeSuspend()
         {
+            TimelineResizePlaceholder.Visibility = Visibility.Collapsed;
             TimelineItemsControl.Visibility = Visibility.Visible;
         }
 
