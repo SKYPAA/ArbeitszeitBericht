@@ -102,50 +102,62 @@ merged in, app-wide, no restart needed. This is exactly the mechanism to reuse f
 mode, rather than inventing a second one:
 
 1. Create a new resource dictionary, e.g. `Themes/PerformanceOverrides.xaml`, containing
-   *redefinitions* of the same keys (`InputShadowEffect`, `GroupBoxShadowEffect`,
-   `WarningShadowEffect`, and any others identified above) as either `{x:Null}` or extremely
-   cheap stand-ins (e.g. a `DropShadowEffect` with `BlurRadius="0"` is not equivalent to no
-   effect at all — prefer `{x:Null}`/omitting the effect entirely, since a zero-blur
-   `DropShadowEffect` may still cost more than having no `Effect` object at all).
+   *redefinitions* of `InputShadowEffect`, `GroupBoxShadowEffect`, and `WarningShadowEffect` as
+   either `{x:Null}` or extremely cheap stand-ins (prefer `{x:Null}`/omitting the effect
+   entirely — a zero-blur `DropShadowEffect` is not equivalent to no effect at all and may
+   still cost more than no `Effect` object). Since shadows are their own independent setting
+   (`EnableShadows`), this dictionary is ALL of and ONLY the shadow keys — do not fold the
+   `PerformanceAnimationDuration` resource (step 5 below) into the same file if that makes it
+   harder to merge/unmerge them independently; either split into two small dictionaries
+   (`Themes/PerformanceOverrides.Shadows.xaml`, `Themes/PerformanceOverrides.Animations.xaml`)
+   or keep one file but merge/unmerge individual resources rather than the whole dictionary —
+   whichever is simpler given how `ApplyTheme()` ends up structured, as long as toggling
+   shadows off does NOT also affect animation duration and vice versa.
 2. In `App.xaml.cs`, after the existing `app.Resources.MergedDictionaries.Add(dict)` call in
-   `ApplyTheme()`, conditionally add the performance-overrides dictionary on top when the
-   setting is enabled (`app.Resources.MergedDictionaries.Add(perfDict)`), so it composes with
-   whichever theme is active. Because `MergedDictionaries` resolves later entries first, an
-   entry added after the theme dictionary correctly overrides that theme's shadow resource
-   without needing to touch any of the 8 `Themes/*.xaml` files individually.
-3. Add a new method mirroring `SetThemeMode`, e.g. `SetPerformanceMode(bool reduceEffects)`,
-   that persists the setting (see Settings persistence below) and calls `ApplyTheme()` (or a
-   shared `ApplyEffectiveResources()` refactor of it) to re-merge dictionaries immediately —
-   same "no restart" behavior the theme picker already provides, which the user should get
-   for free here without asking for it, since it's the existing UX bar in this app.
+   `ApplyTheme()`, conditionally add each override dictionary/resource independently based on
+   its OWN setting (`EnableShadows` for the shadow overrides, `EnableUiAnimations` for the
+   animation-duration override — see step 5), so they compose with whichever theme is active
+   and with each other. Because `MergedDictionaries` resolves later entries first, an entry
+   added after the theme dictionary correctly overrides that theme's resource without needing
+   to touch any of the 8 `Themes/*.xaml` files individually.
+3. Add methods mirroring `SetThemeMode` for each independent setting — `SetShadowsEnabled(bool)`,
+   `SetTimelineGradientEnabled(bool)`, `SetUiAnimationsEnabled(bool)` — each persisting its own
+   setting (see Settings persistence below) and re-merging resources immediately, same
+   "no restart" behavior the theme picker already provides, which the user should get for free
+   here without asking for it, since it's the existing UX bar in this app.
 4. For things that are NOT a shared theme resource — the timeline node's inline
    per-`DataTrigger` shadow, and the track-segment gradient `MultiBinding` — a
    `ResourceDictionary` override can't reach them, since they're not looked up via
    `DynamicResource` at all (the node's shadow is a literal `<DropShadowEffect>` inline in a
-   `Setter.Value`, and the gradient is a `MultiBinding`, not a resource). These two need a
-   different approach: expose an `App.ReducedEffects` static bool, and give
-   `TextEditorControl` a `DependencyProperty` (e.g. `ReducedEffectsMode`) set from its
-   constructor/`Loaded` by reading that static value, then add a `DataTrigger` on the node's
-   `Ellipse.Style` and on the track-segment `Border`s that react to it (alongside the existing
-   pause/Feierabend/project triggers): `<DataTrigger Binding="{Binding ReducedEffectsMode,
-   RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"><Setter
-   Property="Effect" Value="{x:Null}"/></DataTrigger>` for the node, and an equivalent trigger
-   on the track-segment `Border`s that swaps `Border.Background` to a flat `SolidColorBrush`
-   when the flag is set (this is exactly the swap already prototyped and reverted this
-   session — see git history around commit `44546b1`'s predecessor test, or the reflog, for a
-   working example of the flat-brush XAML shape).
-5. Re-check the animation Storyboards individually. For XAML-declared `EventTrigger`/
-   `BeginStoryboard` pairs, the practical fix is to expose the relevant `Duration` as a
-   `{DynamicResource}` (e.g. `PerformanceAnimationDuration`, normally something like
-   `0:0:0.2` and swapped to `0:0:0` by the same override-dictionary mechanism from step 1-2,
-   since `Duration` values CAN be looked up via `DynamicResource` inside a `Storyboard`). This
-   reuses the same mechanism as the shadow toggle rather than adding a third pattern, so
-   prefer it over hand-rolling per-storyboard C# checks wherever the storyboard's `Duration`
-   is already a static XAML value that can become a resource reference instead. For
-   `CustomTitleBar`'s forever-repeating pulse specifically, the cleanest fix is to just not
-   start it at all when the setting is on — check `App.ReducedEffects` at the point that pulse
-   is triggered (likely a `Loaded`/state-change handler in `Views/CustomTitleBar.xaml.cs`) and
-   skip `BeginStoryboard`/set the opacity/scale to its resting value directly instead.
+   `Setter.Value`, and the gradient is a `MultiBinding`, not a resource). These two are gated
+   by two SEPARATE settings (`EnableShadows` for the node, `EnableTimelineGradient` for the
+   segments), so give `TextEditorControl` two independent `DependencyProperty`s —
+   `ShowNodeShadow` (read from `App.ShadowsEnabled`) and `ShowTimelineGradient` (read from
+   `App.TimelineGradientEnabled`) — set from its constructor/`Loaded`. Add a `DataTrigger` on
+   the node's `Ellipse.Style` reacting to `ShowNodeShadow` (alongside the existing
+   pause/Feierabend/project triggers): `<DataTrigger Binding="{Binding ShowNodeShadow,
+   RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False"><Setter
+   Property="Effect" Value="{x:Null}"/></DataTrigger>`, and a separate `DataTrigger` on the
+   track-segment `Border`s reacting to `ShowTimelineGradient` that swaps `Border.Background`
+   to a flat `SolidColorBrush` when `False` (this is exactly the swap already prototyped and
+   reverted this session — see git history around commit `44546b1`'s predecessor test, or the
+   reflog, for a working example of the flat-brush XAML shape). Keeping these as two separate
+   properties (not one shared flag) is what makes "shadows off, gradient on" and "gradient
+   off, shadows on" both work correctly, per the independent-settings decision above.
+5. Re-check the animation Storyboards individually — all gated by `EnableUiAnimations`
+   specifically (independent of the shadow/gradient settings). For XAML-declared
+   `EventTrigger`/`BeginStoryboard` pairs, the practical fix is to expose the relevant
+   `Duration` as a `{DynamicResource}` (e.g. `PerformanceAnimationDuration`, normally
+   something like `0:0:0.2` and swapped to `0:0:0` by the same override-dictionary mechanism
+   from step 1-2 when `EnableUiAnimations` is off, since `Duration` values CAN be looked up
+   via `DynamicResource` inside a `Storyboard`). This reuses the same mechanism as the shadow
+   toggle rather than adding a third pattern, so prefer it over hand-rolling per-storyboard C#
+   checks wherever the storyboard's `Duration` is already a static XAML value that can become
+   a resource reference instead. For `CustomTitleBar`'s forever-repeating pulse specifically,
+   the cleanest fix is to just not start it at all when the setting is off — check
+   `App.UiAnimationsEnabled` at the point that pulse is triggered (likely a `Loaded`/
+   state-change handler in `Views/CustomTitleBar.xaml.cs`) and skip `BeginStoryboard`/set the
+   opacity/scale to its resting value directly instead.
 
 This mechanism means most of the shadow/effect work is one new XAML file plus a few lines in
 `App.xaml.cs`, not 8 file edits — consistent with how theming already works in this codebase,
@@ -153,74 +165,102 @@ which keeps risk low and reuses a pattern already proven correct.
 
 ## Settings persistence
 
-Follow the existing pattern exactly — see `Properties/Settings.settings` (adds a `<Setting>`
-entry, which regenerates `Properties/Settings.Designer.cs` via the VS designer/msbuild target)
-and `App.xaml.cs`'s `ThemeMode` handling (load-on-startup + `SetThemeMode`-style setter that
-persists then re-applies). Concretely:
+**Decided: independent settings, not one master toggle.** Each effect category below gets its
+own boolean, so the user can (for example) keep shadows but turn off animations, or vice
+versa. Follow the existing pattern exactly — see `Properties/Settings.settings` (adds a
+`<Setting>` entry, which regenerates `Properties/Settings.Designer.cs` via the VS
+designer/msbuild target) and `App.xaml.cs`'s `ThemeMode` handling (load-on-startup +
+`SetThemeMode`-style setter that persists then re-applies). Concretely:
 
-1. Add one or more `<Setting Name="..." Type="System.Boolean" Scope="User">` entries to
-   `Properties/Settings.settings`, e.g. `ReducedEffects` (shadows/gradient/pulse — the user's
-   core ask) — consider whether the user wants one master toggle or several independent ones
-   (shadows vs. animations vs. gradient) based on the granularity decided during
-   implementation; if unsure, default to a single master "Reduced effects" toggle plus
-   1-2 sub-toggles only if the Settings UI has room, rather than a long list of checkboxes
-   nobody will tune individually. **Ask the user which granularity they want before building
-   the UI**, since this materially changes both the XAML layout and the persistence schema.
-2. In `App.xaml.cs`, load this setting alongside `ThemeMode` in `OnStartup` (same block, right
-   after `savedTheme` is read) and apply it via `ApplyTheme()`/`ApplyEffectiveResources()`
-   before the window is shown, exactly like theme mode already does.
-3. Static getter (`App.ReducedEffects` or similar) so any view (like `TextEditorControl`) can
-   read the current value without a service lookup — matches how `App.IsDarkMode` /
-   `App.CurrentThemeMode` are already exposed as static properties.
+1. Add these `<Setting Name="..." Type="System.Boolean" Scope="User">` entries to
+   `Properties/Settings.settings`, default `True` for all (effects on by default, matching
+   current behavior for existing users on upgrade):
+   - `EnableShadows` — gates `InputShadowEffect`/`GroupBoxShadowEffect`/`WarningShadowEffect`
+     plus the timeline node's inline shadow (item 1 in "What to expose as toggles").
+   - `EnableTimelineGradient` — gates the track-segment `MultiBinding`/`TimelineSegmentConverter`
+     gradient, falling back to a flat `SolidColorBrush` when off (item 2).
+   - `EnableUiAnimations` — gates the Storyboards: `CustomTitleBar`'s forever-repeating pulse,
+     the sidebar/tab slide animations, and (if included) the calendar/analytics ones (item 3).
+   Each is independent, so all three code paths (Mechanism section) must check their OWN
+   setting, not a shared flag — don't collapse these into a single `App.ReducedEffects` bool.
+2. In `App.xaml.cs`, load all three settings alongside `ThemeMode` in `OnStartup` (same block,
+   right after `savedTheme` is read) and apply them via `ApplyTheme()`/
+   `ApplyEffectiveResources()` before the window is shown, exactly like theme mode already
+   does.
+3. Expose three independent static getters (e.g. `App.ShadowsEnabled`, `App.
+   TimelineGradientEnabled`, `App.UiAnimationsEnabled`) so any view (like `TextEditorControl`
+   or `CustomTitleBar`) can read the current value it cares about without a service lookup —
+   matches how `App.IsDarkMode` / `App.CurrentThemeMode` are already exposed as static
+   properties. Each setter (`SetShadowsEnabled`, `SetTimelineGradientEnabled`,
+   `SetUiAnimationsEnabled`) persists its own setting and re-applies only what it controls —
+   there's no need to re-run all three when only one changed, though calling the shared
+   `ApplyTheme()`/resource re-merge is harmless and simplest if that's how the override
+   dictionary ends up structured.
 
 ## Settings UI
 
 Add a new section to `Views/SettingsView.xaml`, following its existing card-based layout
 (`Style="{StaticResource CardBorderShadowStyle}"` sections, per-section headers with an icon
 + title/subtitle `StackPanel`, matching what's already used for the theme picker section and
-the "Keine Arbeitszeiten..." empty-state pattern used elsewhere in this app). Use a
-`ToggleButton`/`CheckBox` styled consistently with other boolean settings already in this view
-(check how `IsLogVisible`, `AutoBackup`, `EnableBreakWarnings`, `ShowCalendarWeeks` etc. are
-currently exposed as UI controls in `SettingsView.xaml` and copy that control style exactly,
-rather than introducing a new toggle visual language). Wire `Checked`/`Unchecked` (or
-equivalent) in `Views/SettingsView.xaml.cs` to call the new `App.SetPerformanceMode(...)`-style
-method, mirroring how the theme picker's selection handler calls `App.SetThemeMode(...)`
-(check `Views/SettingsView.xaml.cs` for that exact call site and copy its shape).
+the "Keine Arbeitszeiten..." empty-state pattern used elsewhere in this app). Show THREE
+separate toggles in this section (one per independent setting), each with its own short label
+and, ideally, a one-line description of what it affects — resist the urge to collapse them
+back into one checkbox for visual tidiness, since independent control was the explicit design
+decision here. Use a `ToggleButton`/`CheckBox` styled consistently with other boolean settings
+already in this view (check how `IsLogVisible`, `AutoBackup`, `EnableBreakWarnings`,
+`ShowCalendarWeeks` etc. are currently exposed as UI controls in `SettingsView.xaml` and copy
+that control style exactly, rather than introducing a new toggle visual language). Wire each
+toggle's `Checked`/`Unchecked` (or equivalent) in `Views/SettingsView.xaml.cs` to its own
+`App.SetShadowsEnabled(...)` / `App.SetTimelineGradientEnabled(...)` /
+`App.SetUiAnimationsEnabled(...)` call, mirroring how the theme picker's selection handler
+calls `App.SetThemeMode(...)` (check `Views/SettingsView.xaml.cs` for that exact call site and
+copy its shape).
 
 Suggested copy (German, matching the rest of the app's language):
 - Section title: "Leistung" (or "Performance", check which term the rest of Settings already
   favors — scan `SettingsView.xaml` for precedent before picking one).
-- Toggle label: something like "Effekte reduzieren" with a subtitle explaining the tradeoff,
-  e.g. "Deaktiviert Schatten, Farbverläufe und Animationen für bessere Leistung auf
-  leistungsschwächeren Geräten." — adjust wording once the final toggle set is decided.
+- Toggle 1 — `EnableShadows`: label "Schatteneffekte", subtitle e.g. "Schatten an Buttons,
+  Eingabefeldern und dem Zeitstrahl-Knoten."
+- Toggle 2 — `EnableTimelineGradient`: label "Farbverlauf im Zeitstrahl", subtitle e.g.
+  "Weicher Farbübergang der Zeitstrahl-Linie zwischen Einträgen."
+- Toggle 3 — `EnableUiAnimations`: label "Animationen", subtitle e.g. "Übergänge und
+  Bewegungseffekte, z. B. beim Wechseln von Tabs oder Ein-/Ausklappen der Seitenleiste."
+Adjust wording once the final toggle set/wording is reviewed with the user, but keep the
+three-toggle structure.
 
 ## Suggested implementation order for the next agent
 
-1. Confirm toggle granularity with the user (one master toggle vs. several) before writing
-   any code — this is the one open decision the plan intentionally leaves for a
-   pre-implementation check-in rather than guessing.
-2. Add the setting(s) to `Properties/Settings.settings` + confirm `Settings.Designer.cs`
-   regenerates (or hand-edit it consistently with the existing generated pattern if the build
-   step that regenerates it isn't available in this environment).
-3. Create `Themes/PerformanceOverrides.xaml` with the shadow-resource overrides.
-4. Extend `App.xaml.cs`: load-on-startup, `SetPerformanceMode`, and merge the override
-   dictionary conditionally inside `ApplyTheme()`.
-5. Add the `ReducedEffectsMode`-style `DependencyProperty` + `DataTrigger`s to
-   `Views/TextEditorControl.xaml` for the timeline node shadow and gradient segments (the two
-   things a resource-dictionary override can't reach).
-6. Handle `CustomTitleBar`'s forever-repeating pulse and the sidebar/tab slide animations,
-   using the `DynamicResource`-duration approach from the Mechanism section where the
-   storyboard's `Duration` is static XAML, or a code-behind skip where it's triggered from
-   C#.
-7. Build the Settings UI section in `Views/SettingsView.xaml` + wire it up in
-   `Views/SettingsView.xaml.cs`.
-8. Manually verify: toggle on/off with a many-entry editor tab open, confirm shadows/gradient/
-   pulse actually stop, confirm toggling back on restores them live (no restart), confirm the
-   setting survives an app restart (persisted correctly), and spot-check that toggling
-   performance mode doesn't fight with theme switching (turn it on, then switch themes, then
-   confirm effects are still off in the new theme — this is the main risk of the
-   MergedDictionaries-ordering approach, since re-running `ApplyTheme()` must re-add the
-   override dictionary AFTER the theme dictionary every time, not just on first load).
+Toggle granularity is decided (independent settings — see above); no need to check with the
+user on that point before starting.
+
+1. Add the three settings (`EnableShadows`, `EnableTimelineGradient`, `EnableUiAnimations`) to
+   `Properties/Settings.settings` + confirm `Settings.Designer.cs` regenerates (or hand-edit it
+   consistently with the existing generated pattern if the build step that regenerates it
+   isn't available in this environment).
+2. Create the shadow-override resource(s) (e.g. `Themes/PerformanceOverrides.xaml`) gated by
+   `EnableShadows` only.
+3. Extend `App.xaml.cs`: load all three settings on startup, add
+   `SetShadowsEnabled`/`SetTimelineGradientEnabled`/`SetUiAnimationsEnabled`, and merge each
+   override independently inside `ApplyTheme()` based on its own setting.
+4. Add the `ShowNodeShadow` (gated by `EnableShadows`) and `ShowTimelineGradient` (gated by
+   `EnableTimelineGradient`) `DependencyProperty`s + `DataTrigger`s to
+   `Views/TextEditorControl.xaml` — these are independent of each other, both independent of
+   the resource-dictionary shadow override in step 2/3.
+5. Handle `CustomTitleBar`'s forever-repeating pulse and the sidebar/tab slide animations,
+   gated by `EnableUiAnimations` only, using the `DynamicResource`-duration approach from the
+   Mechanism section where the storyboard's `Duration` is static XAML, or a code-behind skip
+   where it's triggered from C#.
+6. Build the three-toggle Settings UI section in `Views/SettingsView.xaml` + wire each one up
+   independently in `Views/SettingsView.xaml.cs`.
+7. Manually verify, testing each toggle INDEPENDENTLY (not just all-on/all-off): shadows off
+   + gradient on, gradient off + shadows on, animations off + both others on, etc. — the
+   whole point of this design is that these combinations work correctly, so test the
+   combinations, not just the two extremes. Also confirm: toggling back on restores each
+   effect live (no restart), each setting survives an app restart (persisted correctly), and
+   none of the three fights with theme switching (turn one off, switch themes, confirm it's
+   still off in the new theme — this is the main risk of the MergedDictionaries-ordering
+   approach, since re-running `ApplyTheme()` must re-add each active override AFTER the theme
+   dictionary every time, not just on first load).
 
 ## Key risk to flag explicitly to the user before merging
 
