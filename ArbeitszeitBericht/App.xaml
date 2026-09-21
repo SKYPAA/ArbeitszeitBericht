@@ -417,8 +417,8 @@
 
             <SolidColorBrush x:Key="PrimaryTintBrush" Color="{DynamicResource PrimaryColor}" Opacity="0.12"/>
             <SolidColorBrush x:Key="PrimaryTintHoverBrush" Color="{DynamicResource PrimaryColor}" Opacity="0.22"/>
-            <DropShadowEffect x:Key="PrimaryShadowEffect" x:Shared="False" BlurRadius="10" ShadowDepth="1.5" Direction="270" Color="{DynamicResource PrimaryColor}" Opacity="0.45" RenderingBias="Quality"/>
-            <DropShadowEffect x:Key="WarningShadowEffect" x:Shared="False" BlurRadius="20" ShadowDepth="5" Direction="270" Color="{DynamicResource WarningColor}" Opacity="0.9" RenderingBias="Quality"/>
+            <DropShadowEffect x:Key="PrimaryShadowEffect" x:Shared="False" BlurRadius="10" ShadowDepth="1.5" Direction="270" Color="{DynamicResource PrimaryColor}" Opacity="0.45" RenderingBias="Performance"/>
+            <DropShadowEffect x:Key="WarningShadowEffect" x:Shared="False" BlurRadius="20" ShadowDepth="5" Direction="270" Color="{DynamicResource WarningColor}" Opacity="0.9" RenderingBias="Performance"/>
 
             <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>

@@ -281,7 +281,7 @@
                                             <Setter Property="Fill" Value="{DynamicResource BorderBrush}"/>
                                             <Setter Property="Effect">
                                                 <Setter.Value>
-                                                    <DropShadowEffect BlurRadius="8" ShadowDepth="0" Opacity="0.55" Color="{DynamicResource BorderColor}" RenderingBias="Quality"/>
+                                                    <DropShadowEffect BlurRadius="8" ShadowDepth="0" Opacity="0.55" Color="{DynamicResource BorderColor}" RenderingBias="Performance"/>
                                                 </Setter.Value>
                                             </Setter>
                                             <Style.Triggers>
@@ -289,7 +289,7 @@
                                                     <Setter Property="Fill" Value="{DynamicResource SecondaryTextBrush}"/>
                                                     <Setter Property="Effect">
                                                         <Setter.Value>
-                                                            <DropShadowEffect BlurRadius="8" ShadowDepth="0" Opacity="0.55" Color="{DynamicResource SecondaryTextColor}" RenderingBias="Quality"/>
+                                                            <DropShadowEffect BlurRadius="8" ShadowDepth="0" Opacity="0.55" Color="{DynamicResource SecondaryTextColor}" RenderingBias="Performance"/>
                                                         </Setter.Value>
                                                     </Setter>
                                                 </DataTrigger>
@@ -297,7 +297,7 @@
                                                     <Setter Property="Fill" Value="{DynamicResource ErrorBrush}"/>
                                                     <Setter Property="Effect">
                                                         <Setter.Value>
-                                                            <DropShadowEffect BlurRadius="10" ShadowDepth="0" Opacity="0.6" Color="{DynamicResource ErrorColor}" RenderingBias="Quality"/>
+                                                            <DropShadowEffect BlurRadius="10" ShadowDepth="0" Opacity="0.6" Color="{DynamicResource ErrorColor}" RenderingBias="Performance"/>
                                                         </Setter.Value>
                                                     </Setter>
                                                 </DataTrigger>
@@ -305,7 +305,7 @@
                                                     <Setter Property="Fill" Value="{DynamicResource PrimaryBrush}"/>
                                                     <Setter Property="Effect">
                                                         <Setter.Value>
-                                                            <DropShadowEffect BlurRadius="10" ShadowDepth="0" Opacity="0.6" Color="{DynamicResource PrimaryColor}" RenderingBias="Quality"/>
+                                                            <DropShadowEffect BlurRadius="10" ShadowDepth="0" Opacity="0.6" Color="{DynamicResource PrimaryColor}" RenderingBias="Performance"/>
                                                         </Setter.Value>
                                                     </Setter>
                                                 </DataTrigger>

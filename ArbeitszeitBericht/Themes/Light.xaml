@@ -54,8 +54,8 @@
     <SolidColorBrush x:Key="GroupBoxBorderBrush" Color="{StaticResource GroupBoxBorderColor}" />
 
     <!-- Shadows -->
-    <DropShadowEffect x:Key="InputShadowEffect" x:Shared="False" BlurRadius="8" ShadowDepth="1.5" Direction="270" Color="Black" Opacity="0.12" RenderingBias="Quality"/>
-    <DropShadowEffect x:Key="GroupBoxShadowEffect" x:Shared="False" BlurRadius="16" ShadowDepth="2.5" Direction="270" Color="Black" Opacity="0.10" RenderingBias="Quality"/>
+    <DropShadowEffect x:Key="InputShadowEffect" x:Shared="False" BlurRadius="8" ShadowDepth="1.5" Direction="270" Color="Black" Opacity="0.12" RenderingBias="Performance"/>
+    <DropShadowEffect x:Key="GroupBoxShadowEffect" x:Shared="False" BlurRadius="16" ShadowDepth="2.5" Direction="270" Color="Black" Opacity="0.10" RenderingBias="Performance"/>
 
     <!-- Log Levels -->
     <Color x:Key="WarningColor">#D97706</Color>
