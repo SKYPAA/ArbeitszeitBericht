@@ -56,6 +56,7 @@
     <!-- Shadows -->
     <DropShadowEffect x:Key="InputShadowEffect" x:Shared="False" BlurRadius="12" ShadowDepth="2.5" Direction="270" Color="Black" Opacity="0.45" RenderingBias="Performance"/>
     <DropShadowEffect x:Key="GroupBoxShadowEffect" x:Shared="False" BlurRadius="20" ShadowDepth="4.5" Direction="270" Color="Black" Opacity="0.40" RenderingBias="Performance"/>
+    <DropShadowEffect x:Key="WindowShadowEffect" x:Shared="False" BlurRadius="34" ShadowDepth="8" Direction="270" Color="Black" Opacity="0.55" RenderingBias="Performance"/>
 
     <!-- Log Levels -->
     <Color x:Key="WarningColor">#FBBF24</Color>
