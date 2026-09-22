@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
+             xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
              mc:Ignorable="d" 
              d:DesignHeight="600" d:DesignWidth="800">
     <UserControl.Resources>
@@ -130,6 +131,17 @@
                             <ControlTemplate TargetType="RadioButton">
                                 <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
                                     <TextBlock Text="Info &amp; System" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                                </Border>
+                            </ControlTemplate>
+                        </RadioButton.Template>
+                    </RadioButton>
+
+                    <!-- Tab 6: Leistung -->
+                    <RadioButton x:Name="RadioTabPerformance" GroupName="SettingsSection" Checked="SettingsTab_CheckedChanged" Cursor="Hand">
+                        <RadioButton.Template>
+                            <ControlTemplate TargetType="RadioButton">
+                                <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
+                                    <TextBlock Text="Leistung" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                 </Border>
                             </ControlTemplate>
                         </RadioButton.Template>
@@ -403,9 +415,21 @@
                                                         <ColumnDefinition Width="2*"/>
                                                     </Grid.ColumnDefinitions>
                                                     <Border Grid.Column="1" Width="2" Background="White" Opacity="0.8" HorizontalAlignment="Center">
-                                                        <Border.Effect>
-                                                            <DropShadowEffect BlurRadius="4" ShadowDepth="0" Color="Black"/>
-                                                        </Border.Effect>
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Effect">
+                                                                    <Setter.Value>
+                                                                        <DropShadowEffect BlurRadius="4" ShadowDepth="0" Color="Black"/>
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                                <Style.Triggers>
+                                                                    <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                                                    <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                                                        <Setter Property="Effect" Value="{x:Null}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
                                                     </Border>
                                                 </Grid>
                                             </Grid>
@@ -702,6 +726,75 @@
                                         </StackPanel>
                                     </Border>
                                 </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ══════════════════════════════════════════════════════════════════════ -->
+            <!-- TAB 6: Leistung                                                      -->
+            <!-- ══════════════════════════════════════════════════════════════════════ -->
+            <TabItem>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+                    <StackPanel HorizontalAlignment="Stretch">
+                        <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
+                            <StackPanel>
+                                <TextBlock Text="Leistung" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="Passen Sie die visuelle Qualität an die Leistungsfähigkeit Ihres Geräts an. Änderungen wirken sofort, überall in der Anwendung, ohne Neustart." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,20" TextWrapping="Wrap"/>
+
+                                <!-- Shadow quality slider: 0=Aus, 1=Reduziert, 2=Voll -->
+                                <TextBlock Text="Schatteneffekte" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,2"/>
+                                <TextBlock Text="Schatten an Buttons, Eingabefeldern und dem Zeitstrahl-Knoten." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                                <Grid Margin="10,0,10,20">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Slider Grid.Column="0" Grid.ColumnSpan="3" x:Name="SliderShadowLevel" Style="{StaticResource ModernHorizontalSliderStyle}"
+                                            Minimum="0" Maximum="2" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            Margin="0,0,0,4" ValueChanged="SliderShadowLevel_ValueChanged"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Aus" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Left"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Reduziert" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="Voll" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Right"/>
+                                </Grid>
+
+                                <!-- Animation quality slider: 0=Aus, 1=Reduziert, 2=Voll -->
+                                <TextBlock Text="Animationen" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,2"/>
+                                <TextBlock Text="Übergänge und Bewegungseffekte in der gesamten Anwendung." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                                <Grid Margin="10,0,10,4">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Slider Grid.Column="0" Grid.ColumnSpan="3" x:Name="SliderAnimationLevel" Style="{StaticResource ModernHorizontalSliderStyle}"
+                                            Minimum="0" Maximum="2" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            Margin="0,0,0,4" ValueChanged="SliderAnimationLevel_ValueChanged"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Aus" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Left"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Reduziert" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="Voll" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Right"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
+                            <StackPanel>
+                                <TextBlock Text="Zeitstrahl-Darstellung" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="Der Farbverlauf ist unabhängig von den Schatteneffekten, da er über eine eigene Berechnung pro Zeile läuft." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
+
+                                <CheckBox x:Name="CheckBoxEnableTimelineGradient" Content="Farbverlauf im Zeitstrahl" FontWeight="SemiBold" FontSize="13" Click="CheckBoxEnableTimelineGradient_Click"/>
+                                <TextBlock Text="Weicher Farbübergang der Zeitstrahl-Linie zwischen Einträgen." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="24,4,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

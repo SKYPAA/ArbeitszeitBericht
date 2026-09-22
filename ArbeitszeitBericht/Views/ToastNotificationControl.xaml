@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
              mc:Ignorable="d"
              IsHitTestVisible="True"
              Cursor="Hand"
@@ -20,9 +21,21 @@
             MinWidth="260"
             MaxWidth="520"
             HorizontalAlignment="Center">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Color="Black" Opacity="0.22" RenderingBias="Performance"/>
-        </Border.Effect>
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="Effect">
+                    <Setter.Value>
+                        <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Color="Black" Opacity="0.22" RenderingBias="Performance"/>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <!-- Performance mode: shadow only at Full - see PerformanceState.cs -->
+                    <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadowsFull}" Value="False">
+                        <Setter Property="Effect" Value="{x:Null}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
 
         <Grid>
             <Grid.ColumnDefinitions>

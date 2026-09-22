@@ -25,6 +25,40 @@ namespace ArbeitszeitBericht.Views
         {
             InitializeComponent();
             Loaded += SettingsView_Loaded;
+
+            // The Grabbing cursor swap on ModernHorizontalSliderStyle only lives in the
+            // Thumb's ControlTemplate.Triggers (IsDragging -> CustomCursors.Grabbing), but
+            // WPF keeps showing whatever cursor was resolved at the moment the Thumb captured
+            // the mouse and doesn't repaint it from a template trigger while that capture is
+            // active - so without this, the cursor stays "Grab" for the whole drag. The fix
+            // (same pattern already used for the dynamically-built sliderHours in the heat map
+            // editor below, and TargetHoursView's EqualizerSliderStyle via EventSetters) is to
+            // set Mouse.OverrideCursor explicitly on drag start/end, which WPF does repaint
+            // immediately. PreviewMouseUp is a safety net in case DragCompleted doesn't fire
+            // (e.g. the mouse is released after leaving the thumb's hit-test bounds).
+            AttachGrabbingCursor(SliderShadowLevel);
+            AttachGrabbingCursor(SliderAnimationLevel);
+        }
+
+        private static void AttachGrabbingCursor(Slider slider)
+        {
+            slider.AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler((s, e) =>
+            {
+                Mouse.OverrideCursor = CustomCursors.Grabbing;
+            }));
+
+            slider.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler((s, e) =>
+            {
+                Mouse.OverrideCursor = null;
+            }));
+
+            slider.PreviewMouseUp += (s, e) =>
+            {
+                if (Mouse.OverrideCursor == CustomCursors.Grabbing)
+                {
+                    Mouse.OverrideCursor = null;
+                }
+            };
         }
 
         private void SettingsView_Loaded(object sender, RoutedEventArgs e)
@@ -49,6 +83,7 @@ namespace ArbeitszeitBericht.Views
             if (RadioTabRules?.IsChecked == true) return RadioTabRules;
             if (RadioTabGeneral?.IsChecked == true) return RadioTabGeneral;
             if (RadioTabInfo?.IsChecked == true) return RadioTabInfo;
+            if (RadioTabPerformance?.IsChecked == true) return RadioTabPerformance;
             return RadioTabDb;
         }
 
@@ -72,6 +107,7 @@ namespace ArbeitszeitBericht.Views
                 else if (radio == RadioTabRules) TabControlSettings.SelectedIndex = 2;
                 else if (radio == RadioTabGeneral) TabControlSettings.SelectedIndex = 3;
                 else if (radio == RadioTabInfo) TabControlSettings.SelectedIndex = 4;
+                else if (radio == RadioTabPerformance) TabControlSettings.SelectedIndex = 5;
             }
 
             UpdateSlidingIndicator(radio, animate: true);
@@ -193,6 +229,15 @@ namespace ArbeitszeitBericht.Views
 
                 // Sync Calendar Weeks CheckBox
                 CheckBoxShowCalendarWeeks.IsChecked = Properties.Settings.Default.ShowCalendarWeeks;
+
+                // Sync Performance settings (independent - read from App's live state, which
+                // is what actually drives the app, rather than Settings.Default directly, so
+                // the UI reflects reality even if the two were ever to disagree). The sliders'
+                // ValueChanged also fires from this assignment, but it's guarded by
+                // _isUpdatingSettingsUI below, same as every other control here.
+                SliderShadowLevel.Value = App.ShadowLevel;
+                CheckBoxEnableTimelineGradient.IsChecked = App.TimelineGradientEnabled;
+                SliderAnimationLevel.Value = App.AnimationLevel;
 
                 // Sync Backup Retention ComboBox
                 int retention = Properties.Settings.Default.BackupRetentionDays;
@@ -434,6 +479,35 @@ namespace ArbeitszeitBericht.Views
         {
             Properties.Settings.Default.ShowCalendarWeeks = CheckBoxShowCalendarWeeks.IsChecked == true;
             Properties.Settings.Default.Save();
+        }
+
+        // Performance mode handlers. Each goes through its own App.Set* call (mirroring how
+        // the theme picker calls App.SetThemeMode), which persists just that one setting and
+        // re-applies live everywhere in the app (no restart) - independent settings, not a
+        // shared master flag (see PERFORMANCE_SETTINGS_PLAN.md). The sliders snap to whole
+        // steps (IsSnapToTickEnabled+TickFrequency=1 in XAML), so the double Value always
+        // lands on 0/1/2 - rounding here is just defensive.
+        private void SliderShadowLevel_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            // Guards against both the normal "syncing the UI from settings" case (same as
+            // every other control here) AND a WPF Slider's ValueChanged firing once during
+            // initial template application, before UpdateSettingsUI() has run for the first
+            // time - IsLoaded is false in that narrow window, so this never persists a
+            // premature 0 on a fresh view.
+            if (_isUpdatingSettingsUI || !IsLoaded) return;
+            App.SetShadowLevel((int)Math.Round(e.NewValue));
+        }
+
+        private void CheckBoxEnableTimelineGradient_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+            App.SetTimelineGradientEnabled(CheckBoxEnableTimelineGradient.IsChecked == true);
+        }
+
+        private void SliderAnimationLevel_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_isUpdatingSettingsUI || !IsLoaded) return;
+            App.SetAnimationLevel((int)Math.Round(e.NewValue));
         }
 
         private void ComboBoxTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)

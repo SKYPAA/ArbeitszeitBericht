@@ -321,5 +321,41 @@ namespace ArbeitszeitBericht.Properties {
                 this["HeatMapGradientConfig"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("2")]
+        public int ShadowLevel {
+            get {
+                return ((int)(this["ShadowLevel"]));
+            }
+            set {
+                this["ShadowLevel"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool EnableTimelineGradient {
+            get {
+                return ((bool)(this["EnableTimelineGradient"]));
+            }
+            set {
+                this["EnableTimelineGradient"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("2")]
+        public int AnimationLevel {
+            get {
+                return ((int)(this["AnimationLevel"]));
+            }
+            set {
+                this["AnimationLevel"] = value;
+            }
+        }
     }
 }

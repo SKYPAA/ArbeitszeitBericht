@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
              mc:Ignorable="d" 
              x:Name="self"
              MouseLeftButtonDown="UserControl_MouseLeftButtonDown"
@@ -26,6 +27,10 @@
                         </MultiDataTrigger.Conditions>
                         <Setter Property="Opacity" Value="0.45"/>
                     </MultiDataTrigger>
+                    <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                    <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                        <Setter Property="Effect" Value="{x:Null}"/>
+                    </DataTrigger>
                 </Style.Triggers>
             </Style>
         </Border.Style>
