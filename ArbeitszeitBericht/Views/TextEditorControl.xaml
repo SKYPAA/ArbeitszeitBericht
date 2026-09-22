@@ -36,6 +36,10 @@
                                 <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
                             </Trigger>
+                            <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                            <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                <Setter TargetName="border" Property="Effect" Value="{x:Null}"/>
+                            </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -96,6 +100,10 @@
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
                                             </Trigger>
+                                            <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                            <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                                <Setter TargetName="border" Property="Effect" Value="{x:Null}"/>
+                                            </DataTrigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </ToggleButton.Template>
@@ -180,6 +188,16 @@
                 CacheMode="BitmapCache"
                 Effect="{DynamicResource WarningShadowEffect}"
                 Visibility="Collapsed">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                        <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                            <Setter Property="Effect" Value="{x:Null}"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <DockPanel LastChildFill="True">
                 <TextBlock Text="⚠️" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
                 <TextBlock x:Name="TextArbZgWarningMessage" Text="" FontSize="11" FontWeight="SemiBold"
@@ -265,16 +283,36 @@
                                         Margin="0,-2,0,0"
                                         HorizontalAlignment="Center" VerticalAlignment="Stretch"
                                         Panel.ZIndex="0">
-                                    <Border.Background>
-                                        <MultiBinding Converter="{StaticResource TimelineSegmentConverter}" ConverterParameter="Top">
-                                            <Binding/>
-                                            <Binding RelativeSource="{RelativeSource AncestorType=ItemsControl}" Path="Items"/>
-                                            <Binding ElementName="ThemeDefaultColor" Path="Tag"/>
-                                            <Binding ElementName="ThemePauseColor" Path="Tag"/>
-                                            <Binding ElementName="ThemeFeierabendColor" Path="Tag"/>
-                                            <Binding ElementName="ThemeProjectColor" Path="Tag"/>
-                                        </MultiBinding>
-                                    </Border.Background>
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background">
+                                                <Setter.Value>
+                                                    <MultiBinding Converter="{StaticResource TimelineSegmentConverter}" ConverterParameter="Top">
+                                                        <Binding/>
+                                                        <Binding RelativeSource="{RelativeSource AncestorType=ItemsControl}" Path="Items"/>
+                                                        <Binding ElementName="ThemeDefaultColor" Path="Tag"/>
+                                                        <Binding ElementName="ThemePauseColor" Path="Tag"/>
+                                                        <Binding ElementName="ThemeFeierabendColor" Path="Tag"/>
+                                                        <Binding ElementName="ThemeProjectColor" Path="Tag"/>
+                                                    </MultiBinding>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Style.Triggers>
+                                                <!-- Performance mode: flat color instead of the per-row gradient
+                                                     MultiBinding (see TimelineSegmentConverter - its Items binding
+                                                     is one of the more expensive per-row bindings in this control).
+                                                     Bound to ShowTimelineGradient (mirrors App.TimelineGradientEnabled,
+                                                     independent of ShowNodeShadow/shadows - see PERFORMANCE_SETTINGS_PLAN.md). -->
+                                                <DataTrigger Binding="{Binding ShowTimelineGradient, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False">
+                                                    <Setter Property="Background">
+                                                        <Setter.Value>
+                                                            <SolidColorBrush Color="{DynamicResource BorderColor}"/>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
                                 </Border>
 
                                 <!-- Track Segment - BOTTOM half: lives entirely inside THIS
@@ -286,16 +324,33 @@
                                         Margin="0,0,0,-2"
                                         HorizontalAlignment="Center" VerticalAlignment="Stretch"
                                         Panel.ZIndex="0">
-                                    <Border.Background>
-                                        <MultiBinding Converter="{StaticResource TimelineSegmentConverter}" ConverterParameter="Bottom">
-                                            <Binding/>
-                                            <Binding RelativeSource="{RelativeSource AncestorType=ItemsControl}" Path="Items"/>
-                                            <Binding ElementName="ThemeDefaultColor" Path="Tag"/>
-                                            <Binding ElementName="ThemePauseColor" Path="Tag"/>
-                                            <Binding ElementName="ThemeFeierabendColor" Path="Tag"/>
-                                            <Binding ElementName="ThemeProjectColor" Path="Tag"/>
-                                        </MultiBinding>
-                                    </Border.Background>
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background">
+                                                <Setter.Value>
+                                                    <MultiBinding Converter="{StaticResource TimelineSegmentConverter}" ConverterParameter="Bottom">
+                                                        <Binding/>
+                                                        <Binding RelativeSource="{RelativeSource AncestorType=ItemsControl}" Path="Items"/>
+                                                        <Binding ElementName="ThemeDefaultColor" Path="Tag"/>
+                                                        <Binding ElementName="ThemePauseColor" Path="Tag"/>
+                                                        <Binding ElementName="ThemeFeierabendColor" Path="Tag"/>
+                                                        <Binding ElementName="ThemeProjectColor" Path="Tag"/>
+                                                    </MultiBinding>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Style.Triggers>
+                                                <!-- Performance mode: flat color instead of the per-row gradient.
+                                                     See the TOP-half Border above for the full rationale. -->
+                                                <DataTrigger Binding="{Binding ShowTimelineGradient, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False">
+                                                    <Setter Property="Background">
+                                                        <Setter.Value>
+                                                            <SolidColorBrush Color="{DynamicResource BorderColor}"/>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
                                 </Border>
 
                                 <!-- Circular Timeline Node -->
@@ -350,6 +405,18 @@
                                                         </Setter.Value>
                                                     </Setter>
                                                 </DataTrigger>
+
+                                                <!-- Performance mode: node shadow off. Listed LAST so it wins over
+                                                     whichever color-specific shadow trigger above also matched (WPF
+                                                     applies same-property Setters from later triggers last) -
+                                                     regardless of pause/Feierabend/project state, no shadow means
+                                                     no shadow. Bound to the UserControl's own ShowNodeShadow DP
+                                                     (see TextEditorControl.xaml.cs), which mirrors App.ShadowLevel >= Full -
+                                                     not a DynamicResource lookup, since this is an inline Effect,
+                                                     not a shared theme resource (see PERFORMANCE_SETTINGS_PLAN.md). -->
+                                                <DataTrigger Binding="{Binding ShowNodeShadow, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False">
+                                                    <Setter Property="Effect" Value="{x:Null}"/>
+                                                </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </Ellipse.Style>
@@ -380,14 +447,29 @@
                                         HorizontalAlignment="Center" VerticalAlignment="Center"
                                         Background="{DynamicResource ControlBackgroundBrush}"
                                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4"
-                                        CacheMode="BitmapCache"
-                                        Effect="{DynamicResource InputShadowEffect}">
+                                        CacheMode="BitmapCache">
                                     <Border.Style>
                                         <Style TargetType="Border">
+                                            <!-- Effect lives here (Style Setter) rather than as a local
+                                                 attribute on the Border itself - a local value always
+                                                 wins over a Style/Style.Triggers Setter for the same
+                                                 property in WPF's value precedence, so the ShowShadows
+                                                 DataTrigger below could never win against a local
+                                                 Effect="{DynamicResource InputShadowEffect}" attribute.
+                                                 This is why the badge kept its shadow at ShadowLevel=Off
+                                                 while other elements (whose Effect lives inside a
+                                                 ControlTemplate as a template-part default, not a local
+                                                 value - see InsertEntryButtonStyle/DeleteEntryButtonStyle)
+                                                 were unaffected. -->
+                                            <Setter Property="Effect" Value="{DynamicResource InputShadowEffect}"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsDurationWarning}" Value="True">
                                                     <Setter Property="Background" Value="{DynamicResource WarningBadgeBackgroundBrush}"/>
                                                     <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
+                                                </DataTrigger>
+                                                <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                                    <Setter Property="Effect" Value="{x:Null}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -446,13 +528,13 @@
                  code-behind flips the two elements' visibility together. -->
             <StackPanel x:Name="TimelineResizePlaceholder" Visibility="Collapsed"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                        MaxWidth="360" IsHitTestVisible="False">
-                <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,10" HorizontalAlignment="Center">
+                        MaxWidth="440" IsHitTestVisible="False">
+                <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,10" HorizontalAlignment="Center">
                     <Path Data="M22,3H14V5H18.59L13.76,9.83L15.17,11.24L20,6.41V11H22V3M11.24,15.17L9.83,13.76L5,18.59V14H3V22H11V20H6.41L11.24,15.17Z"
-                          Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
-                <TextBlock Text="Wird während der Größenänderung ausgeblendet" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                <TextBlock Text="Die Zeiteinträge erscheinen wieder, sobald das Fenster losgelassen wird." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15"/>
+                <TextBlock Text="Wird während der Größenänderung ausgeblendet" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                <TextBlock Text="Die Zeiteinträge erscheinen wieder, sobald das Fenster losgelassen wird." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15"/>
             </StackPanel>
         </Grid>
 

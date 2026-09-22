@@ -453,6 +453,12 @@
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter TargetName="b" Property="Opacity" Value="0.5"/>
                                 </Trigger>
+                                <!-- Performance mode: shadow only at Full (save/primary buttons
+                                     were chosen to stay shadow-free at Reduced too) - see
+                                     PerformanceState.cs -->
+                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadowsFull}" Value="False">
+                                    <Setter TargetName="b" Property="Effect" Value="{x:Null}"/>
+                                </DataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -484,6 +490,10 @@
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter TargetName="border" Property="Opacity" Value="0.5"/>
                                 </Trigger>
+                                <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                    <Setter TargetName="border" Property="Effect" Value="{x:Null}"/>
+                                </DataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -510,6 +520,12 @@
 
             <Style x:Key="CardBorderShadowStyle" TargetType="Border" BasedOn="{StaticResource CardBorderStyle}">
                 <Setter Property="Effect" Value="{DynamicResource GroupBoxShadowEffect}"/>
+                <Style.Triggers>
+                    <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                    <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                        <Setter Property="Effect" Value="{x:Null}"/>
+                    </DataTrigger>
+                </Style.Triggers>
             </Style>
 
             <!-- Modern Segmented TabControl Style -->
@@ -626,6 +642,10 @@
                                 <Trigger Property="IsFocused" Value="True">
                                     <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
                                 </Trigger>
+                                <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                    <Setter TargetName="border" Property="Effect" Value="{x:Null}"/>
+                                </DataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -879,6 +899,10 @@
                                     <Setter Property="Placement" TargetName="PART_Popup" Value="Right"/>
                                     <Setter Property="Visibility" TargetName="RightArrow" Value="Visible"/>
                                 </Trigger>
+                                <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                    <Setter TargetName="SubMenuBorder" Property="Effect" Value="{x:Null}"/>
+                                </DataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -895,7 +919,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="GroupBox">
-                            <Border Background="{TemplateBinding Background}"
+                            <Border x:Name="groupBoxBorder" Background="{TemplateBinding Background}"
                                     CornerRadius="8"
                                     Padding="{TemplateBinding Padding}"
                                     CacheMode="BitmapCache"
@@ -913,6 +937,12 @@
                                     <ContentPresenter Grid.Row="1"/>
                                 </Grid>
                             </Border>
+                            <ControlTemplate.Triggers>
+                                <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                    <Setter TargetName="groupBoxBorder" Property="Effect" Value="{x:Null}"/>
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
@@ -954,6 +984,10 @@
                                     <Setter TargetName="templateRoot" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
                                     <Setter TargetName="templateRoot" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
                                 </Trigger>
+                                <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                    <Setter TargetName="templateRoot" Property="Effect" Value="{x:Null}"/>
+                                </DataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -1317,6 +1351,10 @@
                                     <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
                                     <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
                                 </Trigger>
+                                <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                    <Setter TargetName="border" Property="Effect" Value="{x:Null}"/>
+                                </DataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -1612,7 +1650,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="{x:Type ToolTip}">
-                            <Border Background="{TemplateBinding Background}"
+                            <Border x:Name="tooltipBorder" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6"
@@ -1621,6 +1659,12 @@
                                     Effect="{DynamicResource InputShadowEffect}">
                                 <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
                             </Border>
+                            <ControlTemplate.Triggers>
+                                <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                    <Setter TargetName="tooltipBorder" Property="Effect" Value="{x:Null}"/>
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
@@ -1648,6 +1692,12 @@
                                     Effect="{DynamicResource GroupBoxShadowEffect}">
                                 <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
                             </Border>
+                            <ControlTemplate.Triggers>
+                                <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                    <Setter TargetName="Border" Property="Effect" Value="{x:Null}"/>
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
@@ -1821,10 +1871,21 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="{x:Type Slider}">
+                            <!-- PART_Track already insets the Thumb's travel range by half the Thumb's
+                                 own width at each end (so a 20px-wide circular Thumb never draws outside
+                                 the control bounds) - that inset is inherent to Track and needs no Margin
+                                 here to reproduce. TrackBackground (the background pill) is a SEPARATE
+                                 element that is NOT inset by Track, so left alone it visually extends
+                                 10px further than the Thumb can ever reach on both ends - that mismatch is
+                                 what made the far-left/far-right positions look offset from the circle.
+                                 Giving TrackBackground the same 10px Margin the Thumb is implicitly inset
+                                 by makes its visible ends land exactly under the Thumb's center at
+                                 Minimum/Maximum, with nothing poking out past the circle. -->
                             <Grid x:Name="TemplateRoot" VerticalAlignment="Center" SnapsToDevicePixels="True" Cursor="{x:Static helpers:CustomCursors.Grab}">
                                 <!-- Background Track -->
                                 <Border x:Name="TrackBackground" 
                                         Height="8" 
+                                        Margin="10,0"
                                         CornerRadius="4" 
                                         VerticalAlignment="Center" 
                                         Background="{DynamicResource ControlBackgroundBrush}" 
@@ -1837,7 +1898,7 @@
                                         <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False">
                                             <RepeatButton.Template>
                                                 <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                    <Border Height="8" Margin="-8,0,0,0" CornerRadius="4" Background="{DynamicResource PrimaryBrush}" VerticalAlignment="Center"/>
+                                                    <Border Height="8" Margin="0,0,-8,0" CornerRadius="4" Background="{DynamicResource PrimaryBrush}" VerticalAlignment="Center"/>
                                                 </ControlTemplate>
                                             </RepeatButton.Template>
                                         </RepeatButton>

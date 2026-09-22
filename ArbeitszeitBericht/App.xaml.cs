@@ -1,4 +1,5 @@
 using System.Windows;
+using ArbeitszeitBericht.Helpers;
 using ArbeitszeitBericht.Services;
 using Microsoft.Win32;
 using Serilog;
@@ -18,10 +19,39 @@ namespace ArbeitszeitBericht
         Amethyst
     }
 
+    // Performance mode: the three levels a slider-driven setting (shadows, animations) can
+    // sit at. Named here rather than using raw 0/1/2 everywhere, so a comparison like
+    // "ShadowLevel >= PerformanceLevel.Reduced" reads as intent instead of a magic number.
+    // The underlying storage is still a plain int (Settings.settings / the sliders' Value),
+    // so this enum is a convenience for C# call sites, not a new persisted type.
+    public enum PerformanceLevel
+    {
+        Off = 0,
+        Reduced = 1,
+        Full = 2
+    }
+
     public partial class App : Application
     {
         public static bool IsDarkMode { get; private set; } = false;
         public static AppThemeMode CurrentThemeMode { get; private set; } = AppThemeMode.System;
+
+        // Performance mode: two independent 3-level sliders (Off/Reduced/Full) plus one
+        // independent on/off toggle for the timeline gradient - see PERFORMANCE_SETTINGS_PLAN.md
+        // and the follow-up redesign that replaced the original plain on/off shadow and
+        // animation checkboxes with these graduated levels, applied app-wide (not just the
+        // day editor).
+        public static int ShadowLevel { get; private set; } = (int)PerformanceLevel.Full;
+        public static bool TimelineGradientEnabled { get; private set; } = true;
+        public static int AnimationLevel { get; private set; } = (int)PerformanceLevel.Full;
+
+        // Fired whenever any performance-mode setting changes, so already-open views that
+        // read these values once at construction time (not DynamicResource-backed, so they
+        // don't update on their own the way theme colors do) can refresh live without a
+        // restart, matching the theme picker's existing no-restart UX. This is what makes
+        // the settings apply everywhere the app is currently showing UI, not just the tab
+        // that happened to be open when the setting changed.
+        public static event EventHandler? PerformanceSettingsChanged;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -62,6 +92,20 @@ namespace ArbeitszeitBericht
             {
                 CurrentThemeMode = AppThemeMode.System;
             }
+
+            // Load saved performance-mode settings (independent - see
+            // PERFORMANCE_SETTINGS_PLAN.md). Applied together with the theme below.
+            ShadowLevel = ClampLevel(ArbeitszeitBericht.Properties.Settings.Default.ShadowLevel);
+            TimelineGradientEnabled = ArbeitszeitBericht.Properties.Settings.Default.EnableTimelineGradient;
+            AnimationLevel = ClampLevel(ArbeitszeitBericht.Properties.Settings.Default.AnimationLevel);
+
+            // PerformanceState.Instance.ShowShadows/ShowShadowsFull drive every shared
+            // Style/ControlTemplate shadow via DataTrigger (see PerformanceState.cs) - set
+            // both before the first ApplyTheme() so the very first render already reflects
+            // the saved setting.
+            PerformanceState.Instance.ShowShadows = ShadowLevel != (int)PerformanceLevel.Off;
+            PerformanceState.Instance.ShowShadowsFull = ShadowLevel == (int)PerformanceLevel.Full;
+
             ApplyTheme();
 
             // Automatically assign the project's compiled icon to all windows on load
@@ -81,7 +125,7 @@ namespace ArbeitszeitBericht
                 .MinimumLevel.Debug()
                 .WriteTo.File("logs/arbeitszeitbericht.log", rollingInterval: RollingInterval.Day)
                 .CreateLogger();
-                
+
             Log.Information("Application Started (WPF)");
         }
 
@@ -91,6 +135,52 @@ namespace ArbeitszeitBericht
             ArbeitszeitBericht.Properties.Settings.Default.ThemeMode = mode.ToString();
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             ApplyTheme();
+        }
+
+        // 0/1/2 in, clamped into that range - defends against a corrupted/out-of-range stored
+        // setting (e.g. hand-edited user.config) rather than throwing or silently going
+        // negative.
+        private static int ClampLevel(int level) => Math.Clamp(level, (int)PerformanceLevel.Off, (int)PerformanceLevel.Full);
+
+        // Performance mode setters. Each persists and re-applies immediately (no restart),
+        // matching the existing theme-picker UX, and fires PerformanceSettingsChanged so
+        // every open view - not just the one hosting the Settings tab - picks the change up
+        // live. They are intentionally independent of each other: changing one setting never
+        // changes another's stored value (see PERFORMANCE_SETTINGS_PLAN.md - "independent
+        // settings, not one master toggle").
+        public static void SetShadowLevel(int level)
+        {
+            ShadowLevel = ClampLevel(level);
+            ArbeitszeitBericht.Properties.Settings.Default.ShadowLevel = ShadowLevel;
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            // Drives every shared Style/ControlTemplate shadow app-wide via DataTrigger - see
+            // PerformanceState.cs for why this replaced the original DynamicResource-to-null
+            // resource-dictionary override (Themes/PerformanceOverrides.Shadows.xaml), which
+            // turned out not to reliably repaint shadowed elements that also use
+            // CacheMode="BitmapCache" for render performance. ShowShadowsFull additionally
+            // gates the handful of shadows kept Full-only (save/primary buttons, toasts).
+            PerformanceState.Instance.ShowShadows = ShadowLevel != (int)PerformanceLevel.Off;
+            PerformanceState.Instance.ShowShadowsFull = ShadowLevel == (int)PerformanceLevel.Full;
+            ApplyTheme();
+            PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        public static void SetTimelineGradientEnabled(bool enabled)
+        {
+            TimelineGradientEnabled = enabled;
+            ArbeitszeitBericht.Properties.Settings.Default.EnableTimelineGradient = enabled;
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            ApplyTheme();
+            PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        public static void SetAnimationLevel(int level)
+        {
+            AnimationLevel = ClampLevel(level);
+            ArbeitszeitBericht.Properties.Settings.Default.AnimationLevel = AnimationLevel;
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            ApplyTheme();
+            PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
         public static void ApplyTheme()
@@ -148,8 +238,22 @@ namespace ArbeitszeitBericht
                 };
                 app.Resources.MergedDictionaries.Clear();
                 app.Resources.MergedDictionaries.Add(dict);
+
+                // Performance mode: shadows (ShadowLevel), the timeline gradient
+                // (TimelineGradientEnabled) and animations (AnimationLevel) are NOT resource
+                // overrides. Shadows used to be nulled out via a DynamicResource-to-{x:Null}
+                // resource-dictionary merge (Themes/PerformanceOverrides.Shadows.xaml), but
+                // that didn't reliably repaint elements that also use CacheMode="BitmapCache"
+                // for render performance - see PerformanceState.cs, which SetShadowLevel now
+                // drives instead, reaching every shared Style/ControlTemplate shadow via a
+                // DataTrigger bound to PerformanceState.Instance.ShowShadows. A DynamicResource
+                // Duration inside a Storyboard's EnterActions is separately not valid WPF
+                // (throws XamlParseException at parse time), so animations and the gradient
+                // are likewise gated per-view via bindable DPs + (Multi)DataTriggers (see
+                // MainWindow, CustomTitleBar, AnalyticsControl, TextEditorControl, and
+                // PERFORMANCE_SETTINGS_PLAN.md).
             }
-            Log.Information($"Farbschema angewendet: ThemeMode = {CurrentThemeMode}, IsDarkMode = {IsDarkMode}");
+            Log.Information($"Farbschema angewendet: ThemeMode = {CurrentThemeMode}, IsDarkMode = {IsDarkMode}, ShadowLevel = {ShadowLevel}, TimelineGradientEnabled = {TimelineGradientEnabled}, AnimationLevel = {AnimationLevel}");
         }
 
         public static bool IsWindowsInDarkMode()

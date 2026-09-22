@@ -38,6 +38,35 @@ namespace ArbeitszeitBericht.Views
         public DateTime CurrentDate => _viewModel.CurrentDate;
         public bool IsDirty => _isDirty;
 
+        // Performance mode: independent DependencyProperties so the timeline node's inline
+        // shadow (ShowNodeShadow) and the track-segment gradient (ShowTimelineGradient) can
+        // each be gated by their own setting from XAML DataTriggers. Neither is a shared
+        // theme resource - the node's shadow is a literal DropShadowEffect inside a
+        // Setter.Value, and the gradient is a MultiBinding - so a ResourceDictionary override
+        // can't reach them the way it reaches InputShadowEffect/GroupBoxShadowEffect.
+        // ShowNodeShadow specifically only turns on at ShadowLevel.Full: it's the per-row,
+        // per-layout-pass shadow the "Reduced" level exists to remove, while the shared
+        // Input/GroupBox/WarningShadowEffect resources stay on at Reduced (see ApplyTheme()
+        // in App.xaml.cs). Set from App.ShadowLevel / App.TimelineGradientEnabled in the
+        // constructor below, and kept independent of each other (see PERFORMANCE_SETTINGS_PLAN.md).
+        public static readonly DependencyProperty ShowNodeShadowProperty =
+            DependencyProperty.Register(nameof(ShowNodeShadow), typeof(bool), typeof(TextEditorControl), new PropertyMetadata(true));
+
+        public bool ShowNodeShadow
+        {
+            get => (bool)GetValue(ShowNodeShadowProperty);
+            set => SetValue(ShowNodeShadowProperty, value);
+        }
+
+        public static readonly DependencyProperty ShowTimelineGradientProperty =
+            DependencyProperty.Register(nameof(ShowTimelineGradient), typeof(bool), typeof(TextEditorControl), new PropertyMetadata(true));
+
+        public bool ShowTimelineGradient
+        {
+            get => (bool)GetValue(ShowTimelineGradientProperty);
+            set => SetValue(ShowTimelineGradientProperty, value);
+        }
+
         public TextEditorControl() : this(Properties.Settings.Default.FolderPath, DateTime.Today)
         {
         }
@@ -78,6 +107,30 @@ namespace ArbeitszeitBericht.Views
             LoadDate(directoryPath, _viewModel.CurrentDate);
 
             UpdatePreview();
+
+            // Performance mode: read the current settings once at construction (matches how
+            // PreviewDelay is already read once here), then keep this control's own toggle
+            // state in sync live if the user changes a performance setting while this editor
+            // tab stays open - otherwise it would only pick up the change the next time this
+            // day is reopened. ShowNodeShadow/ShowTimelineGradient are plain DependencyProperties
+            // (not DynamicResource-backed), so they need this explicit nudge; theme colors
+            // don't, which is why only these two are wired up here.
+            ApplyPerformanceSettings();
+            App.PerformanceSettingsChanged += OnPerformanceSettingsChanged;
+        }
+
+        private void OnPerformanceSettingsChanged(object? sender, EventArgs e)
+        {
+            Dispatcher.Invoke(ApplyPerformanceSettings);
+        }
+
+        private void ApplyPerformanceSettings()
+        {
+            ShowNodeShadow = App.ShadowLevel >= (int)PerformanceLevel.Full;
+            ShowTimelineGradient = App.TimelineGradientEnabled;
+            // Track-segment gradient bindings don't react to a plain DP change on their own
+            // (same reason CollectionChanged forces this above), so force a re-evaluation.
+            TimelineItemsControl.Items.Refresh();
         }
 
         private void LoadAvailableProjects()
