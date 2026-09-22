@@ -1,0 +1,90 @@
+<Window x:Class="ArbeitszeitBericht.Views.PerformanceInfoDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
+        mc:Ignorable="d"
+        Title="Hinweis" Height="Auto" Width="440" SizeToContent="Height"
+        MinWidth="400" MaxWidth="440" MaxHeight="720"
+        WindowStartupLocation="CenterOwner"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Foreground="{DynamicResource TextBrush}"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="32" ResizeBorderThickness="7" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <!-- One row inside a stage card: a small bullet dot + a description of the
+             affected feature/element. Kept as a Style (not a DataTemplate/ItemsControl)
+             since the dialog is built up entirely from code-behind for a given slider,
+             not bound to a view model - see PerformanceInfoDialog.xaml.cs. -->
+        <Style x:Key="EffectBulletDotStyle" TargetType="Ellipse">
+            <Setter Property="Width" Value="5"/>
+            <Setter Property="Height" Value="5"/>
+            <Setter Property="Margin" Value="0,7,10,0"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+
+        <Style x:Key="EffectTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="LineHeight" Value="17"/>
+        </Style>
+
+        <!-- One stage card (Aus / Reduziert / Voll): a colored badge with the stage name,
+             followed by the list of what is on/off at that stage. -->
+        <Style x:Key="StageCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="14,12"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+    </Window.Resources>
+
+    <Border Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Custom Title Bar -->
+            <local:CustomTitleBar Grid.Row="0" ShowPinButton="False" ShowMinimizeButton="False" ShowMaximizeButton="False"/>
+
+            <!-- Scrollable content: intro text + one card per stage, filled from code-behind -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="20,16,20,4" MaxHeight="560">
+                <StackPanel>
+                    <!-- Header: icon + slider name -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <Border x:Name="IconContainer" Width="36" Height="36" CornerRadius="18" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <Path x:Name="PathIcon" Stretch="Uniform" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock x:Name="TextHeading" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <TextBlock x:Name="TextIntro" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,16" LineHeight="17"/>
+
+                    <!-- Stage cards are added here programmatically (BuildStageCard) -->
+                    <StackPanel x:Name="StackPanelStages"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Footer -->
+            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,12">
+                <Button Content="Verstanden" Style="{StaticResource PrimaryButton}" Width="110" HorizontalAlignment="Right" Padding="10,6" FontWeight="SemiBold" Click="ButtonClose_Click" IsDefault="True" IsCancel="True"/>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

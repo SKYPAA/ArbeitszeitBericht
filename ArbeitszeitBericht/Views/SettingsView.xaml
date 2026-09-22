@@ -745,7 +745,13 @@
                                 <TextBlock Text="Passen Sie die visuelle Qualität an die Leistungsfähigkeit Ihres Geräts an. Änderungen wirken sofort, überall in der Anwendung, ohne Neustart." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,20" TextWrapping="Wrap"/>
 
                                 <!-- Shadow quality slider: 0=Aus, 1=Reduziert, 2=Voll -->
-                                <TextBlock Text="Schatteneffekte" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,2"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                    <TextBlock Text="Schatteneffekte" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                    <Button x:Name="ButtonShadowLevelHelp" Style="{StaticResource IconButtonStyle}" Margin="4,0,0,0" Click="ButtonShadowLevelHelp_Click" ToolTip="Was bedeuten die Stufen?" VerticalAlignment="Center">
+                                        <Path Data="M11,18H13V16H11V18M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,6A4,4 0 0,0 8,10H10A2,2 0 0,1 12,8A2,2 0 0,1 14,10C14,12 11,11.75 11,15H13C13,12.75 16,12.5 16,10A4,4 0 0,0 12,6Z"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="13" Height="13" Stretch="Uniform"/>
+                                    </Button>
+                                </StackPanel>
                                 <TextBlock Text="Schatten an Buttons, Eingabefeldern und dem Zeitstrahl-Knoten." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" TextWrapping="Wrap"/>
                                 <Grid Margin="10,0,10,20">
                                     <Grid.RowDefinitions>
@@ -766,7 +772,13 @@
                                 </Grid>
 
                                 <!-- Animation quality slider: 0=Aus, 1=Reduziert, 2=Voll -->
-                                <TextBlock Text="Animationen" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,2"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                    <TextBlock Text="Animationen" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                    <Button x:Name="ButtonAnimationLevelHelp" Style="{StaticResource IconButtonStyle}" Margin="4,0,0,0" Click="ButtonAnimationLevelHelp_Click" ToolTip="Was bedeuten die Stufen?" VerticalAlignment="Center">
+                                        <Path Data="M11,18H13V16H11V18M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,6A4,4 0 0,0 8,10H10A2,2 0 0,1 12,8A2,2 0 0,1 14,10C14,12 11,11.75 11,15H13C13,12.75 16,12.5 16,10A4,4 0 0,0 12,6Z"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="13" Height="13" Stretch="Uniform"/>
+                                    </Button>
+                                </StackPanel>
                                 <TextBlock Text="Übergänge und Bewegungseffekte in der gesamten Anwendung." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" TextWrapping="Wrap"/>
                                 <Grid Margin="10,0,10,4">
                                     <Grid.RowDefinitions>

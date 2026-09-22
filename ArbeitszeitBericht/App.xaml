@@ -1886,7 +1886,7 @@
                                  Giving TrackBackground the same 10px Margin the Thumb is implicitly inset
                                  by makes its visible ends land exactly under the Thumb's center at
                                  Minimum/Maximum, with nothing poking out past the circle. -->
-                            <Grid x:Name="TemplateRoot" VerticalAlignment="Center" SnapsToDevicePixels="True" Cursor="{x:Static helpers:CustomCursors.Grab}">
+                            <Grid x:Name="TemplateRoot" VerticalAlignment="Center" SnapsToDevicePixels="True">
                                 <!-- Background Track -->
                                 <Border x:Name="TrackBackground" 
                                         Height="8" 

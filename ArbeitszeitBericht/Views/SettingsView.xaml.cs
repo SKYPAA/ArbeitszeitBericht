@@ -510,6 +510,19 @@ namespace ArbeitszeitBericht.Views
             App.SetAnimationLevel((int)Math.Round(e.NewValue));
         }
 
+        // Opens the "what does this stage do" popup for the Schatteneffekte /
+        // Animationen sliders - see PerformanceInfoDialog, which owns the actual
+        // per-stage wording so it stays in one place for both help buttons.
+        private void ButtonShadowLevelHelp_Click(object sender, RoutedEventArgs e)
+        {
+            PerformanceInfoDialog.ShowForShadowLevel(Window.GetWindow(this));
+        }
+
+        private void ButtonAnimationLevelHelp_Click(object sender, RoutedEventArgs e)
+        {
+            PerformanceInfoDialog.ShowForAnimationLevel(Window.GetWindow(this));
+        }
+
         private void ComboBoxTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_isUpdatingSettingsUI) return;

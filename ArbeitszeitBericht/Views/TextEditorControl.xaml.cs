@@ -9,7 +9,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using System.Text.RegularExpressions;
 
 namespace ArbeitszeitBericht.Views
 {
@@ -341,12 +340,12 @@ namespace ArbeitszeitBericht.Views
 
         /// <summary>
         /// Copies a row's duration badge text (e.g. "08:15") to the clipboard when clicked.
-        /// Placeholder states such as "Aktiv", "Ende", "Error" or an empty badge (the last row,
-        /// or a row with an invalid/missing time) are not real durations and are not copied.
+        /// The button is IsEnabled="{Binding IsCopyableDuration}" (see TimeEntryItem), so this
+        /// only ever fires for rows with a real duration - placeholder states like "Aktiv",
+        /// "Ende", "Error" or an empty badge leave the button disabled and unclickable. The
+        /// IsCopyableDuration re-check here is just defense in depth.
         /// </summary>
-        private static readonly Regex DurationTextPattern = new(@"^-?\d{2}:\d{2}$", RegexOptions.Compiled);
-
-        private void DurationBadge_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        private void DurationBadge_Click(object sender, RoutedEventArgs e)
         {
             if (sender is not FrameworkElement element || element.DataContext is not TimeEntryItem entry)
             {
@@ -354,7 +353,7 @@ namespace ArbeitszeitBericht.Views
             }
 
             string durationText = entry.DurationText;
-            if (string.IsNullOrEmpty(durationText) || !DurationTextPattern.IsMatch(durationText))
+            if (!entry.IsCopyableDuration)
             {
                 return;
             }
@@ -368,8 +367,6 @@ namespace ArbeitszeitBericht.Views
             {
                 Log.Warning($"Fehler beim Kopieren der Dauer in die Zwischenablage: {ex.Message}");
             }
-
-            e.Handled = true;
         }
 
         /// <summary>

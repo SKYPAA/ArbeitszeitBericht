@@ -3,7 +3,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
-             xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
              mc:Ignorable="d" 
              d:DesignHeight="32" d:DesignWidth="800">
     <UserControl.Resources>
@@ -31,70 +30,6 @@
                 <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" 
                        VerticalAlignment="Center" 
                        Foreground="{DynamicResource TextBrush}" FontSize="12" FontWeight="SemiBold"/>
-
-                <!-- Unsaved changes pulsing dot indicator -->
-                <Ellipse x:Name="DirtyIndicator" Width="8" Height="8" Margin="8,0,0,0" VerticalAlignment="Center"
-                     Fill="{DynamicResource WarningBrush}" StrokeThickness="0" RenderTransformOrigin="0.5,0.5">
-                    <Ellipse.RenderTransform>
-                        <ScaleTransform ScaleX="1" ScaleY="1"/>
-                    </Ellipse.RenderTransform>
-                    <Ellipse.Style>
-                        <Style TargetType="Ellipse">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Setter Property="Effect">
-                                <Setter.Value>
-                                    <DropShadowEffect Color="{DynamicResource WarningColor}" BlurRadius="6" ShadowDepth="0" Opacity="0.8"/>
-                                </Setter.Value>
-                            </Setter>
-                            <Style.Triggers>
-                                <!-- Performance mode: shadows off - see PerformanceState.cs -->
-                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
-                                    <Setter Property="Effect" Value="{x:Null}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-
-                                <!-- Performance mode: the pulsing Storyboard below is RepeatBehavior="Forever",
-                                     so unlike a one-shot transition it costs CPU continuously for as long as
-                                     there are unsaved changes - exactly what the "Reduced" animation level
-                                     exists to remove while still keeping quick one-shot transitions elsewhere
-                                     (see PERFORMANCE_SETTINGS_PLAN.md). A DynamicResource Duration inside a
-                                     Storyboard's EnterActions is NOT valid here - Style/Setter/Trigger object
-                                     graphs (including nested Storyboards) are built eagerly at parse time and
-                                     Timeline.Duration can't resolve a DynamicResource in that context, which
-                                     throws a XamlParseException on load. So instead of varying the Storyboard's
-                                     Duration, the whole pulse is gated by a SECOND condition on this same
-                                     MultiDataTrigger: only start it when both the dirty flag is set AND
-                                     ShowPulse (a DP mirroring App.AnimationLevel >= Full, kept live by
-                                     CustomTitleBar.xaml.cs) is true. When animations are off or reduced, the
-                                     dot still appears (first DataTrigger above still sets Visibility) but
-                                     never pulses. -->
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
-                                        <Condition Binding="{Binding ShowPulse, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"/>
-                                    </MultiDataTrigger.Conditions>
-                                    <MultiDataTrigger.EnterActions>
-                                        <BeginStoryboard x:Name="PulsingStoryboard">
-                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
-                                                             From="0.8" To="1.2" Duration="0:0:0.8"/>
-                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
-                                                             From="0.8" To="1.2" Duration="0:0:0.8"/>
-                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                             From="0.6" To="1.0" Duration="0:0:0.8"/>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </MultiDataTrigger.EnterActions>
-                                    <MultiDataTrigger.ExitActions>
-                                        <StopStoryboard BeginStoryboardName="PulsingStoryboard"/>
-                                    </MultiDataTrigger.ExitActions>
-                                </MultiDataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Ellipse.Style>
-                </Ellipse>
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent">

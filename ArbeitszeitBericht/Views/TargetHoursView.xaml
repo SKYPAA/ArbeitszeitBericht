@@ -57,7 +57,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Slider}">
-                        <Grid x:Name="TemplateRoot" SnapsToDevicePixels="True" Cursor="{x:Static helpers:CustomCursors.Grab}">
+                        <Grid x:Name="TemplateRoot" SnapsToDevicePixels="True">
                             <!-- Unfilled Background Track -->
                             <Border x:Name="TrackBackground" 
                                     Width="8" 
