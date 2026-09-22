@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
@@ -35,9 +36,49 @@ namespace ArbeitszeitBericht.Views
       "#EC4899", "#06B6D4", "#14B8A6", "#F97316", "#3B82F6"
     };
 
+    // Tracks AnalyticsContent's own scroll offset (see AnalyticsContent_ScrollChanged) so
+    // AnalyticsContent_IsVisibleChanged can tell "the user had scrolled to the very top" apart
+    // from "the user had scrolled partway down" once this tab is reselected - only the former
+    // gets re-snapped to exactly 0, the latter is left exactly where the user left it.
+    private double _lastKnownVerticalOffset;
+
     public AnalyticsControl()
     {
       InitializeComponent();
+      AnalyticsContent.ScrollChanged += AnalyticsContent_ScrollChanged;
+      AnalyticsContent.IsVisibleChanged += AnalyticsContent_IsVisibleChanged;
+    }
+
+    private void AnalyticsContent_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+      _lastKnownVerticalOffset = e.VerticalOffset;
+    }
+
+    // The "Visuell" TabItem's content is never torn down when the "Listen" tab is selected
+    // instead (standard WPF TabControl behavior - only Visibility flips), so nothing here
+    // needs to run on every tab switch on its own; this only reacts when AnalyticsContent
+    // itself becomes visible again. While hidden, WPF stops running layout passes on it, so
+    // its ScrollViewer can come back slightly offset from where it was (a known WPF quirk:
+    // ExtentHeight/ScrollableHeight are stale until the next layout pass, and the very next
+    // measure/arrange after becoming visible can settle a few pixels below 0 instead of
+    // exactly at it - reported as landing about 40px down). Re-forcing exactly 0 only when
+    // the user had scrolled to the top (not merely near it - this only corrects that WPF
+    // rounding-ish drift, it must never override a deliberate small scroll) fixes that
+    // specific case without disturbing any other scroll position. Runs at Background
+    // DispatcherPriority so it executes after WPF's own layout pass for becoming visible
+    // has already run, rather than fighting it.
+    private void AnalyticsContent_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+      if (e.NewValue is not true) return;
+      if (_lastKnownVerticalOffset > 0.5) return;
+
+      Dispatcher.BeginInvoke(new Action(() =>
+      {
+        if (AnalyticsContent.VerticalOffset > 0.5)
+        {
+          AnalyticsContent.ScrollToVerticalOffset(0);
+        }
+      }), System.Windows.Threading.DispatcherPriority.Background);
     }
 
     public void RenderData(IEnumerable<SummaryObject> projectSummaries, IEnumerable<SummaryObject> dailySummaries, TargetHoursConfig targetConfig, DateTime fromDate, DateTime toDate)
@@ -205,6 +246,36 @@ namespace ArbeitszeitBericht.Views
       };
 
       DrawChartCanvas(canvas, dailyMap, targetConfig, validDays, maxHours);
+    }
+
+    /// <summary>
+    /// Called by MainWindow when the user starts dragging a window edge/corner
+    /// (WM_ENTERSIZEMOVE). GridDailyChartContainer's Canvas rebuilds itself from scratch
+    /// (DrawChartCanvas) on every SizeChanged, so a live resize means a full chart redraw on
+    /// every WM_SIZE message - the same class of lag TextEditorControl.BeginResizeSuspend
+    /// fixes for the timeline. Swapping the scroll viewer for a static placeholder here means
+    /// those WM_SIZE messages have no chart to rebuild, so the drag itself stays smooth. Only
+    /// the chart area is hidden, not the whole Visuell tab - the project legend and mini-bars
+    /// above have nothing expensive to redraw on resize, so they're left alone.
+    /// No-op when there's no chart currently shown (GroupDailyChart collapsed - e.g. a
+    /// single-day or no-target period), since there's nothing to hide in that case.
+    /// </summary>
+    public void BeginResizeSuspend()
+    {
+      if (GroupDailyChart.Visibility != Visibility.Visible) return;
+      DailyChartScrollViewer.Visibility = Visibility.Collapsed;
+      DailyChartResizePlaceholder.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Called by MainWindow when the drag ends (WM_EXITSIZEMOVE). Restoring visibility lets
+    /// the chart's Canvas lay out and draw once, at the final size, instead of on every
+    /// intermediate size during the drag.
+    /// </summary>
+    public void EndResizeSuspend()
+    {
+      DailyChartResizePlaceholder.Visibility = Visibility.Collapsed;
+      DailyChartScrollViewer.Visibility = Visibility.Visible;
     }
 
     private void BuildDailyChartLegend(List<DateTime> validDays, Dictionary<DateTime, SummaryObject> dailyMap)
@@ -379,23 +450,40 @@ namespace ArbeitszeitBericht.Views
           var scaleTransform = new ScaleTransform(1.0, 0.0);
           rect.RenderTransform = scaleTransform;
 
-          // Grow-up animation for bar
-          var growAnimation = new System.Windows.Media.Animation.DoubleAnimation
+          // Grow-up animation for bar - was never gated by AnimationLevel (unlike every
+          // other animation in this file), which is why it kept playing with animations
+          // set to Off. Skip straight to the final ScaleY=1 in that case, same pattern
+          // as MiniBar_Loaded/LegendItem_MouseEnter below.
+          if (AnimationsAllowed)
           {
-            From = 0.0,
-            To = 1.0,
-            Duration = TimeSpan.FromMilliseconds(450 + (idx * 25)),
-            EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
-          };
-          scaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, growAnimation);
+            var growAnimation = new System.Windows.Media.Animation.DoubleAnimation
+            {
+              From = 0.0,
+              To = 1.0,
+              Duration = TimeSpan.FromMilliseconds(450 + (idx * 25)),
+              EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
+            };
+            scaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, growAnimation);
+          }
+          else
+          {
+            scaleTransform.ScaleY = 1.0;
+          }
 
           // Hover zoom animation
           rect.MouseEnter += (s, e) =>
           {
+            if (!AnimationsAllowed) return;
             scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(1.15, TimeSpan.FromMilliseconds(120)));
           };
           rect.MouseLeave += (s, e) =>
           {
+            if (!AnimationsAllowed)
+            {
+              scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+              scaleTransform.ScaleX = 1.0;
+              return;
+            }
             scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(1.0, TimeSpan.FromMilliseconds(120)));
           };
 
@@ -447,6 +535,81 @@ namespace ArbeitszeitBericht.Views
           (Window.GetWindow(this) as MainWindow)?.OpenProjectEditorAndSelect(item.ProjectName);
         }
       }
+    }
+
+    // Performance mode: hover scale and entrance grow, both quick one-shot transitions (not
+    // continuous), so both run at AnimationLevel >= Reduced and skip entirely at Off - same
+    // bucket as the sidebar slide, distinct from the title bar's continuous pulse which needs
+    // Full (see PERFORMANCE_SETTINGS_PLAN.md). Moved from declarative Grid.Triggers/
+    // Border.Triggers EventTriggers to these handlers (wired in AnalyticsControl.xaml) so the
+    // level can be checked before an animation ever starts.
+    //
+    // These animate the ScaleTransform directly via Freezable.BeginAnimation(), NOT a
+    // Storyboard - a Storyboard targeting a bare Transform (not a FrameworkElement) via
+    // Storyboard.SetTarget + a parameterless Begin() turned out unreliable here (hover never
+    // visibly enlarged the legend row, and the mini-bar's entrance grow could silently fail to
+    // apply, leaving it stuck at its XAML-authored ScaleX="0" - invisible - with nothing to
+    // ever retrigger it since Loaded only fires once). BeginAnimation is the same simple,
+    // direct mechanism MainWindow.AnimateSidebarWidth already uses successfully
+    // (SidebarBorder.BeginAnimation(WidthProperty, anim)) - ScaleTransform, like any
+    // Freezable/DependencyObject, supports it the same way, with no Storyboard/target
+    // resolution involved at all.
+    private static bool AnimationsAllowed => App.AnimationLevel >= (int)PerformanceLevel.Reduced;
+
+    private void LegendItem_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+      if (!AnimationsAllowed) return;
+      if (sender is not FrameworkElement element) return;
+      if (element.RenderTransform is not ScaleTransform scale) return;
+
+      var animX = new DoubleAnimation(1.015, TimeSpan.FromSeconds(0.15)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+      var animY = new DoubleAnimation(1.015, TimeSpan.FromSeconds(0.15)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+      scale.BeginAnimation(ScaleTransform.ScaleXProperty, animX);
+      scale.BeginAnimation(ScaleTransform.ScaleYProperty, animY);
+    }
+
+    private void LegendItem_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+      if (sender is not FrameworkElement element) return;
+      if (element.RenderTransform is not ScaleTransform scale) return;
+
+      if (!AnimationsAllowed)
+      {
+        // MouseEnter never started an animation (AnimationsAllowed was already false then,
+        // or the setting just changed), so snap back to resting scale directly instead of
+        // animating. Clear any still-active/held animation first - a plain property
+        // assignment is ignored while an animation clock holds the property (animations
+        // take precedence over local values), so without this a leftover hover-in
+        // animation could keep the row visually enlarged forever.
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        scale.ScaleX = 1;
+        scale.ScaleY = 1;
+        return;
+      }
+
+      var animX = new DoubleAnimation(1, TimeSpan.FromSeconds(0.15)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+      var animY = new DoubleAnimation(1, TimeSpan.FromSeconds(0.15)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+      scale.BeginAnimation(ScaleTransform.ScaleXProperty, animX);
+      scale.BeginAnimation(ScaleTransform.ScaleYProperty, animY);
+    }
+
+    private void MiniBar_Loaded(object sender, RoutedEventArgs e)
+    {
+      if (sender is not FrameworkElement element) return;
+      if (element.RenderTransform is not ScaleTransform scale) return;
+
+      if (!AnimationsAllowed)
+      {
+        // Skip the grow-in entirely, but still land on the correct final width - the bar
+        // starts at ScaleX="0" in XAML specifically so this animation can grow it in, so
+        // skipping without setting ScaleX=1 would leave it permanently invisible.
+        scale.ScaleX = 1;
+        return;
+      }
+
+      var anim = new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.6)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+      scale.BeginAnimation(ScaleTransform.ScaleXProperty, anim);
     }
 
     private void MenuItemOpenInProjectEditor_Click(object sender, RoutedEventArgs e)
