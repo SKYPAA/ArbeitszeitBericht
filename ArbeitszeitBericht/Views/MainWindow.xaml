@@ -21,17 +21,8 @@
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType">
 
-    <!-- CaptionHeight/ResizeBorderThickness are measured from the WINDOW's own edges, not
-         RootBorder's - so now that RootBorder sits 18px in from those edges (the shadow's
-         gutter, see below), both zones would land partly or entirely inside the invisible
-         gutter, short of where the visible title bar/border the user actually sees and would
-         try to drag/grab now starts. CaptionHeight becomes 18 (gutter) + 32 (the visible
-         CustomTitleBar's own height) = 50, and ResizeBorderThickness becomes 18 + 7 = 25, so
-         both drag zones stay flush with the visible chrome, exactly like before the margin
-         was introduced. IsChromeFlattened (maximized/snapped) collapses the margin back to 0,
-         so this doesn't leave a dead unclickable strip in that state either. -->
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="50" ResizeBorderThickness="25" />
+        <WindowChrome CaptionHeight="32" ResizeBorderThickness="7" />
     </WindowChrome.WindowChrome>
 
     <Window.Resources>
@@ -114,28 +105,13 @@
         </Style>
     </Window.Resources>
 
-    <!-- Margin here is the transparent gutter the window's drop shadow (below) renders
-         into: the Window itself keeps Background="Transparent" (see the root element above),
-         so this space is invisible except for the shadow's blur/spread. Collapsed to 0 via
-         the same IsChromeFlattened trigger that flattens the corners, so a maximized/snapped
-         window still fills the full work area edge-to-edge like every other window - a
-         shadow (and the margin reserved for it) only makes sense for a free-floating window. -->
     <Border x:Name="RootBorder" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
         <Border.Style>
             <Style TargetType="Border">
                 <Setter Property="CornerRadius" Value="12"/>
-                <Setter Property="Margin" Value="18"/>
-                <!-- Performance mode: same ShowShadows gate as every other shadow in the app
-                     (see PerformanceState.cs) - Schatteneffekte "Aus" removes this too. -->
-                <Setter Property="Effect" Value="{DynamicResource WindowShadowEffect}"/>
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding IsChromeFlattened, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                         <Setter Property="CornerRadius" Value="0"/>
-                        <Setter Property="Margin" Value="0"/>
-                        <Setter Property="Effect" Value="{x:Null}"/>
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
-                        <Setter Property="Effect" Value="{x:Null}"/>
                     </DataTrigger>
                 </Style.Triggers>
             </Style>

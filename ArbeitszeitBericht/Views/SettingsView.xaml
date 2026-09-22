@@ -752,7 +752,7 @@
                                               Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="13" Height="13" Stretch="Uniform"/>
                                     </Button>
                                 </StackPanel>
-                                <TextBlock Text="Schatten an Buttons, Eingabefeldern, dem Zeitstrahl-Knoten und rund um das Programmfenster." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                                <TextBlock Text="Schatten an Buttons, Eingabefeldern und dem Zeitstrahl-Knoten." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" TextWrapping="Wrap"/>
                                 <Grid Margin="10,0,10,20">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>

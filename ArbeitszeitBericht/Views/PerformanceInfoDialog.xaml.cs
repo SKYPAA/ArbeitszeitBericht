@@ -187,16 +187,16 @@ namespace ArbeitszeitBericht.Views
             {
               new PerformanceStageInfo("Voll", FullColor, new List<PerformanceStageEffect>
               {
-                new PerformanceStageEffect("Alle Schatteneffekte sind aktiv, einschließlich Speichern/OK/Ja-Buttons, Benachrichtigungen und dem Schatten rund um das Programmfenster.", true),
+                new PerformanceStageEffect("Alle Schatteneffekte sind aktiv, einschließlich Speichern/OK/Ja-Buttons und Benachrichtigungen.", true),
               }),
               new PerformanceStageInfo("Reduziert", ReducedColor, new List<PerformanceStageEffect>
               {
-                new PerformanceStageEffect("Schatten an Eingabefeldern, Karten, dem Zeitstrahl-Knoten und rund um das Programmfenster sind aktiv.", true),
+                new PerformanceStageEffect("Schatten an Eingabefeldern, Karten und dem Zeitstrahl-Knoten sind aktiv.", true),
                 new PerformanceStageEffect("Speichern/OK/Ja-Buttons und Benachrichtigungen (Toasts) bleiben ohne Schatten.", false),
               }),
               new PerformanceStageInfo("Aus", OffColor, new List<PerformanceStageEffect>
               {
-                  new PerformanceStageEffect("Keine Schatten mehr - weder an Eingabefeldern, Karten und Buttons noch am Zeitstrahl-Knoten oder rund um das Programmfenster.", true),
+                  new PerformanceStageEffect("Keine Schatten mehr - weder an Eingabefeldern, Karten und Buttons noch am Zeitstrahl-Knoten.", true),
               })
             };
 
