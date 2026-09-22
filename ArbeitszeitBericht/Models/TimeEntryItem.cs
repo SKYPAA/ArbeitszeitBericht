@@ -56,6 +56,7 @@ namespace ArbeitszeitBericht.Models
                     this._durationText = value;
                     this.OnPropertyChanged();
                     this.OnPropertyChanged(nameof(this.ShowDuration));
+                    this.OnPropertyChanged(nameof(this.IsCopyableDuration));
                 }
             }
         }
@@ -136,6 +137,25 @@ namespace ArbeitszeitBericht.Models
         public bool IsFeierabend => this.Project.Equals("Feierabend", StringComparison.OrdinalIgnoreCase);
         public bool IsNormalProject => !this.IsPause && !this.IsFeierabend && !string.IsNullOrWhiteSpace(this.Project);
         public bool ShowDuration => !string.IsNullOrEmpty(this.DurationText) && this.DurationText != "Ende";
+
+        // True only for an actual "HH:mm" (optionally "-HH:mm") duration, i.e. not for the
+        // empty badge, "Aktiv", "Ende" or "Error". Drives the duration badge's click-to-copy
+        // affordance (hover highlight + hand cursor) in TextEditorControl - the badge should
+        // only look clickable when there is a real duration to copy.
+        public bool IsCopyableDuration
+        {
+            get
+            {
+                string text = this.DurationText;
+                if (string.IsNullOrEmpty(text)) return false;
+
+                string digits = text.StartsWith('-') ? text[1..] : text;
+                return digits.Length == 5
+                    && digits[2] == ':'
+                    && char.IsDigit(digits[0]) && char.IsDigit(digits[1])
+                    && char.IsDigit(digits[3]) && char.IsDigit(digits[4]);
+            }
+        }
 
         public string FormattedTime
         {

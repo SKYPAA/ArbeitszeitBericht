@@ -7,6 +7,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -432,17 +433,148 @@ namespace ArbeitszeitBericht.Views
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
       UpdateNavSlidingIndicatorForCurrentView(animate: false);
+      UpdatePresetSlidingIndicator(animate: false);
     }
 
     private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
     {
       IsSidebarCollapsed = ActualWidth < 850;
       UpdateNavSlidingIndicatorForCurrentView(animate: false);
+      UpdatePresetSlidingIndicator(animate: false);
     }
 
     private void PanelNavContainer_SizeChanged(object sender, SizeChangedEventArgs e)
     {
       UpdateNavSlidingIndicatorForCurrentView(animate: false);
+    }
+
+    private void PanelPresetContainer_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+      UpdatePresetSlidingIndicator(animate: false);
+    }
+
+    private void PresetButton_MouseEnter(object sender, MouseEventArgs e)
+    {
+      if (sender is RadioButton hoveredButton)
+      {
+        ShowPresetHoverIndicator(hoveredButton);
+      }
+    }
+
+    private void PanelPresetContainer_MouseLeave(object sender, MouseEventArgs e)
+    {
+      HidePresetHoverIndicator();
+    }
+
+    /// <summary>
+    /// Positions the hover highlight layer (PresetHoverIndicator) behind the selection pill over the
+    /// given preset button. Kept separate from PresetSlidingIndicator (the selection pill) and drawn
+    /// earlier in the Grid's z-order, so hovering an already-selected preset still shows the selection
+    /// pill on top instead of the hover fill covering it.
+    /// </summary>
+    private void ShowPresetHoverIndicator(RadioButton hoveredButton)
+    {
+      if (PresetHoverIndicator == null || GridPresetContainer == null) return;
+
+      try
+      {
+        GeneralTransform transform = hoveredButton.TransformToAncestor(GridPresetContainer);
+        Point pos = transform.Transform(new Point(0, 0));
+        double width = hoveredButton.ActualWidth;
+        double height = hoveredButton.ActualHeight;
+
+        if (width <= 0 || height <= 0) return;
+
+        PresetHoverTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        PresetHoverTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        PresetHoverIndicator.BeginAnimation(WidthProperty, null);
+        PresetHoverIndicator.BeginAnimation(HeightProperty, null);
+
+        PresetHoverTransform.X = pos.X;
+        PresetHoverTransform.Y = pos.Y;
+        PresetHoverIndicator.Width = width;
+        PresetHoverIndicator.Height = height;
+
+        var fadeIn = new DoubleAnimation(PresetHoverIndicator.Opacity, 1.0, TimeSpan.FromMilliseconds(120));
+        PresetHoverIndicator.BeginAnimation(OpacityProperty, fadeIn);
+      }
+      catch (Exception ex)
+      {
+        Log.Warning($"Fehler beim Anzeigen des Preset-Hover-Indikators: {ex.Message}");
+      }
+    }
+
+    private void HidePresetHoverIndicator()
+    {
+      if (PresetHoverIndicator == null) return;
+
+      var fadeOut = new DoubleAnimation(PresetHoverIndicator.Opacity, 0, TimeSpan.FromMilliseconds(120));
+      PresetHoverIndicator.BeginAnimation(OpacityProperty, fadeOut);
+    }
+
+    /// <summary>
+    /// Moves/resizes the shared preset-selector sliding indicator to sit behind the currently
+    /// checked preset RadioButton (Tag/Woche/Monat/Jahr/Alle), animating it the same way the left
+    /// nav's sliding indicator moves between nav items: a TranslateTransform for position plus
+    /// Width/Height animations, so the highlight glides to the new selection instead of jumping.
+    /// The preset pill's own look (colors, corner radius, padding) is unchanged.
+    /// </summary>
+    private void UpdatePresetSlidingIndicator(bool animate = true)
+    {
+      if (PresetSlidingIndicator == null || GridPresetContainer == null) return;
+
+      RadioButton? target = null;
+      if (RadioPresetTag?.IsChecked == true) target = RadioPresetTag;
+      else if (RadioPresetWoche?.IsChecked == true) target = RadioPresetWoche;
+      else if (RadioPresetMonat?.IsChecked == true) target = RadioPresetMonat;
+      else if (RadioPresetJahr?.IsChecked == true) target = RadioPresetJahr;
+      else if (RadioPresetAlle?.IsChecked == true) target = RadioPresetAlle;
+
+      if (target == null) return;
+
+      GridPresetContainer.UpdateLayout();
+
+      try
+      {
+        GeneralTransform transform = target.TransformToAncestor(GridPresetContainer);
+        Point pos = transform.Transform(new Point(0, 0));
+        double width = target.ActualWidth;
+        double height = target.ActualHeight;
+
+        if (width <= 0 || height <= 0) return;
+
+        if (animate && IsLoaded)
+        {
+          var duration = TimeSpan.FromMilliseconds(220);
+          var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+          var animX = new DoubleAnimation(PresetIndicatorTransform.X, pos.X, duration) { EasingFunction = easing };
+          var animY = new DoubleAnimation(PresetIndicatorTransform.Y, pos.Y, duration) { EasingFunction = easing };
+          var animWidth = new DoubleAnimation(PresetSlidingIndicator.Width, width, duration) { EasingFunction = easing };
+          var animHeight = new DoubleAnimation(PresetSlidingIndicator.Height, height, duration) { EasingFunction = easing };
+
+          PresetIndicatorTransform.BeginAnimation(TranslateTransform.XProperty, animX);
+          PresetIndicatorTransform.BeginAnimation(TranslateTransform.YProperty, animY);
+          PresetSlidingIndicator.BeginAnimation(WidthProperty, animWidth);
+          PresetSlidingIndicator.BeginAnimation(HeightProperty, animHeight);
+        }
+        else
+        {
+          PresetIndicatorTransform.BeginAnimation(TranslateTransform.XProperty, null);
+          PresetIndicatorTransform.BeginAnimation(TranslateTransform.YProperty, null);
+          PresetSlidingIndicator.BeginAnimation(WidthProperty, null);
+          PresetSlidingIndicator.BeginAnimation(HeightProperty, null);
+
+          PresetIndicatorTransform.X = pos.X;
+          PresetIndicatorTransform.Y = pos.Y;
+          PresetSlidingIndicator.Width = width;
+          PresetSlidingIndicator.Height = height;
+        }
+      }
+      catch (Exception ex)
+      {
+        Log.Warning($"Fehler beim Animieren des Preset-Indikators: {ex.Message}");
+      }
     }
 
     private void Init()
@@ -1284,6 +1416,8 @@ namespace ArbeitszeitBericht.Views
         {
           ComboBoxPresets.SelectedItem = preset;
         }
+
+        UpdatePresetSlidingIndicator(animate: true);
       }
     }
 

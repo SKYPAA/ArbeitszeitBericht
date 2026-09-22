@@ -511,13 +511,44 @@
                                 <!-- Group 1: Segmented Period Selector -->
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,15,4">
                                     <Border Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="3">
-                                        <StackPanel Orientation="Horizontal">
-                                            <RadioButton x:Name="RadioPresetTag" Content="Tag" IsChecked="True" Style="{StaticResource SegmentedRadioButtonStyle}" Click="RadioPreset_Click" Tag="Tag"/>
-                                            <RadioButton x:Name="RadioPresetWoche" Content="Woche" Style="{StaticResource SegmentedRadioButtonStyle}" Click="RadioPreset_Click" Tag="Woche"/>
-                                            <RadioButton x:Name="RadioPresetMonat" Content="Monat" Style="{StaticResource SegmentedRadioButtonStyle}" Click="RadioPreset_Click" Tag="Monat"/>
-                                            <RadioButton x:Name="RadioPresetJahr" Content="Jahr" Style="{StaticResource SegmentedRadioButtonStyle}" Click="RadioPreset_Click" Tag="Jahr"/>
-                                            <RadioButton x:Name="RadioPresetAlle" Content="Alle" Style="{StaticResource SegmentedRadioButtonStyle}" Click="RadioPreset_Click" Tag="Alle"/>
-                                        </StackPanel>
+                                        <Grid x:Name="GridPresetContainer">
+                                            <!-- Hover Indicator: sits behind the selection pill, so hovering an already-
+                                                 selected preset still shows the selection on top rather than being
+                                                 covered by the hover highlight. Shown/positioned from code-behind via
+                                                 each RadioButton's MouseEnter and the row's MouseLeave. -->
+                                            <Border x:Name="PresetHoverIndicator"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                    CornerRadius="5"
+                                                    Background="{DynamicResource ControlHoverBrush}"
+                                                    Opacity="0"
+                                                    IsHitTestVisible="False">
+                                                <Border.RenderTransform>
+                                                    <TranslateTransform x:Name="PresetHoverTransform" X="0" Y="0"/>
+                                                </Border.RenderTransform>
+                                            </Border>
+
+                                            <!-- Sliding Indicator Pill: mirrors the left nav's sliding indicator behavior
+                                                 (a single element animated to the selected button's position/size)
+                                                 while keeping the preset selector's own pill look (PrimaryBrush, CornerRadius 5). -->
+                                            <Border x:Name="PresetSlidingIndicator"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                    CornerRadius="5"
+                                                    Background="{DynamicResource PrimaryBrush}"
+                                                    IsHitTestVisible="False">
+                                                <Border.RenderTransform>
+                                                    <TranslateTransform x:Name="PresetIndicatorTransform" X="0" Y="0"/>
+                                                </Border.RenderTransform>
+                                            </Border>
+
+                                            <StackPanel Orientation="Horizontal" SizeChanged="PanelPresetContainer_SizeChanged"
+                                                        MouseLeave="PanelPresetContainer_MouseLeave">
+                                                <RadioButton x:Name="RadioPresetTag" Content="Tag" IsChecked="True" Style="{StaticResource SegmentedRadioButtonStyle}" Click="RadioPreset_Click" Tag="Tag" MouseEnter="PresetButton_MouseEnter"/>
+                                                <RadioButton x:Name="RadioPresetWoche" Content="Woche" Style="{StaticResource SegmentedRadioButtonStyle}" Click="RadioPreset_Click" Tag="Woche" MouseEnter="PresetButton_MouseEnter"/>
+                                                <RadioButton x:Name="RadioPresetMonat" Content="Monat" Style="{StaticResource SegmentedRadioButtonStyle}" Click="RadioPreset_Click" Tag="Monat" MouseEnter="PresetButton_MouseEnter"/>
+                                                <RadioButton x:Name="RadioPresetJahr" Content="Jahr" Style="{StaticResource SegmentedRadioButtonStyle}" Click="RadioPreset_Click" Tag="Jahr" MouseEnter="PresetButton_MouseEnter"/>
+                                                <RadioButton x:Name="RadioPresetAlle" Content="Alle" Style="{StaticResource SegmentedRadioButtonStyle}" Click="RadioPreset_Click" Tag="Alle" MouseEnter="PresetButton_MouseEnter"/>
+                                            </StackPanel>
+                                        </Grid>
                                     </Border>
 
                                     <!-- Hidden ComboBox for backward compatibility with date presets -->

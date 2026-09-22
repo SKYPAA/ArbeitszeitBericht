@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Text.RegularExpressions;
 
 namespace ArbeitszeitBericht.Views
 {
@@ -336,6 +337,39 @@ namespace ArbeitszeitBericht.Views
                 last.DurationText = last.IsFeierabend ? "Ende" : "Aktiv";
                 last.IsDurationWarning = false;
             }
+        }
+
+        /// <summary>
+        /// Copies a row's duration badge text (e.g. "08:15") to the clipboard when clicked.
+        /// Placeholder states such as "Aktiv", "Ende", "Error" or an empty badge (the last row,
+        /// or a row with an invalid/missing time) are not real durations and are not copied.
+        /// </summary>
+        private static readonly Regex DurationTextPattern = new(@"^-?\d{2}:\d{2}$", RegexOptions.Compiled);
+
+        private void DurationBadge_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is not FrameworkElement element || element.DataContext is not TimeEntryItem entry)
+            {
+                return;
+            }
+
+            string durationText = entry.DurationText;
+            if (string.IsNullOrEmpty(durationText) || !DurationTextPattern.IsMatch(durationText))
+            {
+                return;
+            }
+
+            try
+            {
+                Clipboard.SetText(durationText);
+                ToastService.Success($"Dauer {durationText} in Zwischenablage kopiert");
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Fehler beim Kopieren der Dauer in die Zwischenablage: {ex.Message}");
+            }
+
+            e.Handled = true;
         }
 
         /// <summary>

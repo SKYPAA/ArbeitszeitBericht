@@ -1795,6 +1795,13 @@
             </Style>
 
             <!-- Segmented RadioButton Style -->
+            <!-- Note: both the checked/selected pill and the hover highlight are now drawn by shared
+                 layers behind the buttons (PresetSlidingIndicator / PresetHoverIndicator in
+                 MainWindow.xaml), animated like the left nav's sliding indicator, and stacked so the
+                 hover layer sits behind the selection pill (hovering the selected item keeps showing
+                 the selection, not the hover fill). This template only switches the text foreground on
+                 check/hover so it stays readable over those layers; it intentionally paints no
+                 background of its own for either state. -->
             <Style x:Key="SegmentedRadioButtonStyle" TargetType="RadioButton">
                 <Setter Property="Background" Value="Transparent"/>
                 <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
@@ -1811,12 +1818,10 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
                                     <Setter TargetName="b" Property="TextElement.Foreground" Value="{DynamicResource TextBrush}"/>
                                     <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                 </Trigger>
                                 <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource PrimaryBrush}"/>
                                     <Setter TargetName="b" Property="TextElement.Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
                                     <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
                                 </Trigger>

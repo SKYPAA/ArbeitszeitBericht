@@ -14,6 +14,7 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
         <converters:TimelineSegmentConverter x:Key="TimelineSegmentConverter"/>
+        <converters:DurationBadgeColorConverter x:Key="DurationBadgeColorConverter"/>
 
         <Style x:Key="InsertEntryButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
             <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
@@ -442,30 +443,42 @@
                                           PreviewKeyDown="ProjectComboBox_PreviewKeyDown"
                                           LostFocus="ProjectComboBox_LostFocus"/>
 
-                                <!-- Duration Badge -->
-                                <Border Grid.Column="4" Grid.RowSpan="2" Width="42" Height="22" Margin="6,0" Padding="6,2"
+                                <!-- Duration Badge: click to copy the shown duration to the clipboard
+                                     (only when it actually shows a real duration - see IsCopyableDuration).
+                                     Background/BorderBrush are driven by DurationBadgeColorConverter via
+                                     MultiBinding rather than Style.Triggers - a MultiTrigger Condition on
+                                     Tag (object-typed) compared "True" as a literal string against the
+                                     actual bound bool and never matched, which is why the hover/warning
+                                     colors never appeared even though the Cursor DataTrigger (a normal,
+                                     strongly-typed property) worked fine. Same pattern as the sidebar
+                                     nav's hover background - see NavItemHoverBackgroundConverter. -->
+                                <Border x:Name="DurationBadgeBorder" Grid.Column="4" Grid.RowSpan="2" Width="42" Height="22" Margin="6,0" Padding="6,2"
                                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                                        Background="{DynamicResource ControlBackgroundBrush}"
-                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4"
-                                        CacheMode="BitmapCache">
+                                        BorderThickness="1" CornerRadius="4"
+                                        CacheMode="BitmapCache"
+                                        MouseLeftButtonUp="DurationBadge_MouseLeftButtonUp">
+                                    <Border.Background>
+                                        <MultiBinding Converter="{StaticResource DurationBadgeColorConverter}" ConverterParameter="Background">
+                                            <Binding RelativeSource="{RelativeSource Self}" Path="IsMouseOver"/>
+                                            <Binding Path="IsCopyableDuration"/>
+                                            <Binding Path="IsDurationWarning"/>
+                                        </MultiBinding>
+                                    </Border.Background>
+                                    <Border.BorderBrush>
+                                        <MultiBinding Converter="{StaticResource DurationBadgeColorConverter}" ConverterParameter="BorderBrush">
+                                            <Binding RelativeSource="{RelativeSource Self}" Path="IsMouseOver"/>
+                                            <Binding Path="IsCopyableDuration"/>
+                                            <Binding Path="IsDurationWarning"/>
+                                        </MultiBinding>
+                                    </Border.BorderBrush>
                                     <Border.Style>
                                         <Style TargetType="Border">
-                                            <!-- Effect lives here (Style Setter) rather than as a local
-                                                 attribute on the Border itself - a local value always
-                                                 wins over a Style/Style.Triggers Setter for the same
-                                                 property in WPF's value precedence, so the ShowShadows
-                                                 DataTrigger below could never win against a local
-                                                 Effect="{DynamicResource InputShadowEffect}" attribute.
-                                                 This is why the badge kept its shadow at ShadowLevel=Off
-                                                 while other elements (whose Effect lives inside a
-                                                 ControlTemplate as a template-part default, not a local
-                                                 value - see InsertEntryButtonStyle/DeleteEntryButtonStyle)
-                                                 were unaffected. -->
                                             <Setter Property="Effect" Value="{DynamicResource InputShadowEffect}"/>
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsDurationWarning}" Value="True">
-                                                    <Setter Property="Background" Value="{DynamicResource WarningBadgeBackgroundBrush}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
+                                                <!-- Click-to-copy affordance: only when there's a real duration to copy. -->
+                                                <DataTrigger Binding="{Binding IsCopyableDuration}" Value="True">
+                                                    <Setter Property="Cursor" Value="Hand"/>
+                                                    <Setter Property="ToolTip" Value="Klicken, um die Dauer zu kopieren"/>
                                                 </DataTrigger>
                                                 <!-- Performance mode: shadows off - see PerformanceState.cs -->
                                                 <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
@@ -477,7 +490,8 @@
                                     <TextBlock Text="{Binding DurationText}"
                                                TextAlignment="Center" TextTrimming="CharacterEllipsis"
                                                FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
-                                               Foreground="{DynamicResource SecondaryTextBrush}">
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               IsHitTestVisible="False">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                                                 <Style.Triggers>
