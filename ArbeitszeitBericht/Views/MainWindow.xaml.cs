@@ -56,12 +56,44 @@ namespace ArbeitszeitBericht.Views
     public ObservableCollection<EditorTabItem> EditorTabs { get; } = new();
 
     public static readonly DependencyProperty IsSidebarCollapsedProperty =
-        DependencyProperty.Register(nameof(IsSidebarCollapsed), typeof(bool), typeof(MainWindow), new PropertyMetadata(false));
+        DependencyProperty.Register(nameof(IsSidebarCollapsed), typeof(bool), typeof(MainWindow),
+            new PropertyMetadata(false, OnIsSidebarCollapsedChanged));
 
     public bool IsSidebarCollapsed
     {
       get => (bool)GetValue(IsSidebarCollapsedProperty);
       set => SetValue(IsSidebarCollapsedProperty, value);
+    }
+
+    // Performance mode: sidebar collapse/expand width is animated (or snapped instantly)
+    // entirely from here, not from a XAML Storyboard trigger - see the comment on
+    // SidebarBorder in MainWindow.xaml for why the earlier trigger-based version produced a
+    // stuck/incorrect width. Both the animated and instant cases go through the exact same
+    // BeginAnimation call, just with a different Duration, so there is only ever one
+    // mechanism writing to Width. The sidebar slide is a quick, frequently-triggered ONE-SHOT
+    // transition (not continuous), so it stays animated at AnimationLevel Reduced and Full,
+    // and only becomes instant at Off (see PERFORMANCE_SETTINGS_PLAN.md).
+    private static void OnIsSidebarCollapsedChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+      if (d is MainWindow window)
+      {
+        window.AnimateSidebarWidth(collapsed: (bool)e.NewValue);
+      }
+    }
+
+    private void AnimateSidebarWidth(bool collapsed)
+    {
+      if (SidebarBorder == null) return;
+
+      double targetWidth = collapsed ? 42 : 190;
+      bool animate = App.AnimationLevel >= (int)PerformanceLevel.Reduced;
+      var duration = animate ? TimeSpan.FromSeconds(0.25) : TimeSpan.Zero;
+      var anim = new System.Windows.Media.Animation.DoubleAnimation(targetWidth, duration);
+      if (animate)
+      {
+        anim.EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+      }
+      SidebarBorder.BeginAnimation(WidthProperty, anim);
     }
 
     public static readonly DependencyProperty ActiveNavViewProperty =
@@ -92,6 +124,16 @@ namespace ArbeitszeitBericht.Views
       ToastService.OnShowToast += ToastService_OnShowToast;
       ProjectsCtrl.ProjectMappingChanged += ProjectsCtrl_ProjectMappingChanged;
       Init();
+
+      // Performance mode: no state to read at construction here (AnimateSidebarWidth reads
+      // App.AnimationLevel fresh every time it runs), but if the user changes the animation
+      // setting WHILE the sidebar is already collapsed or expanded, nothing naturally
+      // re-triggers IsSidebarCollapsed's change callback - so re-apply the current state
+      // explicitly on every PerformanceSettingsChanged, which is a no-op width-wise but picks
+      // up the new animate/instant choice for the NEXT collapse/expand. MainWindow exists
+      // once for the whole app, so this is what makes the setting apply regardless of which
+      // tab/view is currently showing.
+      App.PerformanceSettingsChanged += (s, e) => Dispatcher.Invoke(() => AnimateSidebarWidth(IsSidebarCollapsed));
     }
 
     #region Corner radius (flatten when maximized or snapped/paired)
@@ -145,10 +187,20 @@ namespace ArbeitszeitBericht.Views
         // to lay out, so the drag itself stays smooth; EndResizeSuspend below restores it the
         // moment the drag ends.
         GetActiveEditorControl()?.BeginResizeSuspend();
+
+        // AnalyticsCtrl (the "Visuell" tab's daily-hours chart) has the same per-WM_SIZE
+        // full-rebuild cost as the timeline above, but it isn't hosted in EditorHostGrid -
+        // it's a single always-present control on the Overview/Analytics TabControl, not
+        // swapped per open tab - so it's reached directly by name here instead of through
+        // GetActiveEditorControl(). Safe to call even when the "Listen" tab is the one
+        // actually visible: BeginResizeSuspend no-ops when its own chart isn't currently
+        // shown, and hiding it while off-screen costs nothing either way.
+        AnalyticsCtrl?.BeginResizeSuspend();
       }
       else if (msg == WM_EXITSIZEMOVE)
       {
         GetActiveEditorControl()?.EndResizeSuspend();
+        AnalyticsCtrl?.EndResizeSuspend();
       }
 
       if (msg == WM_GETMINMAXINFO)

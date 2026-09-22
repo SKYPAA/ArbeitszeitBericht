@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
         xmlns:converters="clr-namespace:ArbeitszeitBericht.Converters"
+        xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
         mc:Ignorable="d"
         Title="Arbeitszeit Bericht" 
         Height="700" Width="1050"
@@ -132,40 +133,26 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Left Navigation Bar (Sidebar) -->
-                <Border Grid.Column="0" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" ClipToBounds="True">
+                <Border x:Name="SidebarBorder" Grid.Column="0" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" ClipToBounds="True" Width="190">
                     <Border.Style>
                         <Style TargetType="Border">
-                            <Setter Property="Width" Value="190"/>
                             <Setter Property="CornerRadius" Value="0,0,0,11"/>
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                    <DataTrigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetProperty="Width"
-                                                                 To="42"
-                                                                 Duration="0:0:0.25">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <CubicEase EasingMode="EaseOut"/>
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </DataTrigger.EnterActions>
-                                    <DataTrigger.ExitActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetProperty="Width"
-                                                                 To="190"
-                                                                 Duration="0:0:0.25">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <CubicEase EasingMode="EaseOut"/>
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </DataTrigger.ExitActions>
-                                </DataTrigger>
+                                <!-- Sidebar collapse/expand width is driven entirely from code-behind
+                                     (MainWindow.xaml.cs's IsSidebarCollapsed change handler), not from a XAML
+                                     trigger here. Splitting "what the width should end up as" (a Setter-based
+                                     DataTrigger) from "whether getting there is animated" (a separate
+                                     Storyboard-based trigger) caused a real bug: once a DoubleAnimation has run
+                                     on a property, its animated value holds that property with higher
+                                     precedence than any Setter for as long as nothing explicitly clears it -
+                                     including a later trigger transition whose OWN Storyboard doesn't fire
+                                     because its extra AnimateSidebar condition is false. That left the sidebar
+                                     stuck in whichever width an earlier animation last produced, regardless of
+                                     what the (correctly evaluating) DataTrigger said Width should be. Driving
+                                     both the animated and instant cases through the exact same code path (one
+                                     BeginAnimation call, optionally with Duration=0) removes the possibility of
+                                     two different mechanisms fighting over the same property (see
+                                     PERFORMANCE_SETTINGS_PLAN.md and MainWindow.xaml.cs). -->
                                 <DataTrigger Binding="{Binding IsChromeFlattened, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                                     <Setter Property="CornerRadius" Value="0"/>
                                 </DataTrigger>
@@ -704,6 +691,16 @@
 
                             <!-- Overviews & Analytics Tabs -->
                             <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0" Effect="{DynamicResource GroupBoxShadowEffect}">
+                                <TabControl.Style>
+                                    <Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+                                        <Style.Triggers>
+                                            <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                            <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                                <Setter Property="Effect" Value="{x:Null}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TabControl.Style>
                                 <TabItem Header="Listen" Padding="12,6" FontWeight="SemiBold">
                                     <local:OverviewsControl x:Name="OverviewsCtrl" Margin="0,10,0,0"/>
                                 </TabItem>
