@@ -16,7 +16,7 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <Border Grid.Row="0" Padding="20,15,20,12" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+        <Border Grid.Row="0" Padding="20,10" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
             <StackPanel>
                 <TextBlock Text="Projekte verwalten" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
                 <TextBlock Text="Verwalten Sie Ihre Projekte, bearbeiten Sie TFS-IDs oder führen Sie bestehende Projekte zusammen." 
@@ -25,57 +25,56 @@
         </Border>
 
         <!-- Content Area -->
-        <Grid Grid.Row="1" Margin="20,15,20,15">
+        <Grid Grid.Row="1" Margin="15">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- List of Projects -->
-            <Border Style="{StaticResource CardBorderShadowStyle}" Grid.Row="0" Margin="0,0,0,15" Padding="15">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-                    <!-- Search Bar -->
-                    <Grid Grid.Row="0" Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="Suchen:" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                        <TextBox Grid.Column="1" x:Name="TextBoxSearch" Height="28" FontSize="14" Padding="6,2" VerticalContentAlignment="Center" TextChanged="TextBoxSearch_TextChanged">
-                            <TextBox.Style>
-                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Text.Length, RelativeSource={RelativeSource Self}}" Value="0">
-                                            <Setter Property="Margin" Value="0,0,0,0"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBox.Style>
-                        </TextBox>
-                        <Button Grid.Column="2" x:Name="ButtonClearSearch" Content="✕" Click="ButtonClearSearch_Click"
+                <!-- Search Bar -->
+                <Grid Grid.Row="0" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Suchen:" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                    <TextBox Grid.Column="1" x:Name="TextBoxSearch" Height="28" FontSize="14" Padding="6,2" VerticalContentAlignment="Center" TextChanged="TextBoxSearch_TextChanged">
+                        <TextBox.Style>
+                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text.Length, RelativeSource={RelativeSource Self}}" Value="0">
+                                        <Setter Property="Margin" Value="0,0,0,0"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBox.Style>
+                    </TextBox>
+                    <Button Grid.Column="2" x:Name="ButtonClearSearch" Content="✕" Click="ButtonClearSearch_Click"
                                 Width="22" Height="22" Padding="0" Margin="8,0,0, 0" FontSize="10"
                                 HorizontalAlignment="Right" VerticalAlignment="Center"
                                 ToolTip="Suche löschen">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource DeleteEntryButtonStyle}">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Text.Length, ElementName=TextBoxSearch}" Value="0">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                    </Grid>
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource DeleteEntryButtonStyle}">
+                                <Setter Property="Visibility" Value="Visible"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text.Length, ElementName=TextBoxSearch}" Value="0">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
 
-                    <DataGrid x:Name="DataGridProjects" 
+                <DataGrid x:Name="DataGridProjects" 
                               Grid.Row="1"
                               AutoGenerateColumns="False" 
                               IsReadOnly="True"
@@ -84,73 +83,153 @@
                               SelectionChanged="DataGridProjects_SelectionChanged"
                               MouseDoubleClick="DataGridProjects_MouseDoubleClick"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                        <DataGrid.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="TFS ID" IsCheckable="True" IsChecked="True" Checked="ColumnToggle_Click" Unchecked="ColumnToggle_Click" Tag="colTfsId"/>
-                                <MenuItem Header="Einträge" IsCheckable="True" IsChecked="True" Checked="ColumnToggle_Click" Unchecked="ColumnToggle_Click" Tag="colUsageCount"/>
-                                <MenuItem Header="Gesamtzeit" IsCheckable="True" IsChecked="True" Checked="ColumnToggle_Click" Unchecked="ColumnToggle_Click" Tag="colTotalTime"/>
-                                <MenuItem Header="Erstellt" IsCheckable="True" IsChecked="False" Checked="ColumnToggle_Click" Unchecked="ColumnToggle_Click" Tag="colFirstUsed"/>
-                                <MenuItem Header="Zuletzt" IsCheckable="True" IsChecked="False" Checked="ColumnToggle_Click" Unchecked="ColumnToggle_Click" Tag="colLastUsed"/>
-                            </ContextMenu>
-                        </DataGrid.ContextMenu>
-                        <DataGrid.Columns>
-                            <DataGridTextColumn x:Name="colName" Header="Projektname" Binding="{Binding Name}" Width="*"/>
-                            <DataGridTemplateColumn x:Name="colTfsId" Header="TFS ID" SortMemberPath="TfsId" Width="Auto">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <TextBlock VerticalAlignment="Center">
-                                            <TextBlock.ContextMenu>
-                                                <ContextMenu>
-                                                    <MenuItem Header="📋 TFS ID kopieren" Click="MenuItemCopyTfsId_Click"/>
-                                                    <MenuItem Header="🌐 Im Browser öffnen" Click="MenuItemOpenTfsId_Click"/>
-                                                </ContextMenu>
-                                            </TextBlock.ContextMenu>
+                    <!-- The column-visibility menu used to live on DataGrid.ContextMenu, which
+                             meant it opened on a right-click ANYWHERE in the grid, including on a
+                             row. Moving it onto a DataGridColumnHeader style's own ContextMenu
+                             instead means it only opens when right-clicking a column header;
+                             right-clicking a row now falls through to that row's own ContextMenu
+                             (see the DataGridRow style below) instead of this one. -->
+                    <!-- Event handlers on elements nested inside a Style's Setter.Value (a
+                             resource-tree context, not the live visual tree) can't be wired via a
+                             plain Checked="..."/Unchecked="..." attribute the way DataGrid.ContextMenu
+                             could - the XAML compiler needs an EventSetter on the containing Style
+                             for that, same as PreviewMouseRightButtonDown below on the row style. -->
+                    <DataGrid.ColumnHeaderStyle>
+                        <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                            <Setter Property="ContextMenu">
+                                <Setter.Value>
+                                    <ContextMenu>
+                                        <ContextMenu.Resources>
+                                            <!-- BasedOn is required here: without it, this implicit MenuItem
+                                                     style would fully REPLACE the app-wide MenuItem style (see
+                                                     App.xaml) for every item in this menu, falling back to WPF's
+                                                     raw default template - a bordered checkbox box and no
+                                                     text-colored checkmark - instead of extending it. -->
+                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <EventSetter Event="Checked" Handler="ColumnToggle_Click"/>
+                                                <EventSetter Event="Unchecked" Handler="ColumnToggle_Click"/>
+                                            </Style>
+                                        </ContextMenu.Resources>
+                                        <MenuItem Header="TFS ID" IsCheckable="True" IsChecked="True" Tag="colTfsId"/>
+                                        <MenuItem Header="Einträge" IsCheckable="True" IsChecked="True" Tag="colUsageCount"/>
+                                        <MenuItem Header="Gesamtzeit" IsCheckable="True" IsChecked="True" Tag="colTotalTime"/>
+                                        <MenuItem Header="Erstellt" IsCheckable="True" IsChecked="False" Tag="colFirstUsed"/>
+                                        <MenuItem Header="Zuletzt" IsCheckable="True" IsChecked="False" Tag="colLastUsed"/>
+                                    </ContextMenu>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </DataGrid.ColumnHeaderStyle>
+                    <!-- Per-row context menu: right-clicking a specific project. Selects the
+                             row first (Row_PreviewMouseRightButtonDown) so the menu's commands act
+                             on the project actually under the cursor, not whatever was previously
+                             selected - matches the DataGridProjects_MouseDoubleClick behavior above. -->
+                    <!-- Event handlers on elements nested inside a Style's Setter.Value can't be wired
+                             via a plain Click="..." attribute (see the column header menu above) - each
+                             named style below carries its own EventSetter instead. Each is explicitly
+                             BasedOn the app-wide MenuItem style (App.xaml) so these items keep the app's
+                             normal look (borderless, text-colored checkmarks where relevant, hover/submenu
+                             chrome) rather than falling back to WPF's raw default MenuItem template. -->
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                            <EventSetter Event="PreviewMouseRightButtonDown" Handler="ProjectRow_PreviewMouseRightButtonDown"/>
+                            <Setter Property="ContextMenu">
+                                <Setter.Value>
+                                    <ContextMenu>
+                                        <ContextMenu.Resources>
+                                            <!-- Hidden (not just disabled) when the project has no TFS-ID, same as
+                                                     how the TFS-ID column's own context menu treats a null TfsId. -->
+                                            <Style x:Key="CopyTfsIdMenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <EventSetter Event="Click" Handler="MenuItemCopyTfsId_Click"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding TfsId}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                            <Style x:Key="OpenTfsIdMenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <EventSetter Event="Click" Handler="MenuItemOpenTfsId_Click"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding TfsId}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                            <Style x:Key="SearchProjectMenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <EventSetter Event="Click" Handler="MenuItemSearchProjectOccurrences_Click"/>
+                                            </Style>
+                                            <Style x:Key="DeleteProjectMenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <EventSetter Event="Click" Handler="MenuItemDeleteProject_Click"/>
+                                            </Style>
+                                        </ContextMenu.Resources>
+                                        <MenuItem Header="TFS ID kopieren" Style="{StaticResource CopyTfsIdMenuItemStyle}"/>
+                                        <MenuItem Header="Im Browser öffnen" Style="{StaticResource OpenTfsIdMenuItemStyle}"/>
+                                        <Separator/>
+                                        <MenuItem Header="Alle Vorkommen suchen" Style="{StaticResource SearchProjectMenuItemStyle}"/>
+                                        <Separator/>
+                                        <MenuItem Header="Löschen" Style="{StaticResource DeleteProjectMenuItemStyle}"/>
+                                    </ContextMenu>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </DataGrid.RowStyle>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn x:Name="colName" Header="Projektname" Binding="{Binding Name}" Width="*"/>
+                        <DataGridTemplateColumn x:Name="colTfsId" Header="TFS ID" SortMemberPath="TfsId" Width="Auto">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock VerticalAlignment="Center">
+                                        <TextBlock.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="📋 TFS ID kopieren" Click="MenuItemCopyTfsId_Click"/>
+                                                <MenuItem Header="🌐 Im Browser öffnen" Click="MenuItemOpenTfsId_Click"/>
+                                            </ContextMenu>
+                                        </TextBlock.ContextMenu>
                                             <Hyperlink Click="TfsIdLink_Click" Style="{StaticResource TfsLinkStyle}" ToolTip="Klicken zum Kopieren&#x0a;Strg + Klick zum Öffnen im Browser">
                                                 <Run Text="{Binding TfsId, TargetNullValue=''}" />
                                             </Hyperlink>
-                                        </TextBlock>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn x:Name="colUsageCount" Header="Einträge" Binding="{Binding UsageCount}" Width="Auto"/>
-                            <DataGridTextColumn x:Name="colTotalTime" Header="Gesamtzeit" Binding="{Binding TotalTimeDisplay}" SortMemberPath="TotalDuration" Width="Auto"/>
-                            <DataGridTextColumn x:Name="colFirstUsed" Header="Erstellt" Binding="{Binding FirstUsedDisplay}" SortMemberPath="FirstUsedDate" Width="Auto" Visibility="Collapsed"/>
-                            <DataGridTextColumn x:Name="colLastUsed" Header="Zuletzt" Binding="{Binding LastUsedDisplay}" SortMemberPath="LastUsedDate" Width="Auto" Visibility="Collapsed"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn x:Name="colUsageCount" Header="Einträge" Binding="{Binding UsageCount}" Width="Auto"/>
+                        <DataGridTextColumn x:Name="colTotalTime" Header="Gesamtzeit" Binding="{Binding TotalTimeDisplay}" SortMemberPath="TotalDuration" Width="Auto"/>
+                        <DataGridTextColumn x:Name="colFirstUsed" Header="Erstellt" Binding="{Binding FirstUsedDisplay}" SortMemberPath="FirstUsedDate" Width="Auto" Visibility="Collapsed"/>
+                        <DataGridTextColumn x:Name="colLastUsed" Header="Zuletzt" Binding="{Binding LastUsedDisplay}" SortMemberPath="LastUsedDate" Width="Auto" Visibility="Collapsed"/>
+                    </DataGrid.Columns>
+                </DataGrid>
 
-                    <!-- Loading Spinner Overlay -->
-                    <Grid x:Name="LoadingOverlay" Grid.Row="1" Background="{DynamicResource ControlBackgroundBrush}" Opacity="0.92" Visibility="Collapsed">
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <!-- Circular animated spinner -->
-                            <Viewbox Width="36" Height="36" Margin="0,0,0,12">
-                                <Canvas Width="48" Height="48">
-                                    <Canvas.RenderTransform>
-                                        <RotateTransform x:Name="SpinnerRotate" Angle="0" CenterX="24" CenterY="24"/>
-                                    </Canvas.RenderTransform>
-                                    <Canvas.Triggers>
-                                        <EventTrigger RoutedEvent="Canvas.Loaded">
-                                            <BeginStoryboard>
-                                                <Storyboard RepeatBehavior="Forever">
-                                                    <DoubleAnimation Storyboard.TargetName="SpinnerRotate" 
+                <!-- Loading Spinner Overlay -->
+                <Grid x:Name="LoadingOverlay" Grid.Row="1" Background="{DynamicResource ControlBackgroundBrush}" Opacity="0.92" Visibility="Collapsed">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <!-- Circular animated spinner -->
+                        <Viewbox Width="36" Height="36" Margin="0,0,0,12">
+                            <Canvas Width="48" Height="48">
+                                <Canvas.RenderTransform>
+                                    <RotateTransform x:Name="SpinnerRotate" Angle="0" CenterX="24" CenterY="24"/>
+                                </Canvas.RenderTransform>
+                                <Canvas.Triggers>
+                                    <EventTrigger RoutedEvent="Canvas.Loaded">
+                                        <BeginStoryboard>
+                                            <Storyboard RepeatBehavior="Forever">
+                                                <DoubleAnimation Storyboard.TargetName="SpinnerRotate" 
                                                                      Storyboard.TargetProperty="Angle" 
                                                                      From="0" To="360" Duration="0:0:1"/>
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </EventTrigger>
-                                    </Canvas.Triggers>
-                                    <Path Stroke="{DynamicResource BorderBrush}" StrokeThickness="4" 
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                </Canvas.Triggers>
+                                <Path Stroke="{DynamicResource BorderBrush}" StrokeThickness="4" 
                                           Data="M 24,4 A 20,20 0 1 1 23.99,4"/>
-                                    <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                           Data="M 24,4 A 20,20 0 0 1 44,24"/>
-                                </Canvas>
-                            </Viewbox>
-                            <TextBlock x:Name="TextBlockLoadingOverlay" Text="Projekte werden geladen..." FontSize="13" FontWeight="SemiBold"
+                            </Canvas>
+                        </Viewbox>
+                        <TextBlock x:Name="TextBlockLoadingOverlay" Text="Projekte werden geladen..." FontSize="13" FontWeight="SemiBold"
                                        Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
-                        </StackPanel>
-                    </Grid>
+                    </StackPanel>
                 </Grid>
-            </Border>
+            </Grid>
 
         </Grid>
 
@@ -198,8 +277,8 @@
                     <TextBlock Text="Name:" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,10" Foreground="{DynamicResource SecondaryTextBrush}"/>
                     <TextBox x:Name="TextBoxProjectName" Grid.Row="0" Grid.Column="1" Margin="0,0,0,10" VerticalAlignment="Center" Padding="6,4"/>
 
-                    <TextBlock Text="TFS ID:" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,10" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                    <TextBox x:Name="TextBoxTfsId" Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" VerticalAlignment="Center" Padding="6,4"/>
+                    <TextBlock Text="TFS ID:" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    <TextBox x:Name="TextBoxTfsId" Grid.Row="1" Grid.Column="1" Margin="0,0,0,0" VerticalAlignment="Center" Padding="6,4"/>
                 </Grid>
 
                 <local:SaveActionBar x:Name="ProjectSaveBar" Grid.Row="2"

@@ -11,7 +11,7 @@ namespace ArbeitszeitBericht.Services
 
   public class DatabaseService
   {
-    private const int CurrentSchemaVersion = 3;
+    private const int CurrentSchemaVersion = 4;
     private static readonly List<string> excludedProjects = ["Pause", "Feierabend"];
     private static readonly HashSet<string> _initializedDatabases = new(StringComparer.OrdinalIgnoreCase);
 
@@ -310,9 +310,9 @@ namespace ArbeitszeitBericht.Services
 
         if (!hasTimeEntries)
         {
-          // Fresh database – create v3 schema directly
-          CreateV3Schema(connection);
-          version = 3;
+          // Fresh database – create v4 schema directly
+          CreateV4Schema(connection);
+          version = 4;
         }
         else
         {
@@ -332,6 +332,12 @@ namespace ArbeitszeitBericht.Services
       {
         MigrateV2ToV3(connection);
         version = 3;
+      }
+
+      if (version == 3)
+      {
+        MigrateV3ToV4(connection);
+        version = 4;
       }
 
       Log.Information("Datenbank initialisiert (Schema v{V}): {P}", CurrentSchemaVersion, GetDatabasePath(directoryPath));
@@ -506,6 +512,90 @@ namespace ArbeitszeitBericht.Services
 
       tx.Commit();
       Log.Information("Datenbank-Migration v2 -> v3 abgeschlossen.");
+    }
+
+    private static void CreateV4Schema(SqliteConnection connection)
+    {
+      using var tx = connection.BeginTransaction();
+      var cmd = connection.CreateCommand();
+      cmd.Transaction = tx;
+      cmd.CommandText = @"
+        CREATE TABLE IF NOT EXISTS Projects (
+            Id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            Name  TEXT    NOT NULL UNIQUE,
+            TfsId INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS TimeEntries (
+            Id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            EntryDate     TEXT    NOT NULL,
+            StartTime     TEXT    NOT NULL,
+            EndTime       TEXT    NOT NULL,
+            DurationTicks INTEGER NOT NULL,
+            ProjectId     INTEGER NOT NULL REFERENCES Projects(Id)
+        );
+        CREATE TABLE IF NOT EXISTS AppSettings (
+            Key   TEXT PRIMARY KEY,
+            Value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS KeystrokeActivity (
+            EntryDate   TEXT    NOT NULL,
+            MinuteOfDay INTEGER NOT NULL,
+            KeyCount    INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (EntryDate, MinuteOfDay)
+        );
+        PRAGMA user_version = 4;";
+      cmd.ExecuteNonQuery();
+      tx.Commit();
+    }
+
+    /// <summary>
+    /// Adds the KeystrokeActivity table backing the optional "Aktivitäts-Zeitleiste"
+    /// (see KeystrokeActivityService / TextEditorControl). Only ever stores a per-minute
+    /// keystroke COUNT - never which keys were pressed or any resulting text - so this table
+    /// carries no more privacy weight than the existing DurationTicks numbers next to it.
+    /// </summary>
+    private static void MigrateV3ToV4(SqliteConnection connection)
+    {
+      Log.Information("Starte Datenbank-Migration von Schema v3 -> v4 ...");
+
+      using var tx = connection.BeginTransaction();
+      var cmd = connection.CreateCommand();
+      cmd.Transaction = tx;
+
+      cmd.CommandText = @"
+        CREATE TABLE IF NOT EXISTS KeystrokeActivity (
+            EntryDate   TEXT    NOT NULL,
+            MinuteOfDay INTEGER NOT NULL,
+            KeyCount    INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (EntryDate, MinuteOfDay)
+        );
+        PRAGMA user_version = 4;";
+      cmd.ExecuteNonQuery();
+
+      tx.Commit();
+      Log.Information("Datenbank-Migration v3 -> v4 abgeschlossen.");
+    }
+
+    /// <summary>
+    /// Creates the KeystrokeActivity table if it's missing, independent of the schema-version
+    /// cascade in InitializeDatabase. Belt-and-braces: a database can end up with
+    /// PRAGMA user_version already at 4 (or higher) while this table was never actually
+    /// created - e.g. an interrupted migration on an earlier app run - in which case the
+    /// version-based "if (version == 3) MigrateV3ToV4(...)" check in InitializeDatabase will
+    /// never run again for that file. Every KeystrokeActivity read/write calls this first so
+    /// the feature self-heals instead of failing forever with "no such table".
+    /// </summary>
+    private static void EnsureKeystrokeActivityTable(SqliteConnection connection)
+    {
+      var cmd = connection.CreateCommand();
+      cmd.CommandText = @"
+        CREATE TABLE IF NOT EXISTS KeystrokeActivity (
+            EntryDate   TEXT    NOT NULL,
+            MinuteOfDay INTEGER NOT NULL,
+            KeyCount    INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (EntryDate, MinuteOfDay)
+        );";
+      cmd.ExecuteNonQuery();
     }
 
     public static TargetHoursConfig GetTargetHoursConfig(string directoryPath)
@@ -1313,7 +1403,7 @@ namespace ArbeitszeitBericht.Services
             }
           }
 
-          dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(date), dailyTotal, date.ToString("yyyyMMdd"), primaryProject: primaryProj, hasWarning: hasWarning, warningMessage: warningMsg));
+          dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(date), dailyTotal, date.ToString("yyyyMMdd"), primaryProject: primaryProj, hasWarning: hasWarning, warningMessage: warningMsg, date: date));
           dayStats.Add(new DayStat(dailyTotal, breakTotal, dayStart, dayEnd));
         }
       }
@@ -1384,7 +1474,7 @@ namespace ArbeitszeitBericht.Services
         string   entryDateStr = reader.GetString(0);
         DateTime date         = DateTime.ParseExact(entryDateStr, "yyyy-MM-dd", null);
         TimeSpan duration     = TimeSpan.FromTicks(reader.GetInt64(1));
-        days.Add(new SummaryObject(TimeHelper.FormatDateTime(date), duration, date.ToString("yyyyMMdd")));
+        days.Add(new SummaryObject(TimeHelper.FormatDateTime(date), duration, date.ToString("yyyyMMdd"), date: date));
       }
 
       return days;
@@ -1532,6 +1622,122 @@ namespace ArbeitszeitBericht.Services
       }
 
       return items;
+    }
+
+    // -------------------------------------------------------------------------
+    // Keystroke activity (optional "Aktivitäts-Zeitleiste" - see
+    // KeystrokeActivityService and TextEditorControl). Only ever a per-minute COUNT of key
+    // presses is stored - never which key, never any resulting text - so this is no more
+    // sensitive than the DurationTicks numbers already sitting next to it in this database.
+    // -------------------------------------------------------------------------
+
+    /// <summary>
+    /// Adds (never overwrites) keystroke counts for a batch of per-minute buckets, in one
+    /// transaction. Safe to call frequently with small batches (see
+    /// KeystrokeActivityService's periodic flush) - existing counts for a bucket are
+    /// incremented, not replaced, so a flush can never lose a previous flush's counts.
+    /// No-ops quietly (rather than creating a database) when the target folder has no
+    /// database yet, same as every other read/write in this file.
+    /// </summary>
+    public static void SaveKeystrokeCounts(string directoryPath, IEnumerable<(DateTime Date, int MinuteOfDay, long Count)> buckets)
+    {
+      if (string.IsNullOrEmpty(directoryPath)) return;
+      var list = buckets as IList<(DateTime Date, int MinuteOfDay, long Count)> ?? buckets.ToList();
+      if (list.Count == 0) return;
+
+      InitializeDatabase(directoryPath);
+      if (!DatabaseExists(directoryPath)) return;
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+      EnsureKeystrokeActivityTable(connection);
+
+      using var transaction = connection.BeginTransaction();
+      try
+      {
+        foreach (var bucket in list)
+        {
+          if (bucket.Count <= 0) continue;
+
+          var cmd = connection.CreateCommand();
+          cmd.Transaction = transaction;
+          cmd.CommandText = @"
+            INSERT INTO KeystrokeActivity (EntryDate, MinuteOfDay, KeyCount)
+            VALUES (@date, @minute, @count)
+            ON CONFLICT(EntryDate, MinuteOfDay) DO UPDATE SET KeyCount = KeyCount + excluded.KeyCount";
+          cmd.Parameters.AddWithValue("@date", bucket.Date.ToString("yyyy-MM-dd"));
+          cmd.Parameters.AddWithValue("@minute", bucket.MinuteOfDay);
+          cmd.Parameters.AddWithValue("@count", bucket.Count);
+          cmd.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+      }
+      catch (Exception ex)
+      {
+        transaction.Rollback();
+        Log.Error(ex, "Fehler beim Speichern der Tastatur-Aktivität");
+      }
+    }
+
+    /// <summary>
+    /// Returns every recorded keystroke bucket for one day, keyed by minute-of-day
+    /// (0..1439). Used by TextEditorControl to compute each row's keystrokes-per-minute rate
+    /// for the optional activity timeline. Empty when the feature has never been enabled or
+    /// no database exists yet - callers should treat that the same as "no data", not an error.
+    /// </summary>
+    public static Dictionary<int, long> GetKeystrokeMinuteCounts(string directoryPath, DateTime date)
+    {
+      var result = new Dictionary<int, long>();
+      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return result;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+      EnsureKeystrokeActivityTable(connection);
+
+      var command = connection.CreateCommand();
+      command.CommandText = "SELECT MinuteOfDay, KeyCount FROM KeystrokeActivity WHERE EntryDate = @date";
+      command.Parameters.AddWithValue("@date", date.ToString("yyyy-MM-dd"));
+
+      using var reader = command.ExecuteReader();
+      while (reader.Read())
+      {
+        result[reader.GetInt32(0)] = reader.GetInt64(1);
+      }
+      return result;
+    }
+
+    /// <summary>
+    /// Deletes keystroke buckets older than <paramref name="retentionDays"/>. Called
+    /// opportunistically from KeystrokeActivityService's flush so the table doesn't grow
+    /// forever - a minute-resolution table is small (at most 1440 rows/day) but there is no
+    /// reason to keep counts for days nobody will ever look at again.
+    /// </summary>
+    public static void PruneOldKeystrokeActivity(string directoryPath, int retentionDays = 180)
+    {
+      if (retentionDays <= 0 || string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return;
+      try
+      {
+        // Without this, a fresh v3 database that hasn't been touched by any other
+        // KeystrokeActivity method yet (e.g. this is the very first call, right at app
+        // startup) still has no KeystrokeActivity table - InitializeDatabase is what runs
+        // the v3->v4 migration that creates it.
+        InitializeDatabase(directoryPath);
+
+        using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+        connection.Open();
+        EnsureKeystrokeActivityTable(connection);
+
+        var cmd = connection.CreateCommand();
+        cmd.CommandText = "DELETE FROM KeystrokeActivity WHERE EntryDate < @cutoff";
+        cmd.Parameters.AddWithValue("@cutoff", DateTime.Today.AddDays(-retentionDays).ToString("yyyy-MM-dd"));
+        cmd.ExecuteNonQuery();
+      }
+      catch (Exception ex)
+      {
+        Log.Warning(ex, "Alte Tastatur-Aktivitätsdaten konnten nicht bereinigt werden");
+      }
     }
 
     public static List<DateTime> GetDatesWithExistingEntries(string directoryPath, DateTime startDate, DateTime endDate, bool skipWeekends)

@@ -90,7 +90,7 @@ namespace ArbeitszeitBericht.Views
         {
             Window window = Window.GetWindow(this);
             double width = window != null ? window.ActualWidth : ActualWidth;
-            bool isNarrow = width < 800;
+            bool isNarrow = width < 850;
 
             if (isNarrow)
             {
@@ -107,7 +107,6 @@ namespace ArbeitszeitBericht.Views
                 Grid.SetColumn(RightPanelScrollViewer, 0);
                 Grid.SetRow(RightPanelScrollViewer, 1);
 
-                CalendarContainer.Margin = new Thickness(0, 0, 0, 15);
                 RightPanelScrollViewer.Margin = new Thickness(0);
 
                 MainScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
@@ -128,7 +127,6 @@ namespace ArbeitszeitBericht.Views
                 Grid.SetColumn(RightPanelScrollViewer, 1);
                 Grid.SetRow(RightPanelScrollViewer, 0);
 
-                CalendarContainer.Margin = new Thickness(0, 0, 15, 0);
                 RightPanelScrollViewer.Margin = new Thickness(0);
 
                 MainScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;

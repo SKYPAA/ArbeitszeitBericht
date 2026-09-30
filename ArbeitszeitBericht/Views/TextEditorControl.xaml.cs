@@ -6,6 +6,7 @@ using Serilog;
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -19,6 +20,7 @@ namespace ArbeitszeitBericht.Views
         private bool _isLoading = false;
         private bool _isDirty = false;
         private DispatcherTimer? _statusTimer;
+        private DispatcherTimer? _activityRefreshTimer;
 
         public event EventHandler? Saved;
         public event EventHandler<DateTime>? DateChanged;
@@ -44,11 +46,12 @@ namespace ArbeitszeitBericht.Views
         // theme resource - the node's shadow is a literal DropShadowEffect inside a
         // Setter.Value, and the gradient is a MultiBinding - so a ResourceDictionary override
         // can't reach them the way it reaches InputShadowEffect/GroupBoxShadowEffect.
-        // ShowNodeShadow specifically only turns on at ShadowLevel.Full: it's the per-row,
-        // per-layout-pass shadow the "Reduced" level exists to remove, while the shared
-        // Input/GroupBox/WarningShadowEffect resources stay on at Reduced (see ApplyTheme()
-        // in App.xaml.cs). Set from App.ShadowLevel / App.TimelineGradientEnabled in the
-        // constructor below, and kept independent of each other (see PERFORMANCE_SETTINGS_PLAN.md).
+        // ShowNodeShadow specifically only turns on at the top ShadowLevel stage
+        // (App.MaxShadowLevel): it's the per-row, per-layout-pass shadow the "Reduced" level
+        // exists to remove, while the shared Input/GroupBox/WarningShadowEffect resources
+        // stay on at Reduced (see ApplyTheme() in App.xaml.cs). Set from App.ShadowLevel /
+        // App.TimelineGradientEnabled in the constructor below, and kept independent of each
+        // other (see PERFORMANCE_SETTINGS_PLAN.md and Helpers/PerformanceStages.cs).
         public static readonly DependencyProperty ShowNodeShadowProperty =
             DependencyProperty.Register(nameof(ShowNodeShadow), typeof(bool), typeof(TextEditorControl), new PropertyMetadata(true));
 
@@ -65,6 +68,22 @@ namespace ArbeitszeitBericht.Views
         {
             get => (bool)GetValue(ShowTimelineGradientProperty);
             set => SetValue(ShowTimelineGradientProperty, value);
+        }
+
+        // Optional "Aktivitäts-Zeitleiste" (see KeystrokeActivityService, TimeEntryItem,
+        // App.ActivityTimelineEnabled). Same shape as ShowNodeShadow/ShowTimelineGradient
+        // above - a plain DP so the DataTemplate's ShowActivityAnchor/DataTriggers can react
+        // to it live, kept in sync with App.ActivityTimelineEnabled from
+        // ApplyPerformanceSettings() below (reusing that method/its PerformanceSettingsChanged
+        // subscription rather than adding a second one, even though this isn't strictly a
+        // performance setting - see App.SetActivityTimelineEnabled).
+        public static readonly DependencyProperty ShowActivityTimelineProperty =
+            DependencyProperty.Register(nameof(ShowActivityTimeline), typeof(bool), typeof(TextEditorControl), new PropertyMetadata(false));
+
+        public bool ShowActivityTimeline
+        {
+            get => (bool)GetValue(ShowActivityTimelineProperty);
+            set => SetValue(ShowActivityTimelineProperty, value);
         }
 
         public TextEditorControl() : this(Properties.Settings.Default.FolderPath, DateTime.Today)
@@ -126,11 +145,219 @@ namespace ArbeitszeitBericht.Views
 
         private void ApplyPerformanceSettings()
         {
-            ShowNodeShadow = App.ShadowLevel >= (int)PerformanceLevel.Full;
+            ShowNodeShadow = App.ShadowLevel >= App.MaxShadowLevel;
             ShowTimelineGradient = App.TimelineGradientEnabled;
             // Track-segment gradient bindings don't react to a plain DP change on their own
             // (same reason CollectionChanged forces this above), so force a re-evaluation.
             TimelineItemsControl.Items.Refresh();
+
+            ShowActivityTimeline = App.ActivityTimelineEnabled;
+            LoadActivityData();
+            UpdateActivityRefreshTimer();
+        }
+
+        /// <summary>
+        /// Loads (or clears) each row's ActivityFraction - see TimeEntryItem.ActivityFraction
+        /// for what it means. Called whenever a new date is opened, whenever the feature is
+        /// toggled in Settings (via ApplyPerformanceSettings/OnPerformanceSettingsChanged) and
+        /// periodically while viewing today (see UpdateActivityRefreshTimer), so an editor
+        /// left open while the user keeps typing shows up-to-date bars without reopening the
+        /// tab.
+        /// </summary>
+        private void LoadActivityData()
+        {
+            if (!ShowActivityTimeline)
+            {
+                ClearActivityData();
+                return;
+            }
+
+            try
+            {
+                var minuteCounts = DatabaseService.GetKeystrokeMinuteCounts(_viewModel.DirectoryPath, _viewModel.CurrentDate);
+                if (minuteCounts.Count == 0)
+                {
+                    ClearActivityData();
+                    return;
+                }
+
+                // Each entry's rate covers its own interval [this.Time, next.Time) - keystrokes
+                // in that window, divided by the interval's length in minutes, so a short and a
+                // long entry are compared fairly (see TimeEntryItem.ActivityFraction).
+                var rates = new List<(TimeEntryItem Item, double Rate, long KeyCount)>();
+                for (int i = 0; i < TimelineItems.Count - 1; i++)
+                {
+                    var current = TimelineItems[i];
+                    var next = TimelineItems[i + 1];
+
+                    if (!TimeEntryItem.TryParseTime(current.Time, out var currentTime) ||
+                        !TimeEntryItem.TryParseTime(next.Time, out var nextTime))
+                    {
+                        continue;
+                    }
+
+                    double durationMinutes = (nextTime - currentTime).TotalMinutes;
+                    if (durationMinutes <= 0)
+                    {
+                        continue;
+                    }
+
+                    int startMinute = (int)currentTime.TotalMinutes;
+                    int endMinute = (int)nextTime.TotalMinutes;
+
+                    long keyCount = 0;
+                    for (int minute = startMinute; minute < endMinute; minute++)
+                    {
+                        if (minuteCounts.TryGetValue(minute, out var minuteCount))
+                        {
+                            keyCount += minuteCount;
+                        }
+                    }
+
+                    rates.Add((current, keyCount / durationMinutes, keyCount));
+                }
+
+                // The trailing "Aktiv"/"Ende" row (see UpdateDurationsAndValidation) has no
+                // following entry to diff against, so the loop above never covers it. Give it
+                // an interval anyway: when viewing today, its open end is "now" (mirroring the
+                // "Aktiv" label itself); for any other day "now" is meaningless, so fall back to
+                // a fixed 15-minute window instead.
+                if (TimelineItems.Count > 0)
+                {
+                    var lastItem = TimelineItems[^1];
+                    if (TimeEntryItem.TryParseTime(lastItem.Time, out var lastTime))
+                    {
+                        double lastDurationMinutes = _viewModel.CurrentDate.Date == DateTime.Today
+                            ? (DateTime.Now.TimeOfDay - lastTime).TotalMinutes
+                            : 15.0;
+
+                        if (lastDurationMinutes > 0)
+                        {
+                            int startMinute = (int)lastTime.TotalMinutes;
+                            int endMinute = startMinute + (int)Math.Ceiling(lastDurationMinutes);
+
+                            long keyCount = 0;
+                            for (int minute = startMinute; minute < endMinute; minute++)
+                            {
+                                if (minuteCounts.TryGetValue(minute, out var minuteCount))
+                                {
+                                    keyCount += minuteCount;
+                                }
+                            }
+
+                            rates.Add((lastItem, keyCount / lastDurationMinutes, keyCount));
+                        }
+                    }
+                }
+
+                double maxRate = rates.Count > 0 ? rates.Max(r => r.Rate) : 0.0;
+                var itemsWithRate = new HashSet<TimeEntryItem>(rates.Select(r => r.Item));
+
+                foreach (var item in TimelineItems)
+                {
+                    if (!itemsWithRate.Contains(item))
+                    {
+                        item.ActivityFraction = 0.0;
+                        item.ActivityKeyCount = 0;
+                        item.ActivityRatePerMinute = 0.0;
+                    }
+                }
+                foreach (var (item, rate, keyCount) in rates)
+                {
+                    item.ActivityFraction = maxRate > 0.0 ? rate / maxRate : 0.0;
+                    item.ActivityKeyCount = keyCount;
+                    item.ActivityRatePerMinute = rate;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Aktivitäts-Zeitleiste konnte nicht geladen werden.");
+                ClearActivityData();
+            }
+        }
+
+        private void ClearActivityData()
+        {
+            foreach (var item in TimelineItems)
+            {
+                item.ActivityFraction = 0.0;
+                item.ActivityKeyCount = 0;
+                item.ActivityRatePerMinute = 0.0;
+            }
+        }
+
+        /// <summary>
+        /// Hover popup for the activity bar (see PopupActivityHover in the XAML) - replaces the
+        /// old plain ToolTip, which had a bug worth noting: ToolTip="{Binding Converter=...}"
+        /// bound to the WHOLE DataContext with no Path, and a path-less binding only refreshes
+        /// on an "everything changed" notification, not on a specific property's PropertyChanged
+        /// (which is what ActivityFraction/ActivityKeyCount actually raise) - so once a row's
+        /// tooltip had been shown once, it never picked up later updates from LoadActivityData
+        /// until the whole control (and its TimeEntryItems) got recreated by reopening the tab.
+        /// Reading the values directly here at hover time, instead of via a XAML binding,
+        /// sidesteps that whole class of staleness: whatever LoadActivityData last wrote onto
+        /// the item is what gets shown, every time the mouse enters.
+        /// </summary>
+        private void ActivityBar_MouseEnter(object sender, MouseEventArgs e)
+        {
+            if (sender is not FrameworkElement bar || bar.DataContext is not TimeEntryItem item)
+            {
+                return;
+            }
+
+            if (!item.HasActivityData)
+            {
+                return;
+            }
+
+            TextActivityPopupKeyCount.Text = $"{item.ActivityKeyCount} Tastenanschläge";
+            TextActivityPopupRate.Text = $"{item.ActivityRatePerMinute:0.0} / Min";
+
+            PopupActivityHover.PlacementTarget = bar;
+            PopupActivityHover.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
+            {
+                // Opens to the right of the bar, vertically centered on it. The popup's own
+                // root Grid has Margin="5" (for the drop shadow), which pushes the visible
+                // arrow tip 5px further right than a raw offset would suggest - trimmed here
+                // so the arrow sits snug against the bar instead of floating.
+                double x = targetSize.Width + 1;
+                double y = (targetSize.Height - popupSize.Height) / 2.0;
+                return new CustomPopupPlacement[] { new CustomPopupPlacement(new Point(x, y), PopupPrimaryAxis.Vertical) };
+            };
+            PopupActivityHover.IsOpen = true;
+        }
+
+        private void ActivityBar_MouseLeave(object sender, MouseEventArgs e)
+        {
+            PopupActivityHover.IsOpen = false;
+        }
+
+        /// <summary>
+        /// Only bothers re-querying keystroke activity on a timer while it could possibly
+        /// still be changing: the feature is on AND the open day is today. A past day's
+        /// activity data is immutable (nobody is typing in the past), so there's no reason to
+        /// keep polling it.
+        /// </summary>
+        private void UpdateActivityRefreshTimer()
+        {
+            bool shouldRun = ShowActivityTimeline && _viewModel.CurrentDate.Date == DateTime.Today;
+
+            if (shouldRun)
+            {
+                if (_activityRefreshTimer == null)
+                {
+                    _activityRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+                    _activityRefreshTimer.Tick += (s, e) => LoadActivityData();
+                }
+                if (!_activityRefreshTimer.IsEnabled)
+                {
+                    _activityRefreshTimer.Start();
+                }
+            }
+            else
+            {
+                _activityRefreshTimer?.Stop();
+            }
         }
 
         private void LoadAvailableProjects()
@@ -243,6 +470,8 @@ namespace ArbeitszeitBericht.Views
             _isLoading = false;
             SetDirtyState(false);
             UpdatePreview();
+            LoadActivityData();
+            UpdateActivityRefreshTimer();
             ShowStatusMessage($"Einträge für {date:dd.MM.yyyy} geladen.");
             Log.Information($"Datum im Editor geladen: {date:yyyy-MM-dd}");
 
@@ -470,6 +699,11 @@ namespace ArbeitszeitBericht.Views
         {
             _previewTimer.Stop();
             UpdatePreview();
+            // Recomputed on the same debounced timer as the preview, not on every keystroke -
+            // an edited Time shifts that row's interval boundaries, so the activity bars
+            // (which are computed from ALL rows' Time values, see LoadActivityData) can go
+            // stale otherwise. Cheap no-op when the feature is off.
+            LoadActivityData();
         }
 
         private void UpdatePreview()

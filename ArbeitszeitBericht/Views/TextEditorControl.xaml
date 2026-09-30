@@ -14,6 +14,8 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
         <converters:TimelineSegmentConverter x:Key="TimelineSegmentConverter"/>
+        <converters:BooleanToGridLengthConverter x:Key="BooleanToGridLengthConverter"/>
+        <converters:ActivityFractionToGridLengthConverter x:Key="ActivityFractionToGridLengthConverter"/>
 
         <!-- Duration badge as a real Button: same size/shape/colors as the old non-interactive
              badge, plus hover and warning (IsDurationWarning) states. IsEnabled=False (rows with
@@ -235,6 +237,39 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
+        <!-- Hover popup for the activity bar (west timeline). One shared instance, reused
+             for whichever row is currently hovered - see ActivityBar_MouseEnter/_MouseLeave in
+             the code-behind, and PopupBarHover in AnalyticsControl.xaml for the same pattern. -->
+        <Popup x:Name="PopupActivityHover" Placement="Custom" AllowsTransparency="True" IsOpen="False">
+            <Grid Margin="5">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Effect">
+                            <Setter.Value>
+                                <DropShadowEffect BlurRadius="8" ShadowDepth="2" Direction="270" Opacity="0.25"/>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                            <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                <Setter Property="Effect" Value="{x:Null}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Leftward arrowhead, apex touching the bar (popup opens to its right) -->
+                    <Path Data="M 0 0 L 5 -5 L 5 5 Z" Fill="{DynamicResource ControlBackgroundBrush}" Stroke="{DynamicResource BorderBrush}" StrokeThickness="0.5" VerticalAlignment="Center" Margin="0,0,-1,0"/>
+                    <Border Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,6">
+                        <StackPanel Orientation="Vertical">
+                            <TextBlock x:Name="TextActivityPopupKeyCount" Foreground="{DynamicResource TextBrush}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="TextActivityPopupRate" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" HorizontalAlignment="Right" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Popup>
+
         <!-- Menu / Action Bar -->
         <Border Grid.Row="0" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="15,8">
             <DockPanel LastChildFill="False">
@@ -300,6 +335,16 @@
                     <DataTemplate DataType="{x:Type models:TimeEntryItem}">
                         <Grid Margin="0,0,0,2">
                             <Grid.ColumnDefinitions>
+                                <!-- Optional activity-timeline column (west of the main
+                                     timeline's node/track column) - collapses to zero width
+                                     when the feature is off (see ShowActivityAnchor below
+                                     and Settings > Aktivitäts-Zeitleiste), so a disabled
+                                     feature has no visual footprint at all. -->
+                                <ColumnDefinition>
+                                    <ColumnDefinition.Width>
+                                        <Binding ElementName="ShowActivityAnchor" Path="Tag" Converter="{StaticResource BooleanToGridLengthConverter}" ConverterParameter="18"/>
+                                    </ColumnDefinition.Width>
+                                </ColumnDefinition>
                                 <ColumnDefinition Width="30"/>
                                 <ColumnDefinition Width="70"/>
                                 <ColumnDefinition Width="20"/>
@@ -330,6 +375,47 @@
                             <FrameworkElement x:Name="ThemeFeierabendColor" Width="0" Height="0" Visibility="Collapsed" Tag="{DynamicResource ErrorColor}"/>
                             <FrameworkElement x:Name="ThemeProjectColor" Width="0" Height="0" Visibility="Collapsed" Tag="{DynamicResource PrimaryColor}"/>
 
+                            <!-- Mirrors the theme-color anchors above, but for a plain
+                                     bool DependencyProperty instead of a DynamicResource -
+                                     see BooleanToGridLengthConverter for why this indirection
+                                     is needed to reach the ColumnDefinition above. -->
+                            <FrameworkElement x:Name="ShowActivityAnchor" Width="0" Height="0" Visibility="Collapsed" Tag="{Binding ShowActivityTimeline, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+
+                            <!-- Activity Timeline (west of the main timeline): optional, off by
+                                     default (see ShowActivityAnchor above and Settings >
+                                     Aktivitäts-Zeitleiste). A faint background track always
+                                     fills this column top-to-bottom, like a second, narrower
+                                     timeline running alongside the main one; a bottom-anchored
+                                     fill Border grows into it in proportion to this entry's
+                                     ActivityFraction (this row's keystrokes/minute, normalized
+                                     against the day's busiest interval that day - see
+                                     TimeEntryItem.ActivityFraction / TextEditorControl.LoadActivityData).
+                                     Unlike the main timeline's rows, this bar's fill genuinely
+                                     reflects how differently long each interval was, because the
+                                     underlying rate already divides by that interval's duration. -->
+                            <Grid Grid.Column="0" Grid.RowSpan="2" Width="10" Margin="0,2"
+                                  VerticalAlignment="Stretch"
+                                  MouseEnter="ActivityBar_MouseEnter" MouseLeave="ActivityBar_MouseLeave">
+                                <Border Background="{DynamicResource ControlBackgroundBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                        CornerRadius="3"/>
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition>
+                                            <RowDefinition.Height>
+                                                <Binding Path="ActivityFraction" Converter="{StaticResource ActivityFractionToGridLengthConverter}" ConverterParameter="Empty"/>
+                                            </RowDefinition.Height>
+                                        </RowDefinition>
+                                        <RowDefinition>
+                                            <RowDefinition.Height>
+                                                <Binding Path="ActivityFraction" Converter="{StaticResource ActivityFractionToGridLengthConverter}" ConverterParameter="Fill"/>
+                                            </RowDefinition.Height>
+                                        </RowDefinition>
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Row="1" Background="{DynamicResource PrimaryBrush}" CornerRadius="3" Margin="1,0,1,1"/>
+                                </Grid>
+                            </Grid>
+
                             <!-- Track Segment - TOP half: lives entirely inside THIS
                                      row, running from this row's top edge down to this
                                      entry's own node. Paired with the previous row's BOTTOM
@@ -342,7 +428,7 @@
                                      Transparent for the first entry (no previous node to
                                      connect from). Square corners (no CornerRadius), same
                                      column/centering as the node so it can't drift apart. -->
-                            <Border Grid.Column="0" Grid.Row="0" Width="4"
+                            <Border Grid.Column="1" Grid.Row="0" Width="4"
                                         Margin="0,-2,0,0"
                                         HorizontalAlignment="Center" VerticalAlignment="Stretch"
                                         Panel.ZIndex="0">
@@ -383,7 +469,7 @@
                                      bottom edge (bridging the small inter-row gap). Paired
                                      with the next row's TOP half, see above. Transparent for
                                      the last entry (no next node to connect to). -->
-                            <Border Grid.Column="0" Grid.Row="1" Width="4"
+                            <Border Grid.Column="1" Grid.Row="1" Width="4"
                                         Margin="0,0,0,-2"
                                         HorizontalAlignment="Center" VerticalAlignment="Stretch"
                                         Panel.ZIndex="0">
@@ -417,7 +503,7 @@
                             </Border>
 
                             <!-- Circular Timeline Node -->
-                            <Ellipse Grid.Column="0" Grid.RowSpan="2" Width="14" Height="14" 
+                            <Ellipse Grid.Column="1" Grid.RowSpan="2" Width="14" Height="14" 
                                          HorizontalAlignment="Center" VerticalAlignment="Center"
                                          Panel.ZIndex="1"
                                          Stroke="{DynamicResource ControlBackgroundBrush}" StrokeThickness="2">
@@ -486,18 +572,18 @@
                             </Ellipse>
 
                             <!-- Time Input -->
-                            <TextBox Grid.Column="1" Grid.RowSpan="2" Text="{Binding Time, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" 
+                            <TextBox Grid.Column="2" Grid.RowSpan="2" Text="{Binding Time, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" 
                                          HorizontalContentAlignment="Center" Margin="2" Padding="4,4"
                                          LostFocus="TimeTextBox_LostFocus"
                                          KeyDown="TimeTextBox_KeyDown"
                                          PreviewKeyDown="TimeTextBox_PreviewKeyDown"/>
 
                             <!-- Arrow indicator -->
-                            <Path Grid.Column="2" Grid.RowSpan="2" Data="M1,2 L4,5 L1,8" Stroke="{DynamicResource SecondaryTextBrush}" 
+                            <Path Grid.Column="3" Grid.RowSpan="2" Data="M1,2 L4,5 L1,8" Stroke="{DynamicResource SecondaryTextBrush}" 
                                       StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
                             <!-- Project Autocomplete ComboBox -->
-                            <ComboBox Grid.Column="3" Grid.RowSpan="2" Text="{Binding Project, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
+                            <ComboBox Grid.Column="4" Grid.RowSpan="2" Text="{Binding Project, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
                                           IsEditable="True" IsTextSearchEnabled="True" IsTextSearchCaseSensitive="False" Margin="2" Padding="4,4"
                                           Style="{StaticResource EditableComboBoxStyle}"
                                           ItemsSource="{Binding DataContext.AvailableProjects, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -512,13 +598,13 @@
                                  instead of needing custom triggers to fake it. See DurationBadgeButtonStyle
                                  below for the look (same size/shape as the old badge) and hover/warning/
                                  disabled states. -->
-                            <Button Grid.Column="4" Grid.RowSpan="2" Content="{Binding DurationText}"
+                            <Button Grid.Column="5" Grid.RowSpan="2" Content="{Binding DurationText}"
                                     Style="{StaticResource DurationBadgeButtonStyle}"
                                     IsEnabled="{Binding IsCopyableDuration}"
                                     Click="DurationBadge_Click"/>
 
                             <!-- Warning & Action Buttons -->
-                            <StackPanel Grid.Column="5" Grid.RowSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="6" Grid.RowSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                 <Border Width="16" Height="16" Margin="0,0,4,0" CornerRadius="8"
                                             Background="{DynamicResource WarningBadgeBackgroundBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1"
                                             Visibility="{Binding HasWarningBadge, Converter={StaticResource BooleanToVisibilityConverter}}"

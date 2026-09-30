@@ -38,6 +38,54 @@ namespace ArbeitszeitBericht.Views
             // (e.g. the mouse is released after leaving the thumb's hit-test bounds).
             AttachGrabbingCursor(SliderShadowLevel);
             AttachGrabbingCursor(SliderAnimationLevel);
+
+            InitializePerformanceSliders();
+        }
+
+        // Sets each performance slider's Maximum and builds the tick-label row underneath it
+        // from Helpers.PerformanceStages.Shadow/.Animation - the single source of truth for
+        // how many stages each slider has (see that file's comments). Adding, removing or
+        // reordering a stage there is the only change needed; this method (and the sliders'
+        // XAML, which no longer hardcodes a stage count) picks it up automatically.
+        private void InitializePerformanceSliders()
+        {
+            BuildStageLabelRow(SliderShadowLevel, GridShadowLevelLabels, PerformanceStages.Shadow);
+            BuildStageLabelRow(SliderAnimationLevel, GridAnimationLevelLabels, PerformanceStages.Animation);
+        }
+
+        // Configures one slider's Minimum/Maximum from the given stage list's range, and
+        // (re)builds the row of short labels ("Aus", "Reduziert", "Voll", ...) underneath it -
+        // one per stage, evenly spaced via UniformGrid, first label left-aligned, last one
+        // right-aligned, and anything in between centered, matching the look the three fixed
+        // labels previously had when there were always exactly three.
+        private static void BuildStageLabelRow(Slider slider, UniformGrid labelGrid, IReadOnlyList<PerformanceStage> stages)
+        {
+            slider.Minimum = 0;
+            slider.Maximum = PerformanceStages.MaxValue(stages);
+
+            labelGrid.Columns = stages.Count;
+            labelGrid.Children.Clear();
+
+            for (int i = 0; i < stages.Count; i++)
+            {
+                var alignment = i == 0 ? HorizontalAlignment.Left
+                    : i == stages.Count - 1 ? HorizontalAlignment.Right
+                    : HorizontalAlignment.Center;
+
+                var label = new TextBlock
+                {
+                    Text = stages[i].Label,
+                    FontSize = 11,
+                    HorizontalAlignment = alignment
+                };
+                // SetResourceReference (not a plain Resources[...] lookup) so this behaves
+                // like the XAML "{DynamicResource SecondaryTextBrush}" it replaces: it keeps
+                // tracking the live theme resource and repaints if the user switches themes,
+                // instead of freezing whatever brush happened to be active when this label was
+                // built.
+                label.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryTextBrush");
+                labelGrid.Children.Add(label);
+            }
         }
 
         private static void AttachGrabbingCursor(Slider slider)
@@ -238,6 +286,7 @@ namespace ArbeitszeitBericht.Views
                 SliderShadowLevel.Value = App.ShadowLevel;
                 CheckBoxEnableTimelineGradient.IsChecked = App.TimelineGradientEnabled;
                 SliderAnimationLevel.Value = App.AnimationLevel;
+                CheckBoxEnableActivityTimeline.IsChecked = App.ActivityTimelineEnabled;
 
                 // Sync Backup Retention ComboBox
                 int retention = Properties.Settings.Default.BackupRetentionDays;
@@ -502,6 +551,12 @@ namespace ArbeitszeitBericht.Views
         {
             if (_isUpdatingSettingsUI) return;
             App.SetTimelineGradientEnabled(CheckBoxEnableTimelineGradient.IsChecked == true);
+        }
+
+        private void CheckBoxEnableActivityTimeline_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+            App.SetActivityTimelineEnabled(CheckBoxEnableActivityTimeline.IsChecked == true);
         }
 
         private void SliderAnimationLevel_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

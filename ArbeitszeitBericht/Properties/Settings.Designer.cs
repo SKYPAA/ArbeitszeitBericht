@@ -357,5 +357,17 @@ namespace ArbeitszeitBericht.Properties {
                 this["AnimationLevel"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool EnableActivityTimeline {
+            get {
+                return ((bool)(this["EnableActivityTimeline"]));
+            }
+            set {
+                this["EnableActivityTimeline"] = value;
+            }
+        }
     }
 }

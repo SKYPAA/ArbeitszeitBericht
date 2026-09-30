@@ -12,6 +12,9 @@ namespace ArbeitszeitBericht.Models
         private bool _isValid = true;
         private bool _isDurationWarning = false;
         private bool _isDeletedProject = false;
+        private double _activityFraction = 0.0;
+        private long _activityKeyCount = 0;
+        private double _activityRatePerMinute = 0.0;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -132,6 +135,63 @@ namespace ArbeitszeitBericht.Models
         public string WarningBadgeTooltip => this.HasError
             ? this.ValidationError
             : (this.IsDeletedProject ? $"Das Projekt '{this.Project}' wurde gelöscht." : string.Empty);
+
+        // Optional "Aktivitäts-Zeitleiste" (see KeystrokeActivityService, TextEditorControl):
+        // this row's keystrokes-per-minute rate for its interval, normalized 0..1 against the
+        // busiest interval in the currently loaded day (0 = no data or the lowest activity
+        // that day, 1 = the day's most active interval). Computed and assigned by
+        // TextEditorControl.LoadActivityData - never persisted itself, only the raw per-minute
+        // counts behind it are (DatabaseService.KeystrokeActivity). Left at 0 for rows with no
+        // parseable time. The trailing "Aktiv"/"Ende" row (no following entry) still gets a
+        // rate: LoadActivityData uses "now" as its open interval end when viewing today, or a
+        // fixed 15-minute window for any other day.
+        public double ActivityFraction
+        {
+            get => this._activityFraction;
+            set
+            {
+                value = Math.Clamp(value, 0.0, 1.0);
+                if (this._activityFraction != value)
+                {
+                    this._activityFraction = value;
+                    this.OnPropertyChanged();
+                    this.OnPropertyChanged(nameof(this.HasActivityData));
+                }
+            }
+        }
+
+        public bool HasActivityData => this._activityFraction > 0.0;
+
+        // Raw numbers behind ActivityFraction, kept only so the hover popup (see
+        // TextEditorControl.ActivityBar_MouseEnter) can show real, human-meaningful figures
+        // ("42 Tastenanschläge, 2.1/Min") instead of just the normalized 0..1 bar height. Same
+        // lifecycle as ActivityFraction: set alongside it in LoadActivityData/ClearActivityData,
+        // never persisted themselves.
+        public long ActivityKeyCount
+        {
+            get => this._activityKeyCount;
+            set
+            {
+                if (this._activityKeyCount != value)
+                {
+                    this._activityKeyCount = value;
+                    this.OnPropertyChanged();
+                }
+            }
+        }
+
+        public double ActivityRatePerMinute
+        {
+            get => this._activityRatePerMinute;
+            set
+            {
+                if (this._activityRatePerMinute != value)
+                {
+                    this._activityRatePerMinute = value;
+                    this.OnPropertyChanged();
+                }
+            }
+        }
 
         public bool IsPause => this.Project.Equals("Pause", StringComparison.OrdinalIgnoreCase);
         public bool IsFeierabend => this.Project.Equals("Feierabend", StringComparison.OrdinalIgnoreCase);

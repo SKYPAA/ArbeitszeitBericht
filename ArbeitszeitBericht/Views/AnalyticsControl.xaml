@@ -28,16 +28,17 @@
             <StackPanel Margin="2,2,2,10">
 
                 <!-- Section 1: Project Distribution -->
-                <GroupBox Header="Projekt-Verteilung (Anteil &amp; Stunden)" Margin="6,6,6,15"
-                          BorderBrush="{DynamicResource BorderBrush}" Foreground="{DynamicResource TextBrush}">
+                <Border Margin="6,6,6,15" Style="{StaticResource CardBorderShadowStyle}">
                     <Grid Margin="10">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
+                        <TextBlock Grid.Row="0" Text="Projekt-Verteilung (Anteil &amp; Stunden)" FontSize="14" FontWeight="SemiBold"/>
                         <!-- Hover Popup for Stacked Bar Segment -->
-                        <Popup x:Name="PopupBarHover" Placement="Custom" AllowsTransparency="True" IsOpen="False">
+                        <Popup Grid.Row="1" x:Name="PopupBarHover" Placement="Custom" AllowsTransparency="True" IsOpen="False">
                             <Grid Margin="5">
                                 <Grid.Style>
                                     <Style TargetType="Grid">
@@ -68,12 +69,12 @@
                         </Popup>
 
                         <!-- Stacked Bar representation -->
-                        <Border Height="24" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource ControlHoverBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,5,0,15">
+                        <Border Grid.Row="1" Height="24" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource ControlHoverBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,5,0,15">
                             <Grid x:Name="GridDistributionBar"/>
                         </Border>
 
                         <!-- Project Breakdown Items -->
-                        <ItemsControl Grid.Row="1" x:Name="ItemsProjectLegend">
+                        <ItemsControl Grid.Row="2" x:Name="ItemsProjectLegend">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                      <!-- Performance mode: hover scale, gated by AnimationLevel >= Reduced (quick
@@ -130,12 +131,13 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </Grid>
-                </GroupBox>
+                </Border>
 
                 <!-- Section 2: Daily Working Hours vs Target Line -->
-                <GroupBox x:Name="GroupDailyChart" Header="Tagesarbeitszeiten vs. Soll-Zeit" Margin="6,6,6,10"
-                          BorderBrush="{DynamicResource BorderBrush}" Foreground="{DynamicResource TextBrush}">
+                <Border x:Name="GroupDailyChart" Margin="6,6,6,0" Style="{StaticResource CardBorderShadowStyle}">
+
                     <StackPanel Margin="10">
+                        <TextBlock Text="Tagesarbeitszeiten vs. Soll-Zeit" FontSize="14" FontWeight="SemiBold"/>
                         <!-- Dynamic Color Legend for Daily Chart -->
                         <ItemsControl x:Name="ItemsDailyChartLegend" Margin="5,0,5,10">
                             <ItemsControl.ItemsPanel>
@@ -210,7 +212,7 @@
                             </StackPanel>
                         </Grid>
                     </StackPanel>
-                </GroupBox>
+                </Border>
 
             </StackPanel>
         </ScrollViewer>

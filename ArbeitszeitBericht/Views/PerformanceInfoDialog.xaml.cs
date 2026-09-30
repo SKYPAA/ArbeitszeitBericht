@@ -2,52 +2,20 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using ArbeitszeitBericht.Helpers;
 
 namespace ArbeitszeitBericht.Views
 {
   // Help popup opened from the "?" button next to the Schatteneffekte / Animationen
-  // sliders in the Leistung (performance) settings tab. Explains, per stage
-  // (Aus / Reduziert / Voll), which concrete visual effects that stage turns on or off -
-  // the sliders themselves only show the three stage names, not what they do.
+  // sliders in the Leistung (performance) settings tab. Explains, per stage, which concrete
+  // visual effects that stage turns on or off - the sliders themselves only show each
+  // stage's short name, not what it does.
   //
-  // One stage's content, for one bullet line in its card.
-  public sealed class PerformanceStageEffect
-  {
-    public string Text { get; }
-    public bool Enabled { get; }
-
-    public PerformanceStageEffect(string text, bool enabled)
-    {
-      Text = text;
-      Enabled = enabled;
-    }
-  }
-
-  // One card in the dialog (one row of the slider: Aus, Reduziert, or Voll).
-  public sealed class PerformanceStageInfo
-  {
-    public string Name { get; }
-    public Color AccentColor { get; }
-    public IReadOnlyList<PerformanceStageEffect> Effects { get; }
-
-    public PerformanceStageInfo(string name, Color accentColor, IReadOnlyList<PerformanceStageEffect> effects)
-    {
-      Name = name;
-      AccentColor = accentColor;
-      Effects = effects;
-    }
-  }
-
+  // Builds its cards straight from Helpers.PerformanceStages.Shadow/.Animation - the same
+  // list SettingsView reads to size the slider and its tick labels - so adding a stage there
+  // automatically gets a card here too, in the right place, with no separate list to update.
   public partial class PerformanceInfoDialog : Window
   {
-    // Same three accent colors as elsewhere in the app for this kind of "level"
-    // semantics (see CustomMessageBox: red = off/error, amber = reduced/warning,
-    // green = full/success), so the dialog reads consistently with the rest of the UI
-    // rather than inventing a fourth color language.
-    private static readonly Color OffColor = Color.FromRgb(239, 68, 68);
-    private static readonly Color ReducedColor = Color.FromRgb(245, 158, 11);
-    private static readonly Color FullColor = Color.FromRgb(34, 197, 94);
-
     public PerformanceInfoDialog()
     {
       InitializeComponent();
@@ -58,10 +26,11 @@ namespace ArbeitszeitBericht.Views
       Close();
     }
 
-    // Fills the dialog with a heading, an intro line, and one card per stage, then
-    // shows it modally. Kept as a single entry point so both sliders' popups are built
-    // the same way and only their content (Content()) differs.
-    private static void ShowInfo(Window? owner, string heading, string intro, IReadOnlyList<PerformanceStageInfo> stages)
+    // Fills the dialog with a heading, an intro line, and one card per stage (highest stage
+    // first, i.e. the reverse of the slider's left-to-right/ascending order, so "Voll" reads
+    // first as the default/best case), then shows it modally. Kept as a single entry point so
+    // both sliders' popups are built the same way and only their content differs.
+    private static void ShowInfo(Window? owner, string heading, string intro, IReadOnlyList<PerformanceStage> stages)
     {
       var dialog = new PerformanceInfoDialog
       {
@@ -87,9 +56,9 @@ namespace ArbeitszeitBericht.Views
       dialog.IconContainer.Background = new SolidColorBrush(Color.FromArgb(40, 59, 130, 246));
       dialog.PathIcon.Fill = new SolidColorBrush(Color.FromRgb(59, 130, 246));
 
-      foreach (var stage in stages)
+      for (int i = stages.Count - 1; i >= 0; i--)
       {
-        dialog.StackPanelStages.Children.Add(BuildStageCard(dialog, stage));
+        dialog.StackPanelStages.Children.Add(BuildStageCard(dialog, stages[i]));
       }
 
       dialog.ShowDialog();
@@ -100,7 +69,7 @@ namespace ArbeitszeitBericht.Views
     // window's own Window.Resources, not just app-wide resources - FrameworkElement.
     // FindResource walks up from the element that calls it, and a static
     // Application.Current.FindResource call would only see App.xaml's resources.
-    private static Border BuildStageCard(FrameworkElement owner, PerformanceStageInfo stage)
+    private static Border BuildStageCard(FrameworkElement owner, PerformanceStage stage)
     {
       var card = new Border
       {
@@ -110,7 +79,7 @@ namespace ArbeitszeitBericht.Views
       var outer = new StackPanel();
       card.Child = outer;
 
-      // Badge row: colored dot + stage name (Aus / Reduziert / Voll)
+      // Badge row: colored dot + stage name (Aus / Reduziert / Voll / ...)
       var badgeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
       var accentBrush = new SolidColorBrush(stage.AccentColor);
 
@@ -126,7 +95,7 @@ namespace ArbeitszeitBericht.Views
 
       var badgeText = new TextBlock
       {
-        Text = stage.Name,
+        Text = stage.Label,
         FontSize = 13,
         FontWeight = FontWeights.SemiBold,
         Foreground = accentBrush,
@@ -174,63 +143,26 @@ namespace ArbeitszeitBericht.Views
 
     // ── Content for the two sliders ────────────────────────────────────────────────
     //
-    // Kept in this file (rather than SettingsView.xaml.cs) so the dialog is
-    // self-contained: the button handler in SettingsView just calls
-    // PerformanceInfoDialog.ShowForShadowLevel/ShowForAnimationLevel. The wording
-    // mirrors the actual gating in the code (see PerformanceState.cs for shadows,
-    // and App.AnimationLevel usage in MainWindow/CustomTitleBar/AnalyticsControl for
-    // animations) so this stays accurate if the thresholds ever move.
+    // Both entry points just point ShowInfo at the same PerformanceStages list SettingsView
+    // uses for the slider itself (see Helpers/PerformanceStages.cs) - add a stage there and
+    // it appears here too, with no wording to duplicate in this file.
 
     public static void ShowForShadowLevel(Window? owner)
     {
-      var stages = new List<PerformanceStageInfo>
-            {
-              new PerformanceStageInfo("Voll", FullColor, new List<PerformanceStageEffect>
-              {
-                new PerformanceStageEffect("Alle Schatteneffekte sind aktiv, einschließlich Speichern/OK/Ja-Buttons und Benachrichtigungen.", true),
-              }),
-              new PerformanceStageInfo("Reduziert", ReducedColor, new List<PerformanceStageEffect>
-              {
-                new PerformanceStageEffect("Schatten an Eingabefeldern, Karten und dem Zeitstrahl-Knoten sind aktiv.", true),
-                new PerformanceStageEffect("Speichern/OK/Ja-Buttons und Benachrichtigungen (Toasts) bleiben ohne Schatten.", false),
-              }),
-              new PerformanceStageInfo("Aus", OffColor, new List<PerformanceStageEffect>
-              {
-                  new PerformanceStageEffect("Keine Schatten mehr - weder an Eingabefeldern, Karten und Buttons noch am Zeitstrahl-Knoten.", true),
-              })
-            };
-
       ShowInfo(
           owner,
           "Schatteneffekte",
           "Diese Stufe legt fest, wo im Programm Schlagschatten gezeichnet werden. Änderungen wirken sofort, ohne Neustart.",
-          stages);
+          PerformanceStages.Shadow);
     }
 
     public static void ShowForAnimationLevel(Window? owner)
     {
-      var stages = new List<PerformanceStageInfo>
-            {
-              new PerformanceStageInfo("Voll", FullColor, new List<PerformanceStageEffect>
-              {
-                new PerformanceStageEffect("Alle Übergänge und Bewegungseffekte sind aktiv: Seitenleiste ein-/ausklappen, Reiterwechsel, Diagramm-Hover in der Auswertung.", true),
-              }),
-              new PerformanceStageInfo("Reduziert", ReducedColor, new List<PerformanceStageEffect>
-              {
-                  new PerformanceStageEffect("Kurze, einmalige Übergänge bleiben erhalten: Seitenleiste ein-/ausklappen, Reiterwechsel, Diagramm-Hover in der Auswertung.", true),
-              }),
-              new PerformanceStageInfo("Aus", OffColor, new List<PerformanceStageEffect>
-              {
-                new PerformanceStageEffect("Keine Übergänge mehr: Seitenleiste, Reiterwechsel und Auswahl-Markierungen springen direkt an ihre Zielposition.", true),
-                new PerformanceStageEffect("Diagramm-Hover- und Eintritts-Effekte in der Auswertung entfallen.", true),
-              }),
-            };
-
       ShowInfo(
           owner,
           "Animationen",
           "Diese Stufe legt fest, welche Übergänge und Bewegungseffekte in der gesamten Anwendung laufen. Änderungen wirken sofort, ohne Neustart.",
-          stages);
+          PerformanceStages.Animation);
     }
   }
 }

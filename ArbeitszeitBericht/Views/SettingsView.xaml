@@ -744,7 +744,10 @@
                                 <TextBlock Text="Leistung" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
                                 <TextBlock Text="Passen Sie die visuelle Qualität an die Leistungsfähigkeit Ihres Geräts an. Änderungen wirken sofort, überall in der Anwendung, ohne Neustart." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,20" TextWrapping="Wrap"/>
 
-                                <!-- Shadow quality slider: 0=Aus, 1=Reduziert, 2=Voll -->
+                                <!-- Shadow quality slider - stage count/labels are NOT fixed here: they come
+                                     from Helpers.PerformanceStages.Shadow via SettingsView.xaml.cs
+                                     (BuildStageLabelRow), so adding a stage there is enough; nothing in
+                                     this XAML needs to change. -->
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
                                     <TextBlock Text="Schatteneffekte" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
                                     <Button x:Name="ButtonShadowLevelHelp" Style="{StaticResource IconButtonStyle}" Margin="4,0,0,0" Click="ButtonShadowLevelHelp_Click" ToolTip="Was bedeuten die Stufen?" VerticalAlignment="Center">
@@ -758,20 +761,14 @@
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Slider Grid.Column="0" Grid.ColumnSpan="3" x:Name="SliderShadowLevel" Style="{StaticResource ModernHorizontalSliderStyle}"
-                                            Minimum="0" Maximum="2" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    <Slider Grid.Row="0" x:Name="SliderShadowLevel" Style="{StaticResource ModernHorizontalSliderStyle}"
+                                            Minimum="0" TickFrequency="1" IsSnapToTickEnabled="True"
                                             Margin="0,0,0,4" ValueChanged="SliderShadowLevel_ValueChanged"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Aus" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Left"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Reduziert" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="Voll" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Right"/>
+                                    <UniformGrid Grid.Row="1" x:Name="GridShadowLevelLabels" Rows="1"/>
                                 </Grid>
 
-                                <!-- Animation quality slider: 0=Aus, 1=Reduziert, 2=Voll -->
+                                <!-- Animation quality slider - stage count/labels come from
+                                     Helpers.PerformanceStages.Animation, same as the shadow slider above. -->
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
                                     <TextBlock Text="Animationen" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
                                     <Button x:Name="ButtonAnimationLevelHelp" Style="{StaticResource IconButtonStyle}" Margin="4,0,0,0" Click="ButtonAnimationLevelHelp_Click" ToolTip="Was bedeuten die Stufen?" VerticalAlignment="Center">
@@ -785,17 +782,10 @@
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Slider Grid.Column="0" Grid.ColumnSpan="3" x:Name="SliderAnimationLevel" Style="{StaticResource ModernHorizontalSliderStyle}"
-                                            Minimum="0" Maximum="2" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    <Slider Grid.Row="0" x:Name="SliderAnimationLevel" Style="{StaticResource ModernHorizontalSliderStyle}"
+                                            Minimum="0" TickFrequency="1" IsSnapToTickEnabled="True"
                                             Margin="0,0,0,4" ValueChanged="SliderAnimationLevel_ValueChanged"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Aus" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Left"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Reduziert" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="Voll" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Right"/>
+                                    <UniformGrid Grid.Row="1" x:Name="GridAnimationLevelLabels" Rows="1"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -807,6 +797,16 @@
 
                                 <CheckBox x:Name="CheckBoxEnableTimelineGradient" Content="Farbverlauf im Zeitstrahl" FontWeight="SemiBold" FontSize="13" Click="CheckBoxEnableTimelineGradient_Click"/>
                                 <TextBlock Text="Weicher Farbübergang der Zeitstrahl-Linie zwischen Einträgen." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="24,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
+                            <StackPanel>
+                                <TextBlock Text="Aktivitäts-Zeitleiste" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="Zeigt im Tageseditor optional eine zweite, schmalere Zeitleiste links neben dem Zeitstrahl, die pro Eintrag anzeigt, wie aktiv getippt wurde - relativ zur Dauer des Eintrags berechnet, damit kurze und lange Einträge fair verglichen werden. Dazu werden Tastenanschläge systemweit gezählt, während die App läuft und diese Option aktiv ist. Es wird ausschließlich eine Anzahl pro Minute gespeichert - niemals, welche Tasten gedrückt wurden oder was du geschrieben hast." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
+
+                                <CheckBox x:Name="CheckBoxEnableActivityTimeline" Content="Aktivitäts-Zeitleiste aktivieren" FontWeight="SemiBold" FontSize="13" Click="CheckBoxEnableActivityTimeline_Click"/>
+                                <TextBlock Text="Standardmäßig deaktiviert. Zählt nur die Anzahl der Tastenanschläge pro Minute, nie den Inhalt." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="24,4,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

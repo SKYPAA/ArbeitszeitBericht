@@ -610,5 +610,85 @@ namespace ArbeitszeitBericht.Views
                 TextBoxProjectName.SelectAll();
             }
         }
+
+        // Selects the row under the cursor before its ContextMenu opens (PreviewMouseRightButtonDown
+        // fires before the ContextMenu's own opening logic), so right-clicking a row that is NOT
+        // already selected still shows/acts on the correct project - without this, the menu's
+        // MenuItem.DataContext would still resolve to the right-clicked row's project (WPF binds
+        // that from the row itself, independent of selection), but the edit form and the rest of
+        // the view would still show whatever was previously selected instead of following the
+        // right-click. Mirrors the same "select first" behavior DataGridProjects_MouseDoubleClick
+        // already has for double-click. Wired via EventSetter on the DataGridRow style in XAML
+        // rather than the DataGrid's own PreviewMouseRightButtonDown, so it only applies to actual
+        // rows (a right-click on empty space below the last row never reaches a DataGridRow at all).
+        private void ProjectRow_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is DataGridRow row && row.Item is ProjectInfo project)
+            {
+                DataGridProjects.SelectedItem = project;
+            }
+        }
+
+        // "Alle Vorkommen suchen" on a project's row context menu - opens (or switches to) a
+        // dedicated search tab for this project in the main window's middle tab group, listing
+        // every day it was logged. See MainWindow.OpenOrSelectProjectSearchTab / ProjectSearchView.
+        private void MenuItemSearchProjectOccurrences_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem menuItem || menuItem.DataContext is not ProjectInfo project)
+            {
+                return;
+            }
+
+            if (Window.GetWindow(this) is MainWindow mainWindow)
+            {
+                mainWindow.OpenOrSelectProjectSearchTab(project.Name);
+            }
+        }
+
+        // "Löschen" on a project's row context menu - reuses the exact same confirm/delete flow as
+        // the form's own Delete button (ButtonDelete_Click), just resolving the target project from
+        // the menu item that was clicked (its DataContext, same pattern as MenuItemCopyTfsId_Click/
+        // MenuItemOpenTfsId_Click above) rather than assuming _selectedProject, since a future
+        // change to how selection timing works shouldn't be able to make this delete the wrong row.
+        private async void MenuItemDeleteProject_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem menuItem || menuItem.DataContext is not ProjectInfo project)
+            {
+                return;
+            }
+
+            string confirmMsg = $"Möchten Sie das Projekt '{project.Name}' wirklich löschen?";
+            if (project.UsageCount > 0)
+            {
+                confirmMsg += $"\n\nDieses Projekt wird von {project.UsageCount} Arbeitszeit-Einträgen verwendet. " +
+                              "Wenn Sie fortfahren, werden alle diese Einträge dem Projekt 'Gelöscht' zugewiesen.";
+            }
+
+            var confirm = CustomMessageBox.Show(Window.GetWindow(this), confirmMsg, "Projekt löschen", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            try
+            {
+                string deletedName = project.Name;
+                DatabaseService.DeleteProject(_folderPath, project.Id);
+                Log.Information($"Projekt '{deletedName}' (ID: {project.Id}) erfolgreich gelöscht.");
+                HasChanges = true;
+                if (_selectedProject?.Id == project.Id)
+                {
+                    ClearForm();
+                }
+                await LoadProjectsAsync(forceReload: true);
+                ToastService.Success($"Projekt '{deletedName}' gelöscht.");
+                ProjectsChanged?.Invoke(this, EventArgs.Empty);
+                ProjectMappingChanged?.Invoke(this, new ProjectMappingChangedEventArgs(deletedName, "Gelöscht", wasDeleted: true));
+            }
+            catch (Exception ex)
+            {
+                CustomMessageBox.Show(Window.GetWindow(this), $"Fehler beim Löschen des Projekts:\n{ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
     }
 }

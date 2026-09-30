@@ -114,7 +114,7 @@ namespace ArbeitszeitBericht.ViewModels
         previousProject = entry.Project ?? string.Empty;
       }
 
-      dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(date), dailyTotal, date.ToString("yyyyMMdd")));
+      dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(date), dailyTotal, date.ToString("yyyyMMdd"), date: date));
 
       if (OverviewControl != null)
       {

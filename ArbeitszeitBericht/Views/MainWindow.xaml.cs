@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.ComponentModel;
@@ -12,6 +13,9 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Threading;
 
 using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
@@ -52,9 +56,42 @@ namespace ArbeitszeitBericht.Views
     }
   }
 
+  // One tab in the middle tab group (between the standard nav tabs and the text-editor
+  // tabs) - one instance per project searched via "Alle Vorkommen suchen" in Project
+  // Management. Deliberately as small/plain as EditorTabItem: Control holds the actual
+  // ProjectSearchView instance so switching tabs is just re-parenting it into
+  // ProjectSearchHostGrid, exactly like EditorTabItem.Control / EditorHostGrid.
+  public class ProjectSearchTabItem : INotifyPropertyChanged
+  {
+    public string Id { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public ProjectSearchView Control { get; set; } = null!;
+
+    private bool _isSelected;
+    public bool IsSelected
+    {
+      get => _isSelected;
+      set
+      {
+        if (_isSelected != value)
+        {
+          _isSelected = value;
+          OnPropertyChanged(nameof(IsSelected));
+        }
+      }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    protected void OnPropertyChanged(string propertyName)
+    {
+      PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
+  }
+
   public partial class MainWindow : Window, INotifyPropertyChanged
   {
     public ObservableCollection<EditorTabItem> EditorTabs { get; } = new();
+    public ObservableCollection<ProjectSearchTabItem> ProjectSearchTabs { get; } = new();
 
     public static readonly DependencyProperty IsSidebarCollapsedProperty =
         DependencyProperty.Register(nameof(IsSidebarCollapsed), typeof(bool), typeof(MainWindow),
@@ -72,8 +109,9 @@ namespace ArbeitszeitBericht.Views
     // stuck/incorrect width. Both the animated and instant cases go through the exact same
     // BeginAnimation call, just with a different Duration, so there is only ever one
     // mechanism writing to Width. The sidebar slide is a quick, frequently-triggered ONE-SHOT
-    // transition (not continuous), so it stays animated at AnimationLevel Reduced and Full,
-    // and only becomes instant at Off (see PERFORMANCE_SETTINGS_PLAN.md).
+    // transition (not continuous), so it stays animated at every AnimationLevel stage above
+    // the bottom (Off) one, and only becomes instant at Off (see PERFORMANCE_SETTINGS_PLAN.md
+    // and Helpers/PerformanceStages.cs).
     private static void OnIsSidebarCollapsedChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
       if (d is MainWindow window)
@@ -87,7 +125,7 @@ namespace ArbeitszeitBericht.Views
       if (SidebarBorder == null) return;
 
       double targetWidth = collapsed ? 42 : 190;
-      bool animate = App.AnimationLevel >= (int)PerformanceLevel.Reduced;
+      bool animate = App.AnimationLevel > 0;
       var duration = animate ? TimeSpan.FromSeconds(0.25) : TimeSpan.Zero;
       var anim = new System.Windows.Media.Animation.DoubleAnimation(targetWidth, duration);
       if (animate)
@@ -108,6 +146,11 @@ namespace ArbeitszeitBericht.Views
 
     private bool _isUpdatingDates = false;
 
+    // Guards the background dashboard refresh (see ReadDataFromDateRangeAsync) so that a newer
+    // preset/timeframe change always wins over a still-running older one.
+    private CancellationTokenSource? _refreshCts;
+    private const int OverviewLoadingOverlayDelayMs = 150;
+
     public event PropertyChangedEventHandler? PropertyChanged;
     protected void OnPropertyChanged(string name)
     {
@@ -119,12 +162,21 @@ namespace ArbeitszeitBericht.Views
       InitializeComponent();
       DataContext = this;
       EditorTabsItemsControl.ItemsSource = EditorTabs;
+      ProjectSearchTabsItemsControl.ItemsSource = ProjectSearchTabs;
       SizeChanged += MainWindow_SizeChanged;
       Loaded += MainWindow_Loaded;
       StateChanged += MainWindow_StateChanged;
+      PreviewMouseDown += MainWindow_PreviewMouseDown;
       ToastService.OnShowToast += ToastService_OnShowToast;
       ProjectsCtrl.ProjectMappingChanged += ProjectsCtrl_ProjectMappingChanged;
       Init();
+
+      // Capture whatever view Init() left us on (the default Dashboard, or the pre-selected
+      // today's editor tab if StartupView=TodayEditor) as history entry 0. Without this, the
+      // very first screen the user sees is never in _navHistory - it was reached without ever
+      // calling a Select*View/SelectTab method that records history - so Back could never
+      // return to it, only as far as the user's first manual navigation.
+      RecordNavHistory();
 
       // Performance mode: no state to read at construction here (AnimateSidebarWidth reads
       // App.AnimationLevel fresh every time it runs), but if the user changes the animation
@@ -611,7 +663,7 @@ namespace ArbeitszeitBericht.Views
       string path = TextBoxDataPath.Text;
       if (MainViewModel.DirectoryExists(path))
       {
-        ReadDataFromDateRange(path);
+        _ = ReadDataFromDateRangeAsync(path);
       }
     }
 
@@ -804,6 +856,132 @@ namespace ArbeitszeitBericht.Views
 
     #region Navigation & Sidebar Tab Management
 
+    // Browser-style Back/Forward history for the mouse side buttons (XButton1/XButton2). Each
+    // entry records a system view ("Dashboard"/"Absence"/"Projects"/"TargetHours"/"Settings") or
+    // an "Editor"/"ProjectSearch" tab (identified by its Id). _isNavigatingHistory guards the
+    // Select*View/SelectTab calls made while replaying an entry so they don't re-record
+    // themselves as brand-new history.
+    private readonly List<(string Kind, string? TabId)> _navHistory = new();
+    private int _navHistoryIndex = -1;
+    private bool _isNavigatingHistory = false;
+
+    private void MainWindow_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+      if (e.ChangedButton == MouseButton.XButton1)
+      {
+        NavigateHistoryBack();
+        e.Handled = true;
+      }
+      else if (e.ChangedButton == MouseButton.XButton2)
+      {
+        NavigateHistoryForward();
+        e.Handled = true;
+      }
+    }
+
+    private void RecordNavHistory()
+    {
+      if (_isNavigatingHistory) return;
+
+      string kind = ActiveNavView;
+      string? tabId = kind switch
+      {
+        "Editor" => EditorTabs.FirstOrDefault(t => t.IsSelected)?.Id,
+        "ProjectSearch" => ProjectSearchTabs.FirstOrDefault(t => t.IsSelected)?.Id,
+        _ => null
+      };
+
+      // Don't push a duplicate of the entry we're already sitting on (e.g. re-clicking the
+      // same nav button, or InitializeData side effects re-selecting the same tab).
+      if (_navHistoryIndex >= 0 && _navHistoryIndex < _navHistory.Count)
+      {
+        var current = _navHistory[_navHistoryIndex];
+        if (current.Kind == kind && current.TabId == tabId) return;
+      }
+
+      // Navigating to a new place discards any forward history, same as a browser.
+      if (_navHistoryIndex < _navHistory.Count - 1)
+      {
+        _navHistory.RemoveRange(_navHistoryIndex + 1, _navHistory.Count - _navHistoryIndex - 1);
+      }
+
+      _navHistory.Add((kind, tabId));
+      _navHistoryIndex = _navHistory.Count - 1;
+    }
+
+    private bool IsNavHistoryEntryValid((string Kind, string? TabId) entry)
+    {
+      return entry.Kind switch
+      {
+        "Editor" => EditorTabs.Any(t => t.Id == entry.TabId),
+        "ProjectSearch" => ProjectSearchTabs.Any(t => t.Id == entry.TabId),
+        _ => true
+      };
+    }
+
+    private void ApplyNavHistoryEntry((string Kind, string? TabId) entry)
+    {
+      _isNavigatingHistory = true;
+      try
+      {
+        switch (entry.Kind)
+        {
+          case "Dashboard": SelectDashboardView(); break;
+          case "Absence": SelectAbsenceView(); break;
+          case "Projects": SelectProjectsView(); break;
+          case "TargetHours": SelectTargetHoursView(); break;
+          case "Settings": SelectSettingsView(); break;
+          case "Editor":
+            var editorTab = EditorTabs.FirstOrDefault(t => t.Id == entry.TabId);
+            if (editorTab != null) SelectTab(editorTab);
+            break;
+          case "ProjectSearch":
+            var searchTab = ProjectSearchTabs.FirstOrDefault(t => t.Id == entry.TabId);
+            if (searchTab != null) SelectProjectSearchTab(searchTab);
+            break;
+        }
+      }
+      finally
+      {
+        _isNavigatingHistory = false;
+      }
+    }
+
+    private void NavigateHistoryBack()
+    {
+      while (_navHistoryIndex > 0)
+      {
+        int candidateIndex = _navHistoryIndex - 1;
+        var entry = _navHistory[candidateIndex];
+        if (!IsNavHistoryEntryValid(entry))
+        {
+          _navHistory.RemoveAt(candidateIndex);
+          _navHistoryIndex--;
+          continue;
+        }
+        _navHistoryIndex = candidateIndex;
+        ApplyNavHistoryEntry(entry);
+        return;
+      }
+    }
+
+    private void NavigateHistoryForward()
+    {
+      while (_navHistoryIndex < _navHistory.Count - 1)
+      {
+        int candidateIndex = _navHistoryIndex + 1;
+        var entry = _navHistory[candidateIndex];
+        if (!IsNavHistoryEntryValid(entry))
+        {
+          _navHistory.RemoveAt(candidateIndex);
+          continue;
+        }
+        _navHistoryIndex = candidateIndex;
+        ApplyNavHistoryEntry(entry);
+        return;
+      }
+    }
+
     public void SelectDashboardView()
     {
       DeselectAllTabs();
@@ -814,7 +992,9 @@ namespace ArbeitszeitBericht.Views
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
+      ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
       UpdateNavSlidingIndicator(NavButtonDashboard, animate: true);
+      RecordNavHistory();
     }
 
     public void SelectAbsenceView()
@@ -827,9 +1007,11 @@ namespace ArbeitszeitBericht.Views
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
+      ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
 
       AbsenceCtrl.InitializeData(TextBoxDataPath.Text);
       UpdateNavSlidingIndicator(NavButtonAbsence, animate: true);
+      RecordNavHistory();
     }
 
     public void SelectProjectsView()
@@ -842,6 +1024,7 @@ namespace ArbeitszeitBericht.Views
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
+      ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
 
       if (_projectsCacheStale)
       {
@@ -854,6 +1037,7 @@ namespace ArbeitszeitBericht.Views
       }
 
       UpdateNavSlidingIndicator(NavButtonProjects, animate: true);
+      RecordNavHistory();
     }
 
     // Set whenever a day's entries are saved, since saving can create a brand-new
@@ -878,9 +1062,11 @@ namespace ArbeitszeitBericht.Views
       TargetHoursCtrl.Visibility = Visibility.Visible;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
+      ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
 
       TargetHoursCtrl.InitializeData(TextBoxDataPath.Text);
       UpdateNavSlidingIndicator(NavButtonTargetHours, animate: true);
+      RecordNavHistory();
     }
 
     public void SelectSettingsView()
@@ -897,7 +1083,9 @@ namespace ArbeitszeitBericht.Views
         SettingsCtrl.UpdateSettingsUI();
       }
       EditorHostGrid.Visibility = Visibility.Collapsed;
+      ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
       UpdateNavSlidingIndicator(null, animate: true);
+      RecordNavHistory();
     }
 
     private void UpdateNavSlidingIndicatorForCurrentView(bool animate = false)
@@ -908,6 +1096,16 @@ namespace ArbeitszeitBericht.Views
         if (selectedTab != null)
         {
           UpdateNavSlidingIndicatorForEditorTab(selectedTab, animate: animate);
+          return;
+        }
+      }
+
+      if (ActiveNavView == "ProjectSearch")
+      {
+        var selectedSearchTab = ProjectSearchTabs.FirstOrDefault(t => t.IsSelected);
+        if (selectedSearchTab != null)
+        {
+          UpdateNavSlidingIndicatorForProjectSearchTab(selectedSearchTab, animate: animate);
           return;
         }
       }
@@ -973,6 +1171,56 @@ namespace ArbeitszeitBericht.Views
       }
     }
 
+    // Exact mirror of UpdateNavSlidingIndicatorForEditorTab, for the project-search tab group.
+    private void UpdateNavSlidingIndicatorForProjectSearchTab(ProjectSearchTabItem tab, bool animate = true, Button? targetButton = null)
+    {
+      Button? resolvedBtn = targetButton;
+      if (resolvedBtn == null && ProjectSearchTabsItemsControl != null)
+      {
+        var container = ProjectSearchTabsItemsControl.ItemContainerGenerator.ContainerFromItem(tab) as FrameworkElement;
+        if (container != null)
+        {
+          resolvedBtn = container as Button ?? FindVisualChild<Button>(container);
+        }
+        if (resolvedBtn == null)
+        {
+          resolvedBtn = FindVisualChildMatching<Button>(ProjectSearchTabsItemsControl, b => ReferenceEquals(b.Tag, tab) || ReferenceEquals(b.DataContext, tab));
+        }
+      }
+
+      if (resolvedBtn != null && resolvedBtn.ActualWidth > 0 && resolvedBtn.ActualHeight > 0)
+      {
+        UpdateNavSlidingIndicator(resolvedBtn, animate);
+      }
+      else
+      {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+          if (ProjectSearchTabsItemsControl == null || GridNavContainer == null) return;
+          if (ActiveNavView != "ProjectSearch") return;
+
+          Button? btn = targetButton;
+          if (btn == null)
+          {
+            var container = ProjectSearchTabsItemsControl.ItemContainerGenerator.ContainerFromItem(tab) as FrameworkElement;
+            if (container != null)
+            {
+              btn = container as Button ?? FindVisualChild<Button>(container);
+            }
+            if (btn == null)
+            {
+              btn = FindVisualChildMatching<Button>(ProjectSearchTabsItemsControl, b => ReferenceEquals(b.Tag, tab) || ReferenceEquals(b.DataContext, tab));
+            }
+          }
+
+          if (btn != null)
+          {
+            UpdateNavSlidingIndicator(btn, animate);
+          }
+        }), System.Windows.Threading.DispatcherPriority.Loaded);
+      }
+    }
+
     private void UpdateNavSlidingIndicator(Button? targetButton, bool animate = true)
     {
       if (NavSlidingIndicator == null || GridNavContainer == null) return;
@@ -987,7 +1235,7 @@ namespace ArbeitszeitBericht.Views
           };
           fadeOut.Completed += (s, e) =>
           {
-            if (ActiveNavView != "Dashboard" && ActiveNavView != "Absence" && ActiveNavView != "Projects" && ActiveNavView != "TargetHours" && ActiveNavView != "Editor")
+            if (ActiveNavView != "Dashboard" && ActiveNavView != "Absence" && ActiveNavView != "Projects" && ActiveNavView != "TargetHours" && ActiveNavView != "Editor" && ActiveNavView != "ProjectSearch")
             {
               NavSlidingIndicator.Visibility = Visibility.Collapsed;
             }
@@ -1232,7 +1480,9 @@ namespace ArbeitszeitBericht.Views
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
+      ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
       UpdateNavSlidingIndicator(NavButtonProjects, animate: true);
+      RecordNavHistory();
 
       _ = ProjectsCtrl.RefreshAndSelectProjectAsync(projectName);
     }
@@ -1250,11 +1500,13 @@ namespace ArbeitszeitBericht.Views
       ProjectsCtrl.Visibility = Visibility.Collapsed;
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
+      ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
 
       EditorHostGrid.Children.Clear();
       EditorHostGrid.Children.Add(tab.Control);
       EditorHostGrid.Visibility = Visibility.Visible;
       UpdateNavSlidingIndicatorForEditorTab(tab, animate: true, targetButton: targetButton);
+      RecordNavHistory();
     }
 
     public void CloseTab(EditorTabItem tab)
@@ -1276,6 +1528,94 @@ namespace ArbeitszeitBericht.Views
         {
           int nextIndex = Math.Min(index, EditorTabs.Count - 1);
           SelectTab(EditorTabs[nextIndex]);
+        }
+        else
+        {
+          SelectDashboardView();
+        }
+      }
+      else
+      {
+        UpdateNavSlidingIndicatorForCurrentView(animate: false);
+      }
+    }
+
+    // Opens (or, if already open, selects) the dedicated search tab for one project - see
+    // ProjectManagementView.MenuItemSearchProjectOccurrences_Click. One tab per project,
+    // mirroring OpenOrSelectEditorTab's "one tab per date" behavior.
+    public void OpenOrSelectProjectSearchTab(string projectName)
+    {
+      if (string.IsNullOrWhiteSpace(projectName)) return;
+
+      var existingTab = ProjectSearchTabs.FirstOrDefault(t => t.Id == projectName);
+      if (existingTab != null)
+      {
+        SelectProjectSearchTab(existingTab);
+        return;
+      }
+
+      string path = TextBoxDataPath.Text;
+      if (string.IsNullOrEmpty(path))
+      {
+        path = Properties.Settings.Default.FolderPath;
+      }
+
+      if (!MainViewModel.DirectoryExists(path))
+      {
+        CustomMessageBox.Show(this, "Ungültiger Dateipfad. Bitte wählen Sie zuerst einen gültigen Ordner aus.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Warning);
+        return;
+      }
+
+      var control = new ProjectSearchView(path, projectName);
+      control.DayActivated += (s, date) => OpenOrSelectEditorTab(date);
+
+      var tab = new ProjectSearchTabItem
+      {
+        Id = projectName,
+        Title = $"Vorkommen: {projectName}",
+        Control = control
+      };
+
+      ProjectSearchTabs.Add(tab);
+      SelectProjectSearchTab(tab);
+    }
+
+    public void SelectProjectSearchTab(ProjectSearchTabItem? tab, Button? targetButton = null)
+    {
+      if (tab == null) return;
+
+      DeselectAllTabs();
+      ActiveNavView = "ProjectSearch";
+      tab.IsSelected = true;
+
+      GridDashboard.Visibility = Visibility.Collapsed;
+      AbsenceCtrl.Visibility = Visibility.Collapsed;
+      ProjectsCtrl.Visibility = Visibility.Collapsed;
+      TargetHoursCtrl.Visibility = Visibility.Collapsed;
+      if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
+      EditorHostGrid.Visibility = Visibility.Collapsed;
+
+      ProjectSearchHostGrid.Children.Clear();
+      ProjectSearchHostGrid.Children.Add(tab.Control);
+      ProjectSearchHostGrid.Visibility = Visibility.Visible;
+      UpdateNavSlidingIndicatorForProjectSearchTab(tab, animate: true, targetButton: targetButton);
+      RecordNavHistory();
+    }
+
+    public void CloseProjectSearchTab(ProjectSearchTabItem tab)
+    {
+      if (tab == null) return;
+
+      int index = ProjectSearchTabs.IndexOf(tab);
+      ProjectSearchTabs.Remove(tab);
+
+      if (tab.IsSelected)
+      {
+        ProjectSearchHostGrid.Children.Clear();
+        if (ProjectSearchTabs.Count > 0)
+        {
+          int nextIndex = Math.Min(index, ProjectSearchTabs.Count - 1);
+          SelectProjectSearchTab(ProjectSearchTabs[nextIndex]);
         }
         else
         {
@@ -1330,6 +1670,10 @@ namespace ArbeitszeitBericht.Views
       {
         t.IsSelected = false;
       }
+      foreach (var t in ProjectSearchTabs)
+      {
+        t.IsSelected = false;
+      }
     }
 
     private void ButtonSelectTab_Click(object sender, RoutedEventArgs e)
@@ -1346,6 +1690,23 @@ namespace ArbeitszeitBericht.Views
       if (sender is Button btn && btn.Tag is EditorTabItem tab)
       {
         CloseTab(tab);
+      }
+    }
+
+    private void ButtonSelectProjectSearchTab_Click(object sender, RoutedEventArgs e)
+    {
+      if (sender is Button btn && btn.Tag is ProjectSearchTabItem tab)
+      {
+        SelectProjectSearchTab(tab, btn);
+      }
+    }
+
+    private void ButtonCloseProjectSearchTab_Click(object sender, RoutedEventArgs e)
+    {
+      e.Handled = true;
+      if (sender is Button btn && btn.Tag is ProjectSearchTabItem tab)
+      {
+        CloseProjectSearchTab(tab);
       }
     }
 
@@ -1380,7 +1741,7 @@ namespace ArbeitszeitBericht.Views
       string path = TextBoxDataPath.Text;
       if (MainViewModel.DirectoryExists(path))
       {
-        ReadDataFromDateRange(path);
+        _ = ReadDataFromDateRangeAsync(path);
       }
     }
 
@@ -1648,13 +2009,13 @@ namespace ArbeitszeitBericht.Views
       if (!hasValidDb)
       {
         if (BannerNoEntries != null) BannerNoEntries.Visibility = Visibility.Collapsed;
+        _refreshCts?.Cancel();
+        if (OverviewLoadingOverlay != null) OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
         UpdateDbChipVisuals(path);
         return;
       }
 
-      DatabaseService.InitializeDatabase(path);
-      FileService.MigrateToSqlite(path);
-      ReadDataFromDateRange(path);
+      _ = ReadDataFromDateRangeAsync(path);
       UpdateDbChipVisuals(path);
 
       Properties.Settings.Default.FolderPath = path;
@@ -1674,7 +2035,13 @@ namespace ArbeitszeitBericht.Views
       }
     }
 
-    private void ReadDataFromDateRange(string path)
+    // Recalculating the period summary hits the SQLite database and can take a noticeable
+    // moment on larger databases/timeframes. Everything that touches the database runs on a
+    // background thread so switching timeframe presets never blocks the UI; a spinner overlay
+    // only appears if that background work is still running after OverviewLoadingOverlayDelayMs,
+    // so quick refreshes stay instant and silent. A newer call always cancels an older one still
+    // in flight, so results can never arrive out of order.
+    private async Task ReadDataFromDateRangeAsync(string path)
     {
       if (!DatePickerFrom.SelectedDate.HasValue || !DatePickerTo.SelectedDate.HasValue) return;
 
@@ -1687,34 +2054,72 @@ namespace ArbeitszeitBericht.Views
         return;
       }
 
-      Log.Information($"Lese Arbeitszeit-Daten aus '{path}' für den Zeitraum {fromDate:dd.MM.yyyy} bis {toDate:dd.MM.yyyy}.");
+      _refreshCts?.Cancel();
+      var cts = new CancellationTokenSource();
+      _refreshCts = cts;
 
-      Stopwatch stopwatch = new Stopwatch();
-      stopwatch.Start();
-
-      var summary = DatabaseService.CalculatePeriodSummary(path, fromDate, toDate);
-
-      stopwatch.Stop();
-      Log.Information($"Übersicht erzeugt ({stopwatch.ElapsedMilliseconds} ms). {summary.DailySummaries.Count} Arbeitstage verarbeitet. Gesamtdauer: {MainViewModel.FormatTimeSpan(summary.TotalActualDuration)} h.");
-
-      bool hasEntries = summary.DailySummaries.Count > 0;
-      if (BannerNoEntries != null)
+      var overlayTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(OverviewLoadingOverlayDelayMs) };
+      overlayTimer.Tick += (s, e) =>
       {
-        BannerNoEntries.Visibility = hasEntries ? Visibility.Collapsed : Visibility.Visible;
-        if (!hasEntries && TextNoEntriesSubtitle != null)
+        overlayTimer.Stop();
+        if (_refreshCts == cts && OverviewLoadingOverlay != null)
         {
-          TextNoEntriesSubtitle.Text = $"Für den Zeitraum '{TextPeriodTitle.Text.Replace("\n", " – ")}' wurden keine Arbeitszeiteinträge in der Datenbank gefunden.";
+          OverviewLoadingOverlay.Visibility = Visibility.Visible;
+        }
+      };
+      overlayTimer.Start();
+
+      try
+      {
+        Log.Information($"Lese Arbeitszeit-Daten aus '{path}' für den Zeitraum {fromDate:dd.MM.yyyy} bis {toDate:dd.MM.yyyy}.");
+
+        Stopwatch stopwatch = new Stopwatch();
+        stopwatch.Start();
+
+        var (summary, targetConfig) = await Task.Run(() =>
+        {
+          DatabaseService.InitializeDatabase(path);
+          FileService.MigrateToSqlite(path);
+          var periodSummary = DatabaseService.CalculatePeriodSummary(path, fromDate, toDate);
+          var config = DatabaseService.GetTargetHoursConfig(path);
+          return (periodSummary, config);
+        }, cts.Token);
+
+        if (cts.Token.IsCancellationRequested) return;
+
+        stopwatch.Stop();
+        Log.Information($"Übersicht erzeugt ({stopwatch.ElapsedMilliseconds} ms). {summary.DailySummaries.Count} Arbeitstage verarbeitet. Gesamtdauer: {MainViewModel.FormatTimeSpan(summary.TotalActualDuration)} h.");
+
+        bool hasEntries = summary.DailySummaries.Count > 0;
+        if (BannerNoEntries != null)
+        {
+          BannerNoEntries.Visibility = hasEntries ? Visibility.Collapsed : Visibility.Visible;
+          if (!hasEntries && TextNoEntriesSubtitle != null)
+          {
+            TextNoEntriesSubtitle.Text = $"Für den Zeitraum '{TextPeriodTitle.Text.Replace("\n", " – ")}' wurden keine Arbeitszeiteinträge in der Datenbank gefunden.";
+          }
+        }
+
+        UpdateSummaryLabels(summary);
+
+        OverviewsCtrl.IsDailySummaryVisible = (fromDate.Date != toDate.Date) && (summary.DailySummaries.Count > 1);
+        OverviewsCtrl.BindDailySummaries(summary.DailySummaries);
+        OverviewsCtrl.BindProjectSummaries(summary.ProjectSummaries);
+
+        AnalyticsCtrl.RenderData(summary.ProjectSummaries, summary.DailySummaries, targetConfig, fromDate, toDate);
+      }
+      catch (OperationCanceledException)
+      {
+        // Superseded by a newer refresh request - its own call will update the UI instead.
+      }
+      finally
+      {
+        overlayTimer.Stop();
+        if (_refreshCts == cts && OverviewLoadingOverlay != null)
+        {
+          OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
         }
       }
-
-      UpdateSummaryLabels(summary);
-
-      OverviewsCtrl.IsDailySummaryVisible = (fromDate.Date != toDate.Date) && (summary.DailySummaries.Count > 1);
-      OverviewsCtrl.BindDailySummaries(summary.DailySummaries);
-      OverviewsCtrl.BindProjectSummaries(summary.ProjectSummaries);
-
-      var targetConfig = DatabaseService.GetTargetHoursConfig(path);
-      AnalyticsCtrl.RenderData(summary.ProjectSummaries, summary.DailySummaries, targetConfig, fromDate, toDate);
     }
 
     private void UpdateSummaryLabels(PeriodSummary summary)

@@ -538,11 +538,12 @@ namespace ArbeitszeitBericht.Views
     }
 
     // Performance mode: hover scale and entrance grow, both quick one-shot transitions (not
-    // continuous), so both run at AnimationLevel >= Reduced and skip entirely at Off - same
-    // bucket as the sidebar slide, distinct from the title bar's continuous pulse which needs
-    // Full (see PERFORMANCE_SETTINGS_PLAN.md). Moved from declarative Grid.Triggers/
-    // Border.Triggers EventTriggers to these handlers (wired in AnalyticsControl.xaml) so the
-    // level can be checked before an animation ever starts.
+    // continuous), so both run at any AnimationLevel above the bottom (Off) stage and skip
+    // entirely at Off - same bucket as the sidebar slide, distinct from the title bar's
+    // continuous pulse which needs the top stage (see PERFORMANCE_SETTINGS_PLAN.md and
+    // Helpers/PerformanceStages.cs). Moved from declarative Grid.Triggers/Border.Triggers
+    // EventTriggers to these handlers (wired in AnalyticsControl.xaml) so the level can be
+    // checked before an animation ever starts.
     //
     // These animate the ScaleTransform directly via Freezable.BeginAnimation(), NOT a
     // Storyboard - a Storyboard targeting a bare Transform (not a FrameworkElement) via
@@ -554,7 +555,7 @@ namespace ArbeitszeitBericht.Views
     // (SidebarBorder.BeginAnimation(WidthProperty, anim)) - ScaleTransform, like any
     // Freezable/DependencyObject, supports it the same way, with no Storyboard/target
     // resolution involved at all.
-    private static bool AnimationsAllowed => App.AnimationLevel >= (int)PerformanceLevel.Reduced;
+    private static bool AnimationsAllowed => App.AnimationLevel > 0;
 
     private void LegendItem_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {

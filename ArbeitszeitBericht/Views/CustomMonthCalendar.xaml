@@ -19,8 +19,8 @@
             <!-- Month Navigation Header -->
             <DockPanel Grid.Row="0" Margin="0,0,0,10">
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                    <Button x:Name="ButtonPrevMonth" Content="&lt;" Width="32" Height="32" Click="ButtonPrevMonth_Click" FontWeight="Bold" Margin="0,0,4,0"/>
-                    <Button x:Name="ButtonNextMonth" Content="&gt;" Width="32" Height="32" Click="ButtonNextMonth_Click" FontWeight="Bold"/>
+                    <Button x:Name="ButtonPrevMonth" Content="&lt;" Width="32" Height="32" Click="ButtonPrevMonth_Click" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontWeight="Bold" Margin="0,0,4,0" Style="{StaticResource SecondaryButtonStyle}"/>
+                    <Button x:Name="ButtonNextMonth" Content="&gt;" Width="32" Height="32" Click="ButtonNextMonth_Click" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontWeight="Bold" Style="{StaticResource SecondaryButtonStyle}"/>
                 </StackPanel>
                 <Button Content="Heute" Style="{StaticResource SecondaryButtonStyle}" DockPanel.Dock="Right" Padding="10,4" Click="ButtonToday_Click"/>
                 <TextBlock x:Name="TextMonthYear" Text="August 2026" FontSize="16" FontWeight="Bold" 

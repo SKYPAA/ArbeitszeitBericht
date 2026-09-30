@@ -19,31 +19,37 @@ namespace ArbeitszeitBericht
         Amethyst
     }
 
-    // Performance mode: the three levels a slider-driven setting (shadows, animations) can
-    // sit at. Named here rather than using raw 0/1/2 everywhere, so a comparison like
-    // "ShadowLevel >= PerformanceLevel.Reduced" reads as intent instead of a magic number.
-    // The underlying storage is still a plain int (Settings.settings / the sliders' Value),
-    // so this enum is a convenience for C# call sites, not a new persisted type.
-    public enum PerformanceLevel
-    {
-        Off = 0,
-        Reduced = 1,
-        Full = 2
-    }
-
     public partial class App : Application
     {
         public static bool IsDarkMode { get; private set; } = false;
         public static AppThemeMode CurrentThemeMode { get; private set; } = AppThemeMode.System;
 
-        // Performance mode: two independent 3-level sliders (Off/Reduced/Full) plus one
-        // independent on/off toggle for the timeline gradient - see PERFORMANCE_SETTINGS_PLAN.md
-        // and the follow-up redesign that replaced the original plain on/off shadow and
-        // animation checkboxes with these graduated levels, applied app-wide (not just the
-        // day editor).
-        public static int ShadowLevel { get; private set; } = (int)PerformanceLevel.Full;
+        // Performance mode: two independent graduated sliders (Schatteneffekte, Animationen)
+        // plus one independent on/off toggle for the timeline gradient - see
+        // PERFORMANCE_SETTINGS_PLAN.md and the follow-up redesign that replaced the original
+        // plain on/off shadow and animation checkboxes with these graduated levels, applied
+        // app-wide (not just the day editor). Each slider's stage count/wording lives in
+        // Helpers/PerformanceStages.cs (currently three stages each: Aus/Reduziert/Voll) -
+        // that file is the only place to touch to add a stage.
+        public static int ShadowLevel { get; private set; } = MaxShadowLevel;
         public static bool TimelineGradientEnabled { get; private set; } = true;
-        public static int AnimationLevel { get; private set; } = (int)PerformanceLevel.Full;
+        public static int AnimationLevel { get; private set; } = MaxAnimationLevel;
+
+        // The top stage for each slider - i.e. what the slider's Maximum should be - read
+        // from Helpers.PerformanceStages so adding or removing a stage there is the only
+        // change needed; nothing here hardcodes a stage count. (The bottom stage/Minimum is
+        // always 0 for both sliders, so there's no matching MinShadowLevel/MinAnimationLevel.)
+        public static int MaxShadowLevel => Helpers.PerformanceStages.MaxValue(Helpers.PerformanceStages.Shadow);
+        public static int MaxAnimationLevel => Helpers.PerformanceStages.MaxValue(Helpers.PerformanceStages.Animation);
+
+        // Optional "Aktivitäts-Zeitleiste" (see KeystrokeActivityService / TextEditorControl):
+        // off by default - unlike the performance-mode settings above, this one starts a
+        // system-wide keyboard hook the moment it's turned on, so it must never be on without
+        // the user having explicitly opted in via Settings. Reuses PerformanceSettingsChanged
+        // to notify already-open editor tabs, even though it isn't a performance setting -
+        // that event already means exactly "an app-wide display setting changed, re-read it"
+        // to every subscriber (see TextEditorControl.OnPerformanceSettingsChanged).
+        public static bool ActivityTimelineEnabled { get; private set; } = false;
 
         // Fired whenever any performance-mode setting changes, so already-open views that
         // read these values once at construction time (not DynamicResource-backed, so they
@@ -95,16 +101,19 @@ namespace ArbeitszeitBericht
 
             // Load saved performance-mode settings (independent - see
             // PERFORMANCE_SETTINGS_PLAN.md). Applied together with the theme below.
-            ShadowLevel = ClampLevel(ArbeitszeitBericht.Properties.Settings.Default.ShadowLevel);
+            ShadowLevel = ClampShadowLevel(ArbeitszeitBericht.Properties.Settings.Default.ShadowLevel);
             TimelineGradientEnabled = ArbeitszeitBericht.Properties.Settings.Default.EnableTimelineGradient;
-            AnimationLevel = ClampLevel(ArbeitszeitBericht.Properties.Settings.Default.AnimationLevel);
+            AnimationLevel = ClampAnimationLevel(ArbeitszeitBericht.Properties.Settings.Default.AnimationLevel);
+
+            ActivityTimelineEnabled = ArbeitszeitBericht.Properties.Settings.Default.EnableActivityTimeline;
+            KeystrokeActivityService.SetEnabled(ActivityTimelineEnabled);
 
             // PerformanceState.Instance.ShowShadows/ShowShadowsFull drive every shared
             // Style/ControlTemplate shadow via DataTrigger (see PerformanceState.cs) - set
             // both before the first ApplyTheme() so the very first render already reflects
             // the saved setting.
-            PerformanceState.Instance.ShowShadows = ShadowLevel != (int)PerformanceLevel.Off;
-            PerformanceState.Instance.ShowShadowsFull = ShadowLevel == (int)PerformanceLevel.Full;
+            PerformanceState.Instance.ShowShadows = ShadowLevel > 0;
+            PerformanceState.Instance.ShowShadowsFull = ShadowLevel >= MaxShadowLevel;
 
             ApplyTheme();
 
@@ -140,7 +149,8 @@ namespace ArbeitszeitBericht
         // 0/1/2 in, clamped into that range - defends against a corrupted/out-of-range stored
         // setting (e.g. hand-edited user.config) rather than throwing or silently going
         // negative.
-        private static int ClampLevel(int level) => Math.Clamp(level, (int)PerformanceLevel.Off, (int)PerformanceLevel.Full);
+        private static int ClampShadowLevel(int level) => Helpers.PerformanceStages.Clamp(Helpers.PerformanceStages.Shadow, level);
+        private static int ClampAnimationLevel(int level) => Helpers.PerformanceStages.Clamp(Helpers.PerformanceStages.Animation, level);
 
         // Performance mode setters. Each persists and re-applies immediately (no restart),
         // matching the existing theme-picker UX, and fires PerformanceSettingsChanged so
@@ -150,7 +160,7 @@ namespace ArbeitszeitBericht
         // settings, not one master toggle").
         public static void SetShadowLevel(int level)
         {
-            ShadowLevel = ClampLevel(level);
+            ShadowLevel = ClampShadowLevel(level);
             ArbeitszeitBericht.Properties.Settings.Default.ShadowLevel = ShadowLevel;
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             // Drives every shared Style/ControlTemplate shadow app-wide via DataTrigger - see
@@ -159,8 +169,8 @@ namespace ArbeitszeitBericht
             // turned out not to reliably repaint shadowed elements that also use
             // CacheMode="BitmapCache" for render performance. ShowShadowsFull additionally
             // gates the handful of shadows kept Full-only (save/primary buttons, toasts).
-            PerformanceState.Instance.ShowShadows = ShadowLevel != (int)PerformanceLevel.Off;
-            PerformanceState.Instance.ShowShadowsFull = ShadowLevel == (int)PerformanceLevel.Full;
+            PerformanceState.Instance.ShowShadows = ShadowLevel > 0;
+            PerformanceState.Instance.ShowShadowsFull = ShadowLevel >= MaxShadowLevel;
             ApplyTheme();
             PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
@@ -174,9 +184,22 @@ namespace ArbeitszeitBericht
             PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
+        // Not itself a "performance" setting, but follows the exact same shape as the ones
+        // above: persist, apply live, notify. Turning this off also flushes/uninstalls the
+        // keyboard hook immediately (see KeystrokeActivityService.SetEnabled) rather than
+        // waiting for the next app start.
+        public static void SetActivityTimelineEnabled(bool enabled)
+        {
+            ActivityTimelineEnabled = enabled;
+            ArbeitszeitBericht.Properties.Settings.Default.EnableActivityTimeline = enabled;
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            KeystrokeActivityService.SetEnabled(enabled);
+            PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
+        }
+
         public static void SetAnimationLevel(int level)
         {
-            AnimationLevel = ClampLevel(level);
+            AnimationLevel = ClampAnimationLevel(level);
             ArbeitszeitBericht.Properties.Settings.Default.AnimationLevel = AnimationLevel;
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             ApplyTheme();
@@ -306,6 +329,7 @@ namespace ArbeitszeitBericht
 
         protected override void OnExit(ExitEventArgs e)
         {
+            KeystrokeActivityService.SetEnabled(false);
             Log.Information("Application Exited (WPF)");
             Log.CloseAndFlush();
             base.OnExit(e);
