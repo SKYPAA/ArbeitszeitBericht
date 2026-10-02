@@ -13,7 +13,7 @@
     </UserControl.RenderTransform>
 
     <Border x:Name="ToastCardBorder"
-            Background="{DynamicResource ControlBackgroundBrush}"
+            Background="{DynamicResource GlassSurfaceStrongBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
             CornerRadius="10"

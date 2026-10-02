@@ -200,7 +200,7 @@
                 </DataGrid>
 
                 <!-- Loading Spinner Overlay -->
-                <Grid x:Name="LoadingOverlay" Grid.Row="1" Background="{DynamicResource ControlBackgroundBrush}" Opacity="0.92" Visibility="Collapsed">
+                <Grid x:Name="LoadingOverlay" Grid.Row="1" Background="{DynamicResource GlassSurfaceStrongBrush}" Opacity="0.92" Visibility="Collapsed">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <!-- Circular animated spinner -->
                         <Viewbox Width="36" Height="36" Margin="0,0,0,12">
@@ -235,7 +235,7 @@
 
         <!-- Project Form Area: docked to the bottom, styled like the persistent Anwendungs-Log panel -->
         <Border Grid.Row="2"
-                Background="{DynamicResource ControlBackgroundBrush}"
+                Background="{DynamicResource GlassSurfaceBrush}"
                 BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,1,0,0">
             <Grid>

@@ -34,6 +34,10 @@ namespace ArbeitszeitBericht
         public static AppMaterialMode CurrentMaterialMode { get; private set; } = AppMaterialMode.Solid;
         public static BackdropKind CurrentBackdropKind { get; private set; } = BackdropKind.Acrylic;
 
+        // Opacity of the glass tint (0.30 - 0.95); GlassResourceBuilder clamps it up to the
+        // minimum that keeps text readable on any desktop content.
+        public static double GlassTintOpacity { get; private set; } = GlassResourceBuilder.DefaultOpacity;
+
         // The material the user picked is only honored when Windows can actually deliver it:
         // Windows 11 22H2+, "Transparenzeffekte" on, and no High Contrast theme. Otherwise the
         // saved preference stays untouched but the app renders Solid, so toggling the Windows
@@ -131,6 +135,30 @@ namespace ArbeitszeitBericht
             {
                 CurrentBackdropKind = backdrop;
             }
+            GlassTintOpacity = Math.Clamp(ArbeitszeitBericht.Properties.Settings.Default.GlassTintOpacity, 0.30, GlassResourceBuilder.MaxOpacity);
+
+#if DEBUG
+            // Debug builds only: override material/theme/opacity for this run without touching
+            // the saved user settings (used to check the app visually in each combination).
+            // AZB_MATERIAL=Glass|Solid, AZB_THEME=<AppThemeMode>, AZB_BACKDROP=Acrylic|Mica,
+            // AZB_OPACITY=0.30..0.95 (invariant culture).
+            if (Enum.TryParse<AppMaterialMode>(Environment.GetEnvironmentVariable("AZB_MATERIAL"), true, out var envMaterial))
+            {
+                CurrentMaterialMode = envMaterial;
+            }
+            if (Enum.TryParse<AppThemeMode>(Environment.GetEnvironmentVariable("AZB_THEME"), true, out var envTheme))
+            {
+                CurrentThemeMode = envTheme;
+            }
+            if (Enum.TryParse<BackdropKind>(Environment.GetEnvironmentVariable("AZB_BACKDROP"), true, out var envBackdrop))
+            {
+                CurrentBackdropKind = envBackdrop;
+            }
+            if (double.TryParse(Environment.GetEnvironmentVariable("AZB_OPACITY"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var envOpacity))
+            {
+                GlassTintOpacity = Math.Clamp(envOpacity, 0.30, GlassResourceBuilder.MaxOpacity);
+            }
+#endif
 
             // Load saved performance-mode settings (independent - see
             // PERFORMANCE_SETTINGS_PLAN.md). Applied together with the theme below.
@@ -189,6 +217,14 @@ namespace ArbeitszeitBericht
         {
             CurrentMaterialMode = mode;
             ArbeitszeitBericht.Properties.Settings.Default.MaterialMode = mode.ToString();
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            ApplyTheme();
+        }
+
+        public static void SetGlassTintOpacity(double opacity)
+        {
+            GlassTintOpacity = Math.Clamp(opacity, 0.30, GlassResourceBuilder.MaxOpacity);
+            ArbeitszeitBericht.Properties.Settings.Default.GlassTintOpacity = GlassTintOpacity;
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             ApplyTheme();
         }
@@ -320,7 +356,8 @@ namespace ArbeitszeitBericht
                 // Material layer on top of the theme: later dictionaries win, so in Glass mode
                 // this redefines the surface brushes as translucent versions of the same colors.
                 _lastGlassActive = IsGlassActive;
-                app.Resources.MergedDictionaries.Add(GlassResourceBuilder.Build(_lastGlassActive, isDark));
+                app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Glass/GlassStyles.xaml") });
+                app.Resources.MergedDictionaries.Add(GlassResourceBuilder.Build(_lastGlassActive, isDark, GlassTintOpacity));
 
                 // Backdrop/corners/dark-mode flag for every window that already exists (windows
                 // opened later apply it themselves, see the Loaded class handler in OnStartup).
@@ -340,6 +377,7 @@ namespace ArbeitszeitBericht
                 // MainWindow, CustomTitleBar, AnalyticsControl, TextEditorControl, and
                 // PERFORMANCE_SETTINGS_PLAN.md).
             }
+            Log.Information($"Material: {(IsGlassActive ? "Glass" : "Solid")} (gespeichert: {CurrentMaterialMode}, Backdrop = {CurrentBackdropKind}), Deckkraft = {GlassResourceBuilder.EffectiveOpacity:0.00} (Minimum {GlassResourceBuilder.MinimumOpacity:0.00})");
             Log.Information($"Farbschema angewendet: ThemeMode = {CurrentThemeMode}, IsDarkMode = {IsDarkMode}, ShadowLevel = {ShadowLevel}, TimelineGradientEnabled = {TimelineGradientEnabled}, AnimationLevel = {AnimationLevel}");
         }
 

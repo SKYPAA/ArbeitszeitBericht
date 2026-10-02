@@ -612,7 +612,12 @@ namespace ArbeitszeitBericht.Views
         // picker while Solid is active since it has no effect there.
         private void UpdateMaterialControls()
         {
-            ComboBoxBackdrop.IsEnabled = App.CurrentMaterialMode == AppMaterialMode.Glass;
+            bool glassSelected = App.CurrentMaterialMode == AppMaterialMode.Glass;
+            ComboBoxBackdrop.IsEnabled = glassSelected;
+            PanelGlassOpacity.Visibility = glassSelected ? Visibility.Visible : Visibility.Collapsed;
+
+            SliderGlassOpacity.Value = App.GlassTintOpacity;
+            UpdateGlassOpacityLabels();
 
             string? hint = null;
             if (App.CurrentMaterialMode == AppMaterialMode.Glass)
@@ -633,6 +638,41 @@ namespace ArbeitszeitBericht.Views
 
             TextMaterialHint.Text = hint ?? string.Empty;
             TextMaterialHint.Visibility = hint == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private System.Windows.Threading.DispatcherTimer? _glassOpacityTimer;
+
+        private void UpdateGlassOpacityLabels()
+        {
+            double minimum = Helpers.GlassResourceBuilder.MinimumOpacity;
+            double effective = Helpers.GlassResourceBuilder.Resolve(SliderGlassOpacity.Value, App.IsDarkMode);
+
+            TextGlassOpacityValue.Text = $"{Math.Round(effective * 100):0} %";
+            TextGlassOpacityHint.Text = effective <= minimum + 0.001
+                ? $"Mindestdeckkraft für gut lesbaren Text bei diesem Farbschema: {Math.Round(minimum * 100):0} %. Der Wert wird darauf angehoben."
+                : $"Niedriger = mehr Desktop scheint durch. Mindestdeckkraft für gut lesbaren Text bei diesem Farbschema: {Math.Round(minimum * 100):0} %.";
+        }
+
+        private void SliderGlassOpacity_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_isUpdatingSettingsUI || !IsLoaded) return;
+
+            UpdateGlassOpacityLabels();
+
+            // Re-applying the theme rebuilds the glass brushes for every window, so apply
+            // once the slider has settled instead of on every tick of a drag.
+            _glassOpacityTimer ??= new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            _glassOpacityTimer.Stop();
+            _glassOpacityTimer.Tick -= GlassOpacityTimer_Tick;
+            _glassOpacityTimer.Tick += GlassOpacityTimer_Tick;
+            _glassOpacityTimer.Start();
+        }
+
+        private void GlassOpacityTimer_Tick(object? sender, EventArgs e)
+        {
+            _glassOpacityTimer?.Stop();
+            App.SetGlassTintOpacity(SliderGlassOpacity.Value);
+            UpdateGlassOpacityLabels();
         }
 
         private void ComboBoxMaterial_SelectionChanged(object sender, SelectionChangedEventArgs e)

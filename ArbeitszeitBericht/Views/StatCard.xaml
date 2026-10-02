@@ -9,8 +9,8 @@
              MouseLeftButtonDown="UserControl_MouseLeftButtonDown"
              d:DesignHeight="80" d:DesignWidth="180">
     <Border x:Name="CardBorder"
-            Background="{DynamicResource ControlBackgroundBrush}" 
-            BorderBrush="{DynamicResource BorderBrush}" 
+            Background="{DynamicResource GlassSurfaceBrush}" 
+            BorderBrush="{DynamicResource GlassRimBrush}" 
             BorderThickness="1" 
             CornerRadius="8"
             Effect="{DynamicResource GroupBoxShadowEffect}">

@@ -192,7 +192,7 @@
                                    Placement="Bottom"
                                    PopupAnimation="Slide">
                                 <Border x:Name="dropDownBorder"
-                                        Background="{DynamicResource ControlBackgroundBrush}"
+                                        Background="{DynamicResource PopupBackgroundBrush}"
                                         BorderBrush="{DynamicResource BorderBrush}"
                                         BorderThickness="1"
                                         CornerRadius="4"
@@ -259,8 +259,8 @@
                 </Grid.Style>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- Leftward arrowhead, apex touching the bar (popup opens to its right) -->
-                    <Path Data="M 0 0 L 5 -5 L 5 5 Z" Fill="{DynamicResource ControlBackgroundBrush}" Stroke="{DynamicResource BorderBrush}" StrokeThickness="0.5" VerticalAlignment="Center" Margin="0,0,-1,0"/>
-                    <Border Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,6">
+                    <Path Data="M 0 0 L 5 -5 L 5 5 Z" Fill="{DynamicResource PopupBackgroundBrush}" Stroke="{DynamicResource BorderBrush}" StrokeThickness="0.5" VerticalAlignment="Center" Margin="0,0,-1,0"/>
+                    <Border Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,6">
                         <StackPanel Orientation="Vertical">
                             <TextBlock x:Name="TextActivityPopupKeyCount" Foreground="{DynamicResource TextBrush}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center"/>
                             <TextBlock x:Name="TextActivityPopupRate" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" HorizontalAlignment="Right" Margin="0,2,0,0"/>

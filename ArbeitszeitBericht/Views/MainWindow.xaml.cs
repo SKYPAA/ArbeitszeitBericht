@@ -589,7 +589,12 @@ namespace ArbeitszeitBericht.Views
       TriggerAutoRefresh();
 
       // Automatically add today's editor tab to sidebar (select tab if configured in settings)
-      bool selectToday = string.Equals(Properties.Settings.Default.StartupView, "TodayEditor", StringComparison.OrdinalIgnoreCase);
+      string startupView = Properties.Settings.Default.StartupView;
+#if DEBUG
+      // Debug builds only: AZB_STARTUP=TodayEditor overrides the saved startup view for this run.
+      startupView = Environment.GetEnvironmentVariable("AZB_STARTUP") ?? startupView;
+#endif
+      bool selectToday = string.Equals(startupView, "TodayEditor", StringComparison.OrdinalIgnoreCase);
       OpenOrSelectEditorTab(DateTime.Today, selectTab: selectToday);
     }
 

@@ -363,6 +363,22 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 | 6 | **Liquid shader** | `.fx`, compile script, `LiquidGlassEffect`, capability fallback, lens pills/thumbs | M |
 | 7 | **View pass + hardening** | §10.2, converter audit, accessibility rules, DPI/multi-monitor, RDP, perf measurement, AGENTS.md rewrite of the chrome section, version `1.9.0.0` verified | L |
 
+### Phase 2 results (2026-10-02)
+
+**Done:** full token set (`GlassSurface/Strong/Subtle`, `GlassRim`, `GlassSheen`, `GlassAccentSurface`, `PopupBackground`), `Resolve()` + computed contrast guard, `GlassTintOpacity` setting and slider, `GlassPanel` (+ `Themes/Glass/GlassStyles.xaml`), applied to the sidebar, dashboard header, stat cards, `CardBorderStyle` / `ViewFooterBar`, the two dashboard banners (`GlassPanel`), both loading overlays and the toast (strong tier), and all popups (`PopupBackgroundBrush`). Verified visually in Glass (Dark, Light) and Solid across Hauptübersicht, empty-day banner, Abwesenheiten, Projekte, Soll-Zeiten, Einstellungen (incl. slider at 35 % / 55 % / 90 %) and the day editor.
+
+**Measured backdrop (basis of the guard):** dark mode, pure white window behind -> Acrylic grey 146, black behind -> grey 53. Light mode, pure black behind -> grey 134, white behind -> grey 210.
+
+**Contrast floors per theme** (lowest tint opacity with 4.5:1 primary text in the worst case; the slider can never go below it): Light 10 %, Dark 31 %, Midnight 21 %, Emerald 31 %, Sunset 31 %, Crimson 29 %, Amethyst 29 %, Nord 49 %. At the 55 % default, worst-case secondary text is 2.8:1 (Light) to 6.6:1 (Amethyst), 3.2:1 for Dark/Emerald/Sunset.
+
+**Decisions made along the way:**
+- The strong tier is ~97 % opaque, not 92 %: at 92 % the content under a banner still ghosted through as muddy text.
+- Light themes get +12 % opacity at the same slider position (`LightThemeBoost`); without it light glass over a dark desktop looked dingy grey.
+- `GlassPanel` is used where a panel is a standalone surface (banners). Cards that are `Border`s with triggers or code-behind references (stat cards, sidebar, toast) use the tokens directly instead; they become `GlassPanel` islands in Phase 3.
+- Deliberately deferred to later phases: `DataGridColumnHeader` is still an opaque white strip in Light glass (Phase 5, DataGrid restyle), tabs/other control templates (Phase 5), the view header bars of Abwesenheiten/Projekte/Soll-Zeiten/Editor (Phase 3, they become floating).
+
+**Not verified:** toast notification in glass (no safe way to trigger one without writing to the database) - it uses `GlassSurfaceStrongBrush`, same as the banners.
+
 ### Verification checklist (each phase, `dotnet build` / `dotnet run` on this machine)
 
 - [ ] 9 themes × {Solid, Liquid Glass} × {Klassisch, Schwebend} × Glas-Effekte {Aus, Reduziert, Voll}

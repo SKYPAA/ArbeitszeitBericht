@@ -86,6 +86,9 @@
     <Setting Name="MaterialMode" Type="System.String" Scope="User">
       <Value Profile="(Default)">Solid</Value>
     </Setting>
+    <Setting Name="GlassTintOpacity" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">0.55</Value>
+    </Setting>
     <Setting Name="BackdropKind" Type="System.String" Scope="User">
       <Value Profile="(Default)">Acrylic</Value>
     </Setting>
