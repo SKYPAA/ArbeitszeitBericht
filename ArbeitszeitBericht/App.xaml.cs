@@ -44,7 +44,7 @@ namespace ArbeitszeitBericht
         public static AppLayoutMode CurrentLayoutMode { get; private set; } = AppLayoutMode.Classic;
         public static BackdropKind CurrentBackdropKind { get; private set; } = BackdropKind.Acrylic;
 
-        // Opacity of the glass tint (0.30 - 0.95); GlassResourceBuilder clamps it up to the
+        // Stored opacity of the glass tint (0 - 0.95; the Settings slider shows the effective value, which is this plus the light-theme boost); GlassResourceBuilder clamps it up to the
         // minimum that keeps text readable on any desktop content.
         public static double GlassTintOpacity { get; private set; } = GlassResourceBuilder.DefaultOpacity;
 
@@ -145,7 +145,7 @@ namespace ArbeitszeitBericht
             {
                 CurrentBackdropKind = backdrop;
             }
-            GlassTintOpacity = Math.Clamp(ArbeitszeitBericht.Properties.Settings.Default.GlassTintOpacity, 0.30, GlassResourceBuilder.MaxOpacity);
+            GlassTintOpacity = Math.Clamp(ArbeitszeitBericht.Properties.Settings.Default.GlassTintOpacity, 0.0, GlassResourceBuilder.MaxOpacity);
             if (Enum.TryParse<AppLayoutMode>(ArbeitszeitBericht.Properties.Settings.Default.LayoutMode, true, out var layout))
             {
                 CurrentLayoutMode = layout;
@@ -155,7 +155,7 @@ namespace ArbeitszeitBericht
             // Debug builds only: override material/theme/opacity for this run without touching
             // the saved user settings (used to check the app visually in each combination).
             // AZB_MATERIAL=Glass|Solid, AZB_THEME=<AppThemeMode>, AZB_BACKDROP=Acrylic|Mica,
-            // AZB_OPACITY=0.30..0.95 (invariant culture), AZB_LAYOUT=Classic|Floating.
+            // AZB_OPACITY=0..0.95 (invariant culture), AZB_LAYOUT=Classic|Floating.
             if (Enum.TryParse<AppMaterialMode>(Environment.GetEnvironmentVariable("AZB_MATERIAL"), true, out var envMaterial))
             {
                 CurrentMaterialMode = envMaterial;
@@ -174,7 +174,7 @@ namespace ArbeitszeitBericht
             }
             if (double.TryParse(Environment.GetEnvironmentVariable("AZB_OPACITY"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var envOpacity))
             {
-                GlassTintOpacity = Math.Clamp(envOpacity, 0.30, GlassResourceBuilder.MaxOpacity);
+                GlassTintOpacity = Math.Clamp(envOpacity, 0.0, GlassResourceBuilder.MaxOpacity);
             }
 #endif
 
@@ -252,7 +252,7 @@ namespace ArbeitszeitBericht
 
         public static void SetGlassTintOpacity(double opacity)
         {
-            GlassTintOpacity = Math.Clamp(opacity, 0.30, GlassResourceBuilder.MaxOpacity);
+            GlassTintOpacity = Math.Clamp(opacity, 0.0, GlassResourceBuilder.MaxOpacity);
             ArbeitszeitBericht.Properties.Settings.Default.GlassTintOpacity = GlassTintOpacity;
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             ApplyTheme();

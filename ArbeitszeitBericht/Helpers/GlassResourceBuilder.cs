@@ -57,8 +57,13 @@ namespace ArbeitszeitBericht.Helpers
         public static double Resolve(double requestedOpacity, bool isDark)
         {
             double requested = double.IsNaN(requestedOpacity) ? DefaultOpacity : requestedOpacity;
-            return Math.Clamp(requested + (isDark ? 0 : LightThemeBoost), MinimumOpacity, MaxOpacity);
+            return Math.Clamp(requested + ThemeBoost(isDark), MinimumOpacity, MaxOpacity);
         }
+
+        // What Resolve adds on top of the stored value for the given theme kind. The Settings
+        // slider shows the resolved ("effective") opacity, so it subtracts this again to get the
+        // value to store.
+        public static double ThemeBoost(bool isDark) => isDark ? 0 : LightThemeBoost;
 
         // floating: the layout is "Schwebend" (rounded islands) rather than "Klassisch" (docked
         // bars). The layout geometry itself lives in Themes/Layout/*.xaml; only the brushes and

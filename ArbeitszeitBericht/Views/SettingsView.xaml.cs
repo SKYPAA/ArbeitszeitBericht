@@ -617,7 +617,14 @@ namespace ArbeitszeitBericht.Views
             ComboBoxBackdrop.IsEnabled = glassSelected;
             PanelGlassOpacity.Visibility = glassSelected ? Visibility.Visible : Visibility.Collapsed;
 
-            SliderGlassOpacity.Value = App.GlassTintOpacity;
+            // The slider shows the opacity that is actually used, and its range starts at the
+            // active theme's contrast-guard minimum. That way the thumb position always equals
+            // the percentage shown, and there is no dead zone at the left end where moving the
+            // thumb would change nothing (a stored value below the minimum is raised to it).
+            // The stored setting is the effective value minus the light-theme boost.
+            SliderGlassOpacity.Minimum = Helpers.GlassResourceBuilder.MinimumOpacity;
+            SliderGlassOpacity.Maximum = Helpers.GlassResourceBuilder.MaxOpacity;
+            SliderGlassOpacity.Value = Helpers.GlassResourceBuilder.Resolve(App.GlassTintOpacity, App.IsDarkMode);
             UpdateGlassOpacityLabels();
 
             string? hint = null;
@@ -646,12 +653,9 @@ namespace ArbeitszeitBericht.Views
         private void UpdateGlassOpacityLabels()
         {
             double minimum = Helpers.GlassResourceBuilder.MinimumOpacity;
-            double effective = Helpers.GlassResourceBuilder.Resolve(SliderGlassOpacity.Value, App.IsDarkMode);
 
-            TextGlassOpacityValue.Text = $"{Math.Round(effective * 100):0} %";
-            TextGlassOpacityHint.Text = effective <= minimum + 0.001
-                ? $"Mindestdeckkraft für gut lesbaren Text bei diesem Farbschema: {Math.Round(minimum * 100):0} %. Der Wert wird darauf angehoben."
-                : $"Niedriger = mehr Desktop scheint durch. Mindestdeckkraft für gut lesbaren Text bei diesem Farbschema: {Math.Round(minimum * 100):0} %.";
+            TextGlassOpacityValue.Text = $"{Math.Round(SliderGlassOpacity.Value * 100):0} %";
+            TextGlassOpacityHint.Text = $"Niedriger = mehr Desktop scheint durch. Der Regler beginnt bei {Math.Round(minimum * 100):0} %: darunter wäre Text bei diesem Farbschema auf hellem Hintergrund nicht mehr gut lesbar.";
         }
 
         private void SliderGlassOpacity_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -672,7 +676,8 @@ namespace ArbeitszeitBericht.Views
         private void GlassOpacityTimer_Tick(object? sender, EventArgs e)
         {
             _glassOpacityTimer?.Stop();
-            App.SetGlassTintOpacity(SliderGlassOpacity.Value);
+            // The slider holds the effective opacity; store it without the light-theme boost.
+            App.SetGlassTintOpacity(SliderGlassOpacity.Value - Helpers.GlassResourceBuilder.ThemeBoost(App.IsDarkMode));
             UpdateGlassOpacityLabels();
         }
 

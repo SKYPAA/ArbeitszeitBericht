@@ -366,6 +366,7 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 **Decisions made along the way:**
 - The strong tier is ~97 % opaque, not 92 %: at 92 % the content under a banner still ghosted through as muddy text.
 - Light themes get +12 % opacity at the same slider position (`LightThemeBoost`); without it light glass over a dark desktop looked dingy grey.
+- **Follow-up fix to the opacity slider:** it inherited `ModernHorizontalSliderStyle` (snaps to ticks every 0.5), so dragging stuck at 31 % / 81 %; and it had dead zones (below a theme's contrast minimum, and above 83 % in light themes) plus a thumb/label mismatch from the boost. Now continuous (`IsSnapToTickEnabled="False"`), and the slider shows the effective opacity with the theme minimum as its left end. Verified mechanically (a plain WPF `Slider` fed synthetic `DragDelta` events: snap on = stuck at 0.31/0.81, snap off = proportional movement) and with one real mouse drag on the fixed build (63 % at mid-track).
 - `GlassPanel` is used where a panel is a standalone surface (banners). Cards that are `Border`s with triggers or code-behind references (stat cards, sidebar, toast) use the tokens directly instead; they become `GlassPanel` islands in Phase 3.
 - Deliberately deferred to later phases: `DataGridColumnHeader` is still an opaque white strip in Light glass (Phase 5, DataGrid restyle), tabs/other control templates (Phase 5), the view header bars of Abwesenheiten/Projekte/Soll-Zeiten/Editor (Phase 3, they become floating).
 
