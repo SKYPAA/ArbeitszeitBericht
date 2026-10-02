@@ -19,6 +19,15 @@ namespace ArbeitszeitBericht
         Amethyst
     }
 
+    public enum AppLayoutMode
+    {
+        // Sidebar, view headers/footers and the log panel docked flush to the window edges,
+        // separated by hairlines (the layout the app has always had).
+        Classic,
+        // The same elements as rounded islands with a gap around them, a rim and a soft shadow.
+        Floating
+    }
+
     public enum AppMaterialMode
     {
         // Opaque surfaces, exactly the classic look.
@@ -32,6 +41,7 @@ namespace ArbeitszeitBericht
         public static bool IsDarkMode { get; private set; } = false;
         public static AppThemeMode CurrentThemeMode { get; private set; } = AppThemeMode.System;
         public static AppMaterialMode CurrentMaterialMode { get; private set; } = AppMaterialMode.Solid;
+        public static AppLayoutMode CurrentLayoutMode { get; private set; } = AppLayoutMode.Classic;
         public static BackdropKind CurrentBackdropKind { get; private set; } = BackdropKind.Acrylic;
 
         // Opacity of the glass tint (0.30 - 0.95); GlassResourceBuilder clamps it up to the
@@ -136,12 +146,16 @@ namespace ArbeitszeitBericht
                 CurrentBackdropKind = backdrop;
             }
             GlassTintOpacity = Math.Clamp(ArbeitszeitBericht.Properties.Settings.Default.GlassTintOpacity, 0.30, GlassResourceBuilder.MaxOpacity);
+            if (Enum.TryParse<AppLayoutMode>(ArbeitszeitBericht.Properties.Settings.Default.LayoutMode, true, out var layout))
+            {
+                CurrentLayoutMode = layout;
+            }
 
 #if DEBUG
             // Debug builds only: override material/theme/opacity for this run without touching
             // the saved user settings (used to check the app visually in each combination).
             // AZB_MATERIAL=Glass|Solid, AZB_THEME=<AppThemeMode>, AZB_BACKDROP=Acrylic|Mica,
-            // AZB_OPACITY=0.30..0.95 (invariant culture).
+            // AZB_OPACITY=0.30..0.95 (invariant culture), AZB_LAYOUT=Classic|Floating.
             if (Enum.TryParse<AppMaterialMode>(Environment.GetEnvironmentVariable("AZB_MATERIAL"), true, out var envMaterial))
             {
                 CurrentMaterialMode = envMaterial;
@@ -153,6 +167,10 @@ namespace ArbeitszeitBericht
             if (Enum.TryParse<BackdropKind>(Environment.GetEnvironmentVariable("AZB_BACKDROP"), true, out var envBackdrop))
             {
                 CurrentBackdropKind = envBackdrop;
+            }
+            if (Enum.TryParse<AppLayoutMode>(Environment.GetEnvironmentVariable("AZB_LAYOUT"), true, out var envLayout))
+            {
+                CurrentLayoutMode = envLayout;
             }
             if (double.TryParse(Environment.GetEnvironmentVariable("AZB_OPACITY"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var envOpacity))
             {
@@ -219,6 +237,17 @@ namespace ArbeitszeitBericht
             ArbeitszeitBericht.Properties.Settings.Default.MaterialMode = mode.ToString();
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             ApplyTheme();
+        }
+
+        public static void SetLayoutMode(AppLayoutMode mode)
+        {
+            CurrentLayoutMode = mode;
+            ArbeitszeitBericht.Properties.Settings.Default.LayoutMode = mode.ToString();
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            ApplyTheme();
+            // The layout changes values that are read in code rather than through DynamicResource
+            // (the sidebar's expanded/collapsed width), so tell open views to re-read them.
+            PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
         public static void SetGlassTintOpacity(double opacity)
@@ -357,7 +386,16 @@ namespace ArbeitszeitBericht
                 // this redefines the surface brushes as translucent versions of the same colors.
                 _lastGlassActive = IsGlassActive;
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Glass/GlassStyles.xaml") });
-                app.Resources.MergedDictionaries.Add(GlassResourceBuilder.Build(_lastGlassActive, isDark, GlassTintOpacity));
+
+                // Layout geometry (docked "Klassisch" or floating "Schwebend" islands). Shared
+                // styles read it through DynamicResource, so this re-lays out every open window.
+                bool floating = CurrentLayoutMode == AppLayoutMode.Floating;
+                string layoutXamlPath = floating
+                    ? "pack://application:,,,/Themes/Layout/Floating.xaml"
+                    : "pack://application:,,,/Themes/Layout/Classic.xaml";
+                app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(layoutXamlPath) });
+
+                app.Resources.MergedDictionaries.Add(GlassResourceBuilder.Build(_lastGlassActive, isDark, GlassTintOpacity, floating));
 
                 // Backdrop/corners/dark-mode flag for every window that already exists (windows
                 // opened later apply it themselves, see the Loaded class handler in OnStartup).
@@ -377,7 +415,7 @@ namespace ArbeitszeitBericht
                 // MainWindow, CustomTitleBar, AnalyticsControl, TextEditorControl, and
                 // PERFORMANCE_SETTINGS_PLAN.md).
             }
-            Log.Information($"Material: {(IsGlassActive ? "Glass" : "Solid")} (gespeichert: {CurrentMaterialMode}, Backdrop = {CurrentBackdropKind}), Deckkraft = {GlassResourceBuilder.EffectiveOpacity:0.00} (Minimum {GlassResourceBuilder.MinimumOpacity:0.00})");
+            Log.Information($"Material: {(IsGlassActive ? "Glass" : "Solid")} (gespeichert: {CurrentMaterialMode}, Backdrop = {CurrentBackdropKind}), Layout = {CurrentLayoutMode}, Deckkraft = {GlassResourceBuilder.EffectiveOpacity:0.00} (Minimum {GlassResourceBuilder.MinimumOpacity:0.00})");
             Log.Information($"Farbschema angewendet: ThemeMode = {CurrentThemeMode}, IsDarkMode = {IsDarkMode}, ShadowLevel = {ShadowLevel}, TimelineGradientEnabled = {TimelineGradientEnabled}, AnimationLevel = {AnimationLevel}");
         }
 

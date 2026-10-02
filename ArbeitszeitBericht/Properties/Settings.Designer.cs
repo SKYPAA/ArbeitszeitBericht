@@ -348,6 +348,18 @@ namespace ArbeitszeitBericht.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Classic")]
+        public string LayoutMode {
+            get {
+                return ((string)(this["LayoutMode"]));
+            }
+            set {
+                this["LayoutMode"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("0.55")]
         public double GlassTintOpacity {
             get {

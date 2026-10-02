@@ -252,6 +252,7 @@ namespace ArbeitszeitBericht.Views
 
                 SelectComboItemByTag(ComboBoxMaterial, App.CurrentMaterialMode.ToString());
                 SelectComboItemByTag(ComboBoxBackdrop, App.CurrentBackdropKind.ToString());
+                SelectComboItemByTag(ComboBoxLayout, App.CurrentLayoutMode.ToString());
                 UpdateMaterialControls();
 
                 // Sync log visibility checkbox
@@ -684,6 +685,19 @@ namespace ArbeitszeitBericht.Views
                 Enum.TryParse<AppMaterialMode>(tag, true, out var mode))
             {
                 App.SetMaterialMode(mode);
+                UpdateSettingsUI();
+            }
+        }
+
+        private void ComboBoxLayout_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+
+            if (ComboBoxLayout.SelectedItem is ComboBoxItem item &&
+                item.Tag is string tag &&
+                Enum.TryParse<AppLayoutMode>(tag, true, out var mode))
+            {
+                App.SetLayoutMode(mode);
                 UpdateSettingsUI();
             }
         }

@@ -60,7 +60,10 @@ namespace ArbeitszeitBericht.Helpers
             return Math.Clamp(requested + (isDark ? 0 : LightThemeBoost), MinimumOpacity, MaxOpacity);
         }
 
-        public static ResourceDictionary Build(bool glass, bool isDark, double requestedOpacity)
+        // floating: the layout is "Schwebend" (rounded islands) rather than "Klassisch" (docked
+        // bars). The layout geometry itself lives in Themes/Layout/*.xaml; only the brushes and
+        // the shadow that depend on the theme colors and the material are built here.
+        public static ResourceDictionary Build(bool glass, bool isDark, double requestedOpacity, bool floating)
         {
             var app = Application.Current;
             Color window = GetColor(app, "WindowBackgroundColor", Colors.Black);
@@ -94,6 +97,12 @@ namespace ArbeitszeitBericht.Helpers
                 dict["GlassRimBrush"] = Frozen(GetColor(app, "BorderColor", Colors.Gray));
                 dict["GlassSheenBrush"] = Frozen(Colors.Transparent);
                 dict["GlassAccentSurfaceBrush"] = Frozen(primary);
+
+                AddLayoutTokens(dict, floating, isDark, glass: false,
+                    rim: (Brush)dict["GlassRimBrush"],
+                    hairline: Frozen(GetColor(app, "BorderColor", Colors.Gray)),
+                    windowBrush: Frozen(window),
+                    surface: (Brush)dict["GlassSurfaceBrush"]);
                 return dict;
             }
 
@@ -144,7 +153,30 @@ namespace ArbeitszeitBericht.Helpers
             dict["GroupBoxShadowEffect"] = FrozenShadow(blur: 24, depth: 4, opacity: isDark ? 0.28 : 0.14);
             dict["InputShadowEffect"] = FrozenShadow(blur: 10, depth: 2, opacity: isDark ? 0.24 : 0.10);
 
+            AddLayoutTokens(dict, floating, isDark, glass: true,
+                rim: (Brush)dict["GlassRimBrush"],
+                hairline: (Brush)dict["BorderBrush"],
+                windowBrush: (Brush)dict["WindowBackgroundBrush"],
+                surface: (Brush)dict["GlassSurfaceBrush"]);
             return dict;
+        }
+
+        // The tokens that differ between the two layouts (see Themes/Layout/*.xaml for the
+        // geometry). Klassisch: hairline separators, no shadows, the log panel in the window
+        // color. Schwebend: every island gets the specular rim and a soft shadow, the log panel
+        // becomes a surface like the other islands, and the splitter handle loses its bar.
+        private static void AddLayoutTokens(ResourceDictionary dict, bool floating, bool isDark, bool glass,
+            Brush rim, Brush hairline, Brush windowBrush, Brush surface)
+        {
+            dict["IslandBorderBrush"] = floating ? rim : hairline;
+            dict["LogBackgroundBrush"] = floating ? surface : windowBrush;
+            dict["SplitterBackgroundBrush"] = floating ? Frozen(Colors.Transparent) : hairline;
+
+            // null (no Effect at all) in the docked layout; DynamicResource resolves a null
+            // resource value to a null property value.
+            dict["IslandShadowEffect"] = floating
+                ? FrozenShadow(blur: 26, depth: 5, opacity: glass ? (isDark ? 0.30 : 0.15) : (isDark ? 0.40 : 0.16))
+                : null;
         }
 
         // --- contrast math (WCAG 2 relative luminance) -------------------------------------

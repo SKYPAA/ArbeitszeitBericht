@@ -9,8 +9,20 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisConverter"/>
     </UserControl.Resources>
     
-    <Border Background="{DynamicResource ControlBackgroundBrush}"
-            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+    <!-- The strip behind the title is its own layer so that the layout can fade it out: in the
+         Klassisch layout it is a docked bar with a hairline underneath, in the Schwebend layout
+         (TitleBarBackgroundOpacity = 0) the title and caption buttons sit directly on the canvas.
+         The content layer's Padding reserves the same space the hairline occupies, so the bar's
+         height (and everything below it) is exactly what it was when the hairline was a real
+         Border. -->
+    <Grid>
+        <Border Background="{DynamicResource ControlBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="{DynamicResource TitleBarBorderThickness}"
+                Opacity="{DynamicResource TitleBarBackgroundOpacity}"
+                IsHitTestVisible="False"/>
+
+        <Border Background="Transparent" Padding="{DynamicResource TitleBarBorderThickness}">
         <Grid>
             <!-- Bind Title to parent Window's Title and show indicators -->
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0">
@@ -42,5 +54,6 @@
                 </Button>
             </StackPanel>
         </Grid>
-    </Border>
+        </Border>
+    </Grid>
 </UserControl>

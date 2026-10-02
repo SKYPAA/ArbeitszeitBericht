@@ -500,22 +500,54 @@
                 </Setter>
             </Style>
 
+            <!-- Unified top header bar of a view (dashboard toolbar, Abwesenheiten, Projekte,
+                 Soll-Zeiten, editor, ...). Pin it as the first, Auto-height row of the view's
+                 root Grid. Its look comes from the layout geometry (Themes/Layout/*.xaml): in
+                 the Klassisch layout it is a docked strip with a hairline underneath, in the
+                 Schwebend layout a rounded island with a gap, a rim and a shadow. Set only
+                 Padding (and content) on the element itself - any local Background, border,
+                 CornerRadius or Margin would defeat the layout switch. -->
+            <Style x:Key="ViewHeaderBar" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource GlassSurfaceBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource IslandBorderBrush}"/>
+                <Setter Property="BorderThickness" Value="{DynamicResource HeaderBarBorderThickness}"/>
+                <Setter Property="CornerRadius" Value="{DynamicResource IslandCornerRadius}"/>
+                <Setter Property="Margin" Value="{DynamicResource HeaderBarMargin}"/>
+                <Setter Property="Effect" Value="{DynamicResource IslandShadowEffect}"/>
+                <Style.Triggers>
+                    <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                    <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                        <Setter Property="Effect" Value="{x:Null}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
             <!-- Unified bottom action/footer bar used by views with a primary Save action
                  (ProjectManagementView, TargetHoursView, TextEditorControl, ...).
                  Always pin this as the last, Auto-height row of the view's root Grid so it
-                 stays fixed at the bottom instead of scrolling away with the content. -->
+                 stays fixed at the bottom instead of scrolling away with the content.
+                 Like ViewHeaderBar, its geometry follows the active layout. -->
             <Style x:Key="ViewFooterBar" TargetType="Border">
                 <Setter Property="Background" Value="{DynamicResource GlassSurfaceBrush}"/>
-                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-                <Setter Property="BorderThickness" Value="0,1,0,0"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource IslandBorderBrush}"/>
+                <Setter Property="BorderThickness" Value="{DynamicResource FooterBarBorderThickness}"/>
+                <Setter Property="CornerRadius" Value="{DynamicResource IslandCornerRadius}"/>
+                <Setter Property="Margin" Value="{DynamicResource FooterBarMargin}"/>
+                <Setter Property="Effect" Value="{DynamicResource IslandShadowEffect}"/>
                 <Setter Property="Padding" Value="20,10"/>
+                <Style.Triggers>
+                    <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                    <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                        <Setter Property="Effect" Value="{x:Null}"/>
+                    </DataTrigger>
+                </Style.Triggers>
             </Style>
 
             <Style x:Key="CardBorderStyle" TargetType="Border">
                 <Setter Property="Background" Value="{DynamicResource GlassSurfaceBrush}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource GlassRimBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="CornerRadius" Value="8"/>
+                <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
             </Style>
 
             <Style x:Key="CardBorderShadowStyle" TargetType="Border" BasedOn="{StaticResource CardBorderStyle}">

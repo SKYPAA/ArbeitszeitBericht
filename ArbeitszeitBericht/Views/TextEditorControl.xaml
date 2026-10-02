@@ -271,7 +271,7 @@
         </Popup>
 
         <!-- Menu / Action Bar -->
-        <Border Grid.Row="0" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="15,8">
+        <Border Grid.Row="0" Padding="15,8" Style="{StaticResource ViewHeaderBar}">
             <DockPanel LastChildFill="False">
                 <Button DockPanel.Dock="Left" Content="Speichern (Ctrl+S)" Style="{StaticResource PrimaryButton}" Padding="12,6" FontWeight="SemiBold" Click="ButtonSave_Click" Margin="0,0,10,0"/>
                 <Button DockPanel.Dock="Left" Content="+ Eintrag hinzufügen" Style="{StaticResource AddEntryButtonStyle}" Padding="12,6" Click="AddEntryButton_Click" Margin="0,0,10,0"/>
@@ -304,7 +304,7 @@
         </Border>
 
         <!-- Timeline Section -->
-        <Grid Grid.Row="2" Margin="0,5">
+        <Grid Grid.Row="2" Margin="{DynamicResource EditorContentMargin}">
             <!-- UI virtualization: without this, EVERY row's full visual tree (TextBox,
                  editable ComboBox with its own popup/template, node, two gradient segments,
                  duration badge, insert/delete buttons - a lot per row) is measured, arranged
@@ -652,8 +652,8 @@
         </Grid>
 
         <!-- Status Bar -->
-        <Border Grid.Row="3" Background="{DynamicResource ControlBackgroundBrush}" 
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Height="28">
+        <Border Grid.Row="3" Height="28" Padding="0" Style="{StaticResource ViewFooterBar}"
+                CornerRadius="{DynamicResource StatusBarCornerRadius}">
             <Grid Margin="15,0">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- Saved Badge -->

@@ -31,8 +31,24 @@
 
         To restyle every Save/Delete button in the app, edit only this file.
     -->
-    <Border Style="{StaticResource ViewFooterBar}"
-            CornerRadius="{Binding CornerRadius, ElementName=self}">
+    <Border>
+        <Border.Style>
+            <!-- Geometry follows the active layout (see ViewFooterBar). IsEmbedded is for a bar
+                 that sits inside another island (the project form area): flat and transparent,
+                 with just a hairline above it, instead of a second floating capsule. -->
+            <Style TargetType="Border" BasedOn="{StaticResource ViewFooterBar}">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsEmbedded, ElementName=self}" Value="True">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+                        <Setter Property="CornerRadius" Value="0"/>
+                        <Setter Property="Margin" Value="0"/>
+                        <Setter Property="Effect" Value="{x:Null}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>

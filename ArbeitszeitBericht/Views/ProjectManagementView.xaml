@@ -16,7 +16,7 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <Border Grid.Row="0" Padding="20,10" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+        <Border Grid.Row="0" Padding="20,10" Style="{StaticResource ViewHeaderBar}">
             <StackPanel>
                 <TextBlock Text="Projekte verwalten" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
                 <TextBlock Text="Verwalten Sie Ihre Projekte, bearbeiten Sie TFS-IDs oder führen Sie bestehende Projekte zusammen." 
@@ -234,10 +234,7 @@
         </Grid>
 
         <!-- Project Form Area: docked to the bottom, styled like the persistent Anwendungs-Log panel -->
-        <Border Grid.Row="2"
-                Background="{DynamicResource GlassSurfaceBrush}"
-                BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="0,1,0,0">
+        <Border Grid.Row="2" Padding="0" Style="{StaticResource ViewFooterBar}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -281,7 +278,7 @@
                     <TextBox x:Name="TextBoxTfsId" Grid.Row="1" Grid.Column="1" Margin="0,0,0,0" VerticalAlignment="Center" Padding="6,4"/>
                 </Grid>
 
-                <local:SaveActionBar x:Name="ProjectSaveBar" Grid.Row="2"
+                <local:SaveActionBar x:Name="ProjectSaveBar" Grid.Row="2" IsEmbedded="True"
                                       SaveButtonText="Speichern" SaveClick="ButtonSave_Click"
                                       DeleteButtonText="Löschen" IsDeleteVisible="False" DeleteClick="ButtonDelete_Click">
                     <local:SaveActionBar.ExtraContent>

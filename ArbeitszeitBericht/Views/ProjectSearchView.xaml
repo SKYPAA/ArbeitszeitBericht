@@ -18,7 +18,7 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <Border Grid.Row="0" Padding="20,15,20,12" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+        <Border Grid.Row="0" Padding="20,15,20,12" Style="{StaticResource ViewHeaderBar}">
             <StackPanel>
                 <TextBlock x:Name="TextHeading" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
                 <TextBlock x:Name="TextSubtitle" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
@@ -26,7 +26,7 @@
         </Border>
 
         <!-- Content Area -->
-        <Grid Grid.Row="1" Margin="20,15,20,15">
+        <Grid Grid.Row="1" Margin="{DynamicResource SearchViewContentMargin}">
             <Border Style="{StaticResource CardBorderShadowStyle}" Padding="15">
                 <Grid>
                     <DataGrid x:Name="DataGridResults"

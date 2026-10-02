@@ -37,8 +37,8 @@ namespace ArbeitszeitBericht.Views
         public static readonly DependencyProperty CenterContentProperty =
             DependencyProperty.Register(nameof(CenterContent), typeof(object), typeof(SaveActionBar), new PropertyMetadata(null));
 
-        public static readonly DependencyProperty CornerRadiusProperty =
-            DependencyProperty.Register(nameof(CornerRadius), typeof(CornerRadius), typeof(SaveActionBar), new PropertyMetadata(new CornerRadius(0)));
+        public static readonly DependencyProperty IsEmbeddedProperty =
+            DependencyProperty.Register(nameof(IsEmbedded), typeof(bool), typeof(SaveActionBar), new PropertyMetadata(false));
 
         public static readonly RoutedEvent SaveClickEvent =
             EventManager.RegisterRoutedEvent(nameof(SaveClick), RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(SaveActionBar));
@@ -119,10 +119,11 @@ namespace ArbeitszeitBericht.Views
             set => SetValue(CenterContentProperty, value);
         }
 
-        public CornerRadius CornerRadius
+        /// <summary>True when the bar sits inside another island (e.g. the project form area): it is then drawn flat and transparent with a hairline above instead of as its own footer capsule.</summary>
+        public bool IsEmbedded
         {
-            get => (CornerRadius)GetValue(CornerRadiusProperty);
-            set => SetValue(CornerRadiusProperty, value);
+            get => (bool)GetValue(IsEmbeddedProperty);
+            set => SetValue(IsEmbeddedProperty, value);
         }
 
         public SaveActionBar()

@@ -16,7 +16,7 @@
             Background="{DynamicResource GlassSurfaceStrongBrush}"
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1"
-            CornerRadius="10"
+            CornerRadius="{DynamicResource ToastCornerRadius}"
             Padding="12,9,12,9"
             MinWidth="260"
             MaxWidth="520"

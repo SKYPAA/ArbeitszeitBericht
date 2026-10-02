@@ -12,7 +12,7 @@
             Background="{DynamicResource GlassSurfaceBrush}" 
             BorderBrush="{DynamicResource GlassRimBrush}" 
             BorderThickness="1" 
-            CornerRadius="8"
+            CornerRadius="{DynamicResource CardCornerRadius}"
             Effect="{DynamicResource GroupBoxShadowEffect}">
         <Border.Style>
             <Style TargetType="Border">
@@ -41,7 +41,8 @@
             </Grid.ColumnDefinitions>
             <!-- Accent color bar -->
             <Border Grid.Column="0" Width="4" Background="{Binding AccentBrush, ElementName=self}" 
-                    CornerRadius="4,0,0,4" HorizontalAlignment="Left"/>
+                    Margin="{DynamicResource StatCardAccentMargin}"
+                    CornerRadius="{DynamicResource StatCardAccentCornerRadius}" HorizontalAlignment="Left"/>
             
             <StackPanel Grid.Column="1" Margin="12,10,12,10" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">

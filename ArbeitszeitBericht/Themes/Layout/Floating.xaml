@@ -1,0 +1,57 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Layout geometry, "Schwebend": the sidebar, the view headers/footers and the log panel are
+         rounded "islands" with a gap around them, a rim and a soft shadow, floating over the
+         window canvas. Same key set as Classic.xaml (add/remove keys in both files). Works with
+         both materials: in Solid the islands are opaque, in Glass they are translucent.
+
+         Header and footer bars still sit in their own row of the view (they do not overlay
+         scrolling content yet - that comes with the live-blur phase, see LIQUID_GLASS_PLAN.md). -->
+
+    <!-- Shell: everything shares one 15 px rhythm - the window edge, the sidebar island, the
+         header/footer capsules and the views' own 15 px content margin all line up on it. The
+         content panel itself has no margin (the capsules and the views bring their own); the
+         top edge is only 2 px because the (transparent) title bar already provides the space. -->
+    <Thickness x:Key="ShellSidebarMargin">15,2,0,15</Thickness>
+    <Thickness x:Key="ShellContentMargin">0,2,0,0</Thickness>
+    <Thickness x:Key="SidebarContentMargin">6</Thickness>
+    <sys:Double x:Key="SidebarExpandedWidth">190</sys:Double>
+    <!-- 6 px wider than Klassisch: the rim and the larger content margin eat into the inner width,
+         and the collapsed rail still has to fit the stacked date and its close button -->
+    <sys:Double x:Key="SidebarCollapsedWidth">48</sys:Double>
+
+    <CornerRadius x:Key="IslandCornerRadius">16</CornerRadius>
+    <CornerRadius x:Key="IslandTopCornerRadius">16,16,0,0</CornerRadius>
+    <!-- The editor's status bar is only 28 px tall, so its radius is half of that (a capsule) -->
+    <CornerRadius x:Key="StatusBarCornerRadius">14</CornerRadius>
+    <CornerRadius x:Key="PanelCornerRadius">18</CornerRadius>
+    <CornerRadius x:Key="CardCornerRadius">14</CornerRadius>
+    <CornerRadius x:Key="ToastCornerRadius">22</CornerRadius>
+
+    <!-- Islands are fully outlined by their rim -->
+    <Thickness x:Key="SidebarBorderThickness">1</Thickness>
+    <Thickness x:Key="HeaderBarBorderThickness">1</Thickness>
+    <Thickness x:Key="FooterBarBorderThickness">1</Thickness>
+    <Thickness x:Key="LogBorderThickness">1</Thickness>
+
+    <!-- Content margins of the views whose margin is not the common 15 px: all on the 15 px edges -->
+    <Thickness x:Key="SettingsViewMargin">15</Thickness>
+    <Thickness x:Key="SearchViewContentMargin">15</Thickness>
+    <Thickness x:Key="EditorContentMargin">15,5</Thickness>
+
+    <!-- Header/footer capsules and the log island sit on the same 15 px edges as the content -->
+    <Thickness x:Key="HeaderBarMargin">15,0,15,10</Thickness>
+    <Thickness x:Key="FooterBarMargin">15,10,15,15</Thickness>
+    <Thickness x:Key="LogMargin">15,10,15,15</Thickness>
+
+    <!-- Title bar: no strip of its own, the title and caption buttons sit directly on the canvas -->
+    <Thickness x:Key="TitleBarBorderThickness">0</Thickness>
+    <sys:Double x:Key="TitleBarBackgroundOpacity">0</sys:Double>
+
+    <!-- Dashboard stat cards: the accent becomes a small pill inset from the card's rounded edge -->
+    <Thickness x:Key="StatCardAccentMargin">8,10,0,10</Thickness>
+    <CornerRadius x:Key="StatCardAccentCornerRadius">2</CornerRadius>
+
+</ResourceDictionary>

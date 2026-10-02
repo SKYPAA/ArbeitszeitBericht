@@ -171,50 +171,42 @@ Before restyling anything, prove that WPF + DWM backdrop works cleanly on this m
 
 ## 5. Layout: Classic and Floating (both materials)
 
-New setting **Layout** `[ Klassisch ] [ Schwebend ]`, independent of the material. Defaults: Classic (today's look) for Solid. When the user first switches to Liquid Glass, Floating is suggested as preselected.
+Setting **Layout** `[ Klassisch ] [ Schwebend ]` (`LayoutMode`), independent of the material, in Einstellungen > Erscheinungsbild > "Material & Layout". Default Classic. *Decision (Phase 3): no automatic coupling* - switching to Liquid Glass does not preselect Floating; the two choices stay fully independent and predictable.
 
-Effort to support floating in Solid too: **low**. The layout is driven by geometry resources, not by the material, so Solid + Floating = opaque islands with shadows on a `WindowBackgroundBrush` canvas. The only Solid-specific work is checking that the opaque floating headers have a clean shadow edge where content scrolls beneath them.
+Floating works in Solid too at no extra cost: the layout is driven by resources, not by the material, so Solid + Floating = opaque islands with shadows on an opaque canvas.
 
-### 5.1 Geometry resources
+**Status: implemented in Phase 3 (see the Phase 3 results in section 12).**
 
-`Themes/Layout/Classic.xaml` reproduces today's layout exactly; `Floating.xaml` defines the islands:
+### 5.1 Geometry resources (as built)
 
-| Resource | Classic | Floating |
+`Themes/Layout/Classic.xaml` reproduces the original layout exactly (verified pixel-identical); `Floating.xaml` defines the islands. Both have the **same key set**; `GlassResourceBuilder` adds the brushes/effect that depend on theme colors and material.
+
+| Key | Classic | Floating |
 |---|---|---|
-| `IslandMargin` | `0` | `10` (8 when the sidebar is collapsed) |
-| `IslandCornerRadius` | `0` | `16` |
-| `SidebarIslandBorderThickness` | `0,0,1,0` | `0` (rim instead) |
-| `ContentIslandCornerRadius` | `0` | `16` |
-| `CardCornerRadius` | `8` | `14` |
-| `ControlCornerRadius` | `6` | `10` |
-| `HeaderOverlayMode` | docked row | overlay capsule |
+| `ShellSidebarMargin` / `ShellContentMargin` | `0` / `0` | `15,2,0,15` / `0,2,0,0` |
+| `SidebarContentMargin` | `4` | `6` |
+| `SidebarExpandedWidth` / `SidebarCollapsedWidth` | `190` / `42` | `190` / `48` |
+| `IslandCornerRadius` / `IslandTopCornerRadius` | `0` / `0` | `16` / `16,16,0,0` |
+| `StatusBarCornerRadius` (28 px editor bar) | `0` | `14` (capsule) |
+| `PanelCornerRadius` (banners) / `CardCornerRadius` / `ToastCornerRadius` | `12` / `8` / `10` | `18` / `14` / `22` |
+| `Sidebar/HeaderBar/FooterBar/LogBorderThickness` | one hairline edge each | `1` (rim) |
+| `HeaderBarMargin` / `FooterBarMargin` / `LogMargin` | `0` | `15,0,15,10` / `15,10,15,15` / `15,10,15,15` |
+| `TitleBarBorderThickness` / `TitleBarBackgroundOpacity` | `0,0,0,1` / `1` | `0` / `0` (transparent title bar) |
+| `StatCardAccentMargin` / `StatCardAccentCornerRadius` | `0` / `4,0,0,4` | `8,10,0,10` / `2` (inset pill) |
+| `SettingsViewMargin` / `SearchViewContentMargin` / `EditorContentMargin` | `20` / `20,15,20,15` / `0,5` | `15` / `15` / `15,5` |
+| builder: `IslandBorderBrush` | hairline | specular rim |
+| builder: `LogBackgroundBrush` / `SplitterBackgroundBrush` | window color / hairline | surface / transparent |
+| builder: `IslandShadowEffect` | `null` | soft drop shadow (material-aware) |
 
-Since the corners are native now (§1.1), no island ever touches the window edge with a hand-drawn radius. In Classic mode, the sidebar/log panel simply have square inner corners and Windows rounds the outer window. The old "every edge-touching Border must carry the flatten trigger" rule disappears.
+Everything uses one **15 px rhythm** in Floating: window edge, sidebar island, header/footer capsules and the views' own 15 px content margin all share the same edges. Since the corners are native now (section 1.1), no island touches the window edge with a hand-drawn radius.
 
-### 5.2 Layer split in `MainWindow`
+### 5.2 Shell structure (as built, differs from the first sketch)
 
-```
-Grid
- ├─ BackdropHost   (Margin = ContentInset; view content)
- └─ ChromeLayer
-     ├─ CustomTitleBar          transparent in Glass; caption buttons as glass hover capsules
-     ├─ SidebarIsland           GlassPanel (Floating) / Border (Classic)
-     └─ ToastNotificationControl glass capsule
-```
+The first sketch split `MainWindow` into a `BackdropHost` and a `ChromeLayer` so that live blur could use sibling elements. That split is **not needed for Phase 3** and was not done; it moves to Phase 4 together with the live blur it exists for. Phase 3 keeps the existing structure and drives it through the geometry resources: `SidebarBorder` (style `SidebarIslandStyle`, with `ClipToBounds` moved to its inner Grid because a clip on the element carrying the drop shadow would cut the shadow off), the content panel's `ShellContentMargin`, the log panel (`LogIslandStyle`), and `CustomTitleBar` (background layer with `TitleBarBackgroundOpacity`).
 
-The split is needed for the live blur (a `VisualBrush` must never point at an ancestor of the element it paints). It's harmless in Classic mode.
+### 5.3 Content scrolling underneath - moved to Phase 4
 
-### 5.3 Content scrolling underneath (Floating only)
-
-| Floating element | Live-blur source | Change |
-|---|---|---|
-| Dashboard header toolbar | dashboard content | overlay capsule at the top; content gets top padding = header `ActualHeight` |
-| `SaveActionBar` / `ViewFooterBar` (editor, absences, target hours, settings) | the view's ScrollViewer | floating bottom capsule; ScrollViewer gets bottom padding |
-| `SettingsView` tab pill header | settings ScrollViewer | sticky glass header |
-| Toast | `BackdropHost` | glass capsule |
-| Log panel | none | bottom island; `GridSplitter` stays between |
-
-The sidebar's responsive collapse (< 850 px) keeps its logic. `NavSlidingIndicator` positioning accounts for the island padding.
+Header and footer bars (dashboard toolbar, `ViewHeaderBar`, `ViewFooterBar`/`SaveActionBar`) are inset, rounded capsules **in their own row**, they do not overlay scrolling content. Overlaying only pays off once the glass can blur what it covers (live blur, Phase 4): without blur, un-blurred content showing through a translucent bar looks worse than a clean row. Phase 4 therefore also converts these bars to overlays (content gets top/bottom padding = bar height, the bar blurs the content beneath it), plus the sticky glass header for the Settings tab pills. The sidebar's responsive collapse (< 850 px) keeps its logic; `NavSlidingIndicator` positions are relative to its own container and needed no change.
 
 ---
 
@@ -357,8 +349,8 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 |---|---|---|---|
 | 1 | **Backdrop spike + window migration** | §3 checklist passes; `WindowBackdropService`; `MainWindow` and dialogs on `AllowsTransparency="False"` with native corners; corner/flatten system removed; Material toggle with basic translucent overrides | M |
 | 2 | **Tokens + GlassPanel** | `GlassResourceBuilder`, tokens, intensity slider, contrast guard, `GlassPanel` (static), applied to sidebar, cards, StatCards, banners, toast | M |
-| 3 | **Floating layout** | Layout toggle, geometry dictionaries, layer split, islands, overlay header/footer/log, both materials | L |
-| 4 | **Live blur + Glas-Effekte slider** | `PerformanceStages.Glass`, live `VisualBrush` blur, position tracker, resize pause | M |
+| 3 | **Floating layout** (done) | Layout toggle, geometry dictionaries, shared header/footer styles, islands (sidebar, bars, log), transparent title bar, both materials | L |
+| 4 | **Live blur + Glas-Effekte slider** | `PerformanceStages.Glass`, live `VisualBrush` blur, position tracker, resize pause; **plus** the `BackdropHost`/`ChromeLayer` split and converting the header/footer bars to overlays that blur the content beneath them (moved here from Phase 3, see 5.3) | M |
 | 5 | **Control restyle** | §10.1 incl. morphing pills and press squish | L |
 | 6 | **Liquid shader** | `.fx`, compile script, `LiquidGlassEffect`, capability fallback, lens pills/thumbs | M |
 | 7 | **View pass + hardening** | §10.2, converter audit, accessibility rules, DPI/multi-monitor, RDP, perf measurement, AGENTS.md rewrite of the chrome section, version `1.9.0.0` verified | L |
@@ -379,6 +371,21 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 
 **Not verified:** toast notification in glass (no safe way to trigger one without writing to the database) - it uses `GlassSurfaceStrongBrush`, same as the banners.
 
+### Phase 3 results (2026-10-02)
+
+**Done:** `LayoutMode` setting + `AppLayoutMode` + `App.SetLayoutMode` (live), `Themes/Layout/Classic.xaml` and `Floating.xaml` (same key set, section 5.1), per-layout builder tokens (`IslandBorderBrush`, `LogBackgroundBrush`, `SplitterBackgroundBrush`, `IslandShadowEffect`), new shared styles `ViewHeaderBar` / `SidebarIslandStyle` / `LogIslandStyle`, updated `ViewFooterBar` and `CardBorderStyle`, `SaveActionBar` (layout-aware, new `IsEmbedded` mode, removed the unused `CornerRadius` property), `CustomTitleBar` (background layer with `TitleBarBackgroundOpacity`), `StatCard`, toast and banner radii, per-view content margins, sidebar widths as layout resources, Settings selector, debug overrides `AZB_LAYOUT` / `AZB_LOG`.
+
+**Verification (all on this machine):**
+- **Classic is unchanged:** a baseline build of the previous commit, run from the same output path (hash-verified, so it saw the same user settings), compared pixel-by-pixel against the new build in Solid + Classic: dashboard, Abwesenheiten, Projekte, Soll-Zeiten, Einstellungen and the day editor, Dark and Light = identical (outer 1 px window edge excluded, it blends with whatever is behind the window). A "canary" view (Settings > Erscheinungsbild, which really changed) differed as expected, so the comparison does detect changes. This check also caught a real regression on the way: the title bar was 1 px shorter once its hairline stopped being a layout-relevant border (fixed with a padding from the same resource).
+- **Floating** looked at in Solid and Glass, Dark / Light / Nord, on all five views, the editor (status bar capsule), with the log panel visible, the toast, a dialog, narrow window (collapsed sidebar, stacked Absence layout), and maximized.
+- **Live switching** Classic <-> Floating through the real Settings UI works both ways; the collapsed sidebar width updates with it.
+- **Title bar drag area** unchanged: `WM_NCHITTEST` returns `HTCAPTION` over the (now transparent) title area and client over the caption buttons, in both layouts.
+
+**Found and fixed along the way:** in the collapsed Floating sidebar the editor tab's close "x" was clipped (rim + larger margin shrink the inner width) -> collapsed width is now a layout resource (42 / 48). The stat-card accent bar would poke out of the rounded card corners at radius 14 -> inset pill in Floating. Settings / project search / editor content margins were 5-20 px off the 15 px rhythm -> three per-view layout keys.
+
+**Deliberate deviations from the first plan:** no automatic "Floating preselected for Glass" (independent choices); no `BackdropHost`/`ChromeLayer` split yet and no overlaying bars (both move to Phase 4 where live blur makes them worthwhile, see 5.2/5.3); `ControlCornerRadius` is not a layout key (control radii belong to the control restyle, Phase 5); `ContentIslandCornerRadius` was dropped (the content area is the canvas, not an island - wrapping it would nest glass in glass).
+
+**Not verified:** the project search view (`ProjectSearchView`) in Floating - it only needed the same two edits as the other views (header style, content margin) but could not be opened without UI input that the test setup cannot synthesize; the dialogs other than `PerformanceInfoDialog`.
 ### Verification checklist (each phase, `dotnet build` / `dotnet run` on this machine)
 
 - [ ] 9 themes × {Solid, Liquid Glass} × {Klassisch, Schwebend} × Glas-Effekte {Aus, Reduziert, Voll}

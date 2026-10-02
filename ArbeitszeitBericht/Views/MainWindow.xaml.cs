@@ -124,7 +124,11 @@ namespace ArbeitszeitBericht.Views
     {
       if (SidebarBorder == null) return;
 
-      double targetWidth = collapsed ? 42 : 190;
+      // Widths come from the active layout (Themes/Layout/*.xaml): the floating sidebar has a
+      // rim and a larger inner margin, so its collapsed rail is a little wider.
+      double expandedWidth = TryFindResource("SidebarExpandedWidth") is double ew ? ew : 190;
+      double collapsedWidth = TryFindResource("SidebarCollapsedWidth") is double cw ? cw : 42;
+      double targetWidth = collapsed ? collapsedWidth : expandedWidth;
       bool animate = App.AnimationLevel > 0;
       var duration = animate ? TimeSpan.FromSeconds(0.25) : TimeSpan.Zero;
       var anim = new System.Windows.Media.Animation.DoubleAnimation(targetWidth, duration);
@@ -614,9 +618,14 @@ namespace ArbeitszeitBericht.Views
 
       Log.Information($"Datenbank: '{config.FolderPath}'");
 
-      BorderLog.Visibility = config.IsLogVisible ? Visibility.Visible : Visibility.Collapsed;
-      LogSplitter.Visibility = config.IsLogVisible ? Visibility.Visible : Visibility.Collapsed;
-      if (config.IsLogVisible)
+      bool showLog = config.IsLogVisible;
+#if DEBUG
+      // Debug builds only: AZB_LOG=1 shows the log panel for this run without changing the setting.
+      showLog |= Environment.GetEnvironmentVariable("AZB_LOG") == "1";
+#endif
+      BorderLog.Visibility = showLog ? Visibility.Visible : Visibility.Collapsed;
+      LogSplitter.Visibility = showLog ? Visibility.Visible : Visibility.Collapsed;
+      if (showLog)
       {
         LogRow.Height = new GridLength(160);
       }

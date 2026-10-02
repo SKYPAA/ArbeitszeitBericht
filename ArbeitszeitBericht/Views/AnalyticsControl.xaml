@@ -18,7 +18,7 @@
         <!-- No data placeholder -->
         <Border x:Name="AnalyticsPlaceholder" Grid.RowSpan="2" Padding="20" 
                 Background="{DynamicResource GlassSurfaceBrush}" 
-                BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="1" CornerRadius="8">
+                BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="1" CornerRadius="{DynamicResource CardCornerRadius}">
             <TextBlock Text="Keine Daten für Visual Analytics im ausgewählten Zeitraum verfügbar." 
                        TextAlignment="Center" VerticalAlignment="Center" FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}"/>
         </Border>
