@@ -336,6 +336,30 @@ namespace ArbeitszeitBericht.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Solid")]
+        public string MaterialMode {
+            get {
+                return ((string)(this["MaterialMode"]));
+            }
+            set {
+                this["MaterialMode"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Acrylic")]
+        public string BackdropKind {
+            get {
+                return ((string)(this["BackdropKind"]));
+            }
+            set {
+                this["BackdropKind"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
         public bool EnableTimelineGradient {
             get {

@@ -250,6 +250,10 @@ namespace ArbeitszeitBericht.Views
                     }
                 }
 
+                SelectComboItemByTag(ComboBoxMaterial, App.CurrentMaterialMode.ToString());
+                SelectComboItemByTag(ComboBoxBackdrop, App.CurrentBackdropKind.ToString());
+                UpdateMaterialControls();
+
                 // Sync log visibility checkbox
                 CheckBoxShowLog.IsChecked = Properties.Settings.Default.IsLogVisible;
 
@@ -587,6 +591,72 @@ namespace ArbeitszeitBericht.Views
                 Enum.TryParse<AppThemeMode>(themeTag, true, out var mode))
             {
                 App.SetThemeMode(mode);
+                UpdateSettingsUI();
+            }
+        }
+
+        private static void SelectComboItemByTag(ComboBox comboBox, string tag)
+        {
+            foreach (ComboBoxItem item in comboBox.Items)
+            {
+                if (item.Tag is string t && string.Equals(t, tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    comboBox.SelectedItem = item;
+                    return;
+                }
+            }
+        }
+
+        // Explains why Liquid Glass may not be visible even though it is selected (the saved
+        // choice is kept either way; see App.IsGlassActive), and hides the backdrop-type
+        // picker while Solid is active since it has no effect there.
+        private void UpdateMaterialControls()
+        {
+            ComboBoxBackdrop.IsEnabled = App.CurrentMaterialMode == AppMaterialMode.Glass;
+
+            string? hint = null;
+            if (App.CurrentMaterialMode == AppMaterialMode.Glass)
+            {
+                if (!Services.WindowBackdropService.IsBackdropSupported)
+                {
+                    hint = "Liquid Glass benötigt Windows 11 (Version 22H2 oder neuer). Es wird weiterhin das Solid-Material verwendet.";
+                }
+                else if (SystemParameters.HighContrast)
+                {
+                    hint = "Bei aktivem Kontrastdesign verwendet die Anwendung das Solid-Material.";
+                }
+                else if (!Services.WindowBackdropService.AreTransparencyEffectsEnabled())
+                {
+                    hint = "Windows hat die Transparenzeffekte deaktiviert (Einstellungen > Personalisierung > Farben). Es wird so lange das Solid-Material verwendet.";
+                }
+            }
+
+            TextMaterialHint.Text = hint ?? string.Empty;
+            TextMaterialHint.Visibility = hint == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void ComboBoxMaterial_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+
+            if (ComboBoxMaterial.SelectedItem is ComboBoxItem item &&
+                item.Tag is string tag &&
+                Enum.TryParse<AppMaterialMode>(tag, true, out var mode))
+            {
+                App.SetMaterialMode(mode);
+                UpdateSettingsUI();
+            }
+        }
+
+        private void ComboBoxBackdrop_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+
+            if (ComboBoxBackdrop.SelectedItem is ComboBoxItem item &&
+                item.Tag is string tag &&
+                Enum.TryParse<Services.BackdropKind>(tag, true, out var kind))
+            {
+                App.SetBackdropKind(kind);
                 UpdateSettingsUI();
             }
         }

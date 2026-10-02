@@ -653,7 +653,7 @@
 
         <!-- Status Bar -->
         <Border Grid.Row="3" Background="{DynamicResource ControlBackgroundBrush}" 
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Height="28" CornerRadius="0,0,11,0">
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Height="28">
             <Grid Margin="15,0">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- Saved Badge -->

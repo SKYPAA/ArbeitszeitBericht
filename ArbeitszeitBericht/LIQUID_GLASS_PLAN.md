@@ -1,0 +1,395 @@
+# Liquid Glass – Implementation Plan
+
+Branch: `Liquid-Glass-Try` · Base version: `1.8.1.2` · Target version: `1.9.0.0`
+
+## Decisions (agreed 2026-10-02)
+
+| Topic | Decision |
+|---|---|
+| Backdrop | **Real desktop show-through** using the Windows 11 DWM system backdrop (Acrylic, optionally Mica). No app-drawn ambient background. |
+| Themes | **Separate material toggle** `Solid` / `Liquid Glass`, combinable with all 9 themes. |
+| Layout | **Floating islands** (sidebar, view headers, footer bars, log panel as rounded panels with gaps). Available in **both** materials as its own toggle. |
+| Fidelity | Full liquid effects, **gated by a new "Glas-Effekte" performance slider** (Aus / Reduziert / Voll). |
+| Versioning | One bump to `1.9.0.0` for the whole branch; no further bumps per phase. |
+
+---
+
+## 1. Core idea and consequences
+
+Windows 11 can render a blurred, tinted copy of what's behind a window (desktop + other windows) directly in the compositor (DWM). We ask DWM for that backdrop and make the WPF content above it partly transparent. The glass panels inside the app are then translucent tints over the real, blurred desktop.
+
+### 1.1 Required window change (affects both materials)
+
+The DWM backdrop **does not work with `AllowsTransparency="True"`** (WPF then creates a layered window, which DWM backdrops ignore). `AllowsTransparency` cannot be switched at runtime after the window is created, so **`MainWindow` and the dialog windows move to `AllowsTransparency="False"` in both materials**. In Solid mode the backdrop is simply switched off and the background is opaque.
+
+Consequences, mostly good:
+
+| Today | After |
+|---|---|
+| Hand-drawn rounded corners (`CornerRadius` on `RootBorder`, title bar, sidebar, log panel) | **Native Windows 11 rounded corners** via `DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND` |
+| `IsChromeFlattened` DP, `WM_WINDOWPOSCHANGED`/`WM_DPICHANGED` hook, `IsWindowSnappedToEdge()`, all flatten `DataTrigger`s (18 occurrences in `MainWindow.xaml(.cs)`, `CustomTitleBar.xaml`) | **Removed.** Windows itself squares the corners when maximized or snapped. |
+| No native window shadow/border | Native DWM shadow and 1 px border, native snap animations |
+| Layered window: WPF copies every frame back to the CPU | Normal hardware-composited window: **faster rendering**, which pays for the glass effects |
+| `WM_GETMINMAXINFO` work-area + min-track-size fix | **Kept for now**, re-verified in the spike (§3). If the new window style makes it unnecessary, it is removed; if kept, both halves stay (AGENTS.md rule). |
+
+Small visual change in Solid mode: native corners are Windows' 8 px radius instead of today's 12 px.
+
+### 1.2 What is and isn't possible inside the app
+
+- **Cards and islands over the desktop:** a translucent tint over the DWM backdrop. DWM already blurs it, so these panels need no WPF blur at all and are almost free.
+- **Floating headers/footers over scrolling app content:** the DWM backdrop is behind the whole window, not behind the content. Blurring *app content* under a floating header still needs WPF (`VisualBrush` + `BlurEffect`, §6).
+- **Refraction/lensing shader:** WPF shaders can only distort pixels that WPF renders. **The desktop backdrop itself cannot be refracted**, since DWM composites it after WPF. The shader therefore applies where glass sits over app content: floating headers/footers over scrolling content, the sliding selection pills over their labels, and slider thumbs. Edge highlights over the desktop are done with gradient strokes instead, which look nearly identical.
+- **Popups** (context menus, combo dropdowns, tooltips, calendar popups) are separate `Popup` windows with `AllowsTransparency`, so they get no DWM backdrop. They use a strong, nearly opaque glass tint.
+
+### 1.3 Windows behavior to be aware of
+
+- **Inactive window:** Windows may replace the Acrylic backdrop with a flat fallback color when the window loses focus (same as File Explorer/Settings). This is OS behavior. The spike (§3) checks the exact behavior per backdrop type.
+- **Battery saver and "Transparenzeffekte" off** (Settings → Personalization → Colors): Windows disables the backdrop. The app then automatically uses opaque tints so it never looks broken.
+- **Windows 10** (no `DWMWA_SYSTEMBACKDROP_TYPE`, needs Windows 11 22H2+): Liquid Glass falls back to Solid colors; corners are square.
+
+---
+
+## 2. Architecture overview
+
+```
+App.ApplyTheme()
+ ├─ Themes/<Theme>.xaml                   unchanged base colors
+ ├─ Themes/Glass/GlassStyles.xaml         always (GlassPanel template, shared glass styles)
+ ├─ Themes/Layout/<Classic|Floating>.xaml layout geometry (radii, gaps, insets)
+ └─ GlassResourceBuilder.Build()          glass tokens: translucent in Glass, solid in Solid
+
+WindowBackdropService.Apply(window, material, theme)
+ ├─ DWMWA_SYSTEMBACKDROP_TYPE   (38) = Acrylic (TransientWindow) | Mica (MainWindow) | None
+ ├─ DWMWA_USE_IMMERSIVE_DARK_MODE (20) = App.IsDarkMode (dark/light backdrop tint)
+ ├─ DWMWA_WINDOW_CORNER_PREFERENCE (33) = Round
+ ├─ DwmExtendFrameIntoClientArea(-1)  (WindowChrome GlassFrameThickness="-1")
+ └─ HwndSource.CompositionTarget.BackgroundColor = Transparent (Glass) | opaque (Solid)
+
+MainWindow
+ └─ Grid (Background = Transparent in Glass / WindowBackgroundBrush in Solid)
+     ├─ BackdropHost   all view content (live-blur source for floating overlays)
+     └─ ChromeLayer    title bar, sidebar island, toast
+```
+
+### New / changed files
+
+| File | Purpose |
+|---|---|
+| `Services/WindowBackdropService.cs` | DWM P/Invokes, applies material per window, reacts to theme/material/transparency changes, OS capability detection |
+| `App.xaml.cs` | `AppMaterialMode` and `AppLayoutMode` enums, `SetMaterialMode()`, `SetLayoutMode()`, `SetBackdropKind()`, `SetGlassLevel()`, merge logic in `ApplyTheme()` |
+| `Properties/Settings.settings` | `MaterialMode` (`"Solid"`), `LayoutMode` (`"Classic"`), `BackdropKind` (`"Acrylic"`), `GlassLevel` (`2`), `GlassTintOpacity` (`0.55`) |
+| `Helpers/GlassResourceBuilder.cs` | Derives all glass tokens from the active theme's base colors, so every theme (incl. future ones) works automatically |
+| `Themes/Glass/GlassStyles.xaml` | `GlassPanel` template + glass-aware shared styles |
+| `Themes/Layout/Classic.xaml`, `Floating.xaml` | Geometry resources (§5) |
+| `Views/Controls/GlassPanel.cs` | Glass surface primitive (§6) |
+| `Effects/LiquidGlass.fx` / `.ps` / `LiquidGlassEffect.cs` | Refraction + specular shader (§8) |
+| `tools/CompileShaders.ps1` | Compiles `.fx` → `.ps` via the system's `d3dcompiler_47.dll` (no `fxc.exe` installed) |
+| `Helpers/PerformanceStages.cs` / `PerformanceState.cs` | `Glass` stage list + derived bools |
+| `Views/SettingsView.xaml(.cs)` | Material, layout, backdrop and intensity settings; "Glas-Effekte" slider |
+| `MainWindow.xaml(.cs)`, `CustomTitleBar.xaml`, dialogs, all views, `App.xaml` | Migration (§4–§10) |
+| `AGENTS.md` | Replace the custom-chrome / `IsChromeFlattened` documentation with the new backdrop/material/layout docs |
+
+**Pitfall:** `ApplyTheme()` calls `MergedDictionaries.Clear()` before adding the theme. Every permanently needed dictionary (`GlassStyles.xaml`, layout geometry) must be re-added there after the clear. Merge order: theme → GlassStyles → layout → builder output (later entries win).
+
+---
+
+## 3. Phase 1 spike: window backdrop proof of concept (do first, highest risk)
+
+Before restyling anything, prove that WPF + DWM backdrop works cleanly on this machine (Windows 11 build 26300, dark mode, transparency effects on):
+
+1. `MainWindow`: `AllowsTransparency="False"`, `Background="Transparent"`, `WindowChrome GlassFrameThickness="-1" CaptionHeight="32" UseAeroCaptionButtons="False"`. Try `WindowStyle="None"` first; if Windows doesn't round the corners or draw the shadow, switch to `WindowStyle="SingleBorderWindow"` (WindowChrome still hides the native title bar).
+2. `WindowBackdropService.Apply()` in `SourceInitialized`.
+3. Check:
+   - [ ] Desktop/other windows blurred behind the window (Acrylic), wallpaper-only tint (Mica)
+   - [ ] Behavior when the window is inactive (does Acrylic fall back to a flat color?)
+   - [ ] Resize: black or white flashes at the newly exposed edges? (Known WPF issue; mitigations: `WM_ERASEBKGND` handling, matching `CompositionTarget.BackgroundColor`.)
+   - [ ] Maximize: content not overflowing past screen edges / under the taskbar; decide whether the `WM_GETMINMAXINFO` hook stays
+   - [ ] Min size still enforced; Snap Layouts flyout appears on hovering the maximize button (requires `WM_NCHITTEST` returning `HTMAXBUTTON` for our custom button; nice to have)
+   - [ ] Native corners square when maximized/snapped
+   - [ ] Text rendering on transparent areas (WPF uses grayscale instead of ClearType antialiasing on non-opaque backgrounds; check readability)
+   - [ ] Runtime switching Solid ↔ Glass ↔ Mica without recreating the window
+
+### Spike results (2026-10-02, Windows 11 build 26300, dark mode, transparency effects on)
+
+| Check | Result |
+|---|---|
+| Acrylic blurs desktop + windows behind | **Pass.** Wallpaper and VS Code content show through blurred. |
+| Mica | **Pass** (switchable live). Much subtler than Acrylic with the current high-alpha tints. |
+| Inactive window | Acrylic falls back to a flat grey fill (OS behavior, as predicted). Looks acceptable; revisit tint in Phase 2. |
+| Resize flashes | **No black/white flash.** Only a short grey strip at the newly exposed edge before WPF repaints. Solid mode uses an opaque `CompositionTarget.BackgroundColor`. |
+| Maximize | **Pass.** Fills exactly the work area (1920x1152 on a 1920x1200 monitor), native square corners, no overflow. `WM_GETMINMAXINFO` hook **kept** (still needed with `WindowStyle="None"`). |
+| Min size | **Pass.** 600x550 enforced. |
+| Native corners/shadow | **Pass** on `MainWindow` and dialogs (checked `PerformanceInfoDialog`). |
+| Text on translucent surfaces | Readable (grayscale antialiasing); no issue seen. |
+| Runtime switching Solid <-> Glass <-> Mica | **Pass**, no window recreation, driven through the real Settings UI. |
+| Snap Layouts flyout on the maximize button | Not implemented (needs `WM_NCHITTEST` -> `HTMAXBUTTON`). Not a regression: it was not available before either. Nice-to-have for a later phase. |
+| Settings migration with the 1.9.0.0 `AssemblyVersion` | **Pass.** Database path and theme carried over via `Upgrade()`. |
+
+**Decision: continue with Acrylic as the default.**
+
+**Phase 1 status: done** (backdrop service, `AllowsTransparency` removed from all 7 top-level windows, corner/flatten system removed, popup token, Material + Backdrop settings, version `1.9.0.0`). Not yet done from the Phase 1 list: nothing outstanding.
+
+**Exit criterion:** clean result on all points. If resize flashes or inactive fallback are unacceptable, decide together whether to continue, use Mica only, or fall back to in-app glass. The rest of the plan does not depend on which backdrop type wins.
+
+---
+
+## 4. Material system & tokens
+
+### 4.1 Strategy
+
+1. **Broad override:** in Glass mode the builder redefines existing keys as translucent brushes. The 54 `ControlBackgroundBrush` and 39 `WindowBackgroundBrush` usages turn glassy immediately:
+   - `WindowBackgroundBrush` → `Transparent`-ish base tint (the desktop shows through between islands)
+   - `ControlBackgroundBrush` → island/card tint at `GlassTintOpacity`
+   - `BorderBrush` → hairline white/black at 10–18 % alpha
+   - hover, menu, input and group-box brushes accordingly
+2. **New explicit tokens**, defined in **both** materials (Solid maps them to today's solid brushes):
+
+| Key | Glass | Solid |
+|---|---|---|
+| `GlassSurfaceBrush` | standard island/card tint | `ControlBackgroundBrush` |
+| `GlassSurfaceStrongBrush` | near-opaque tint for overlays covering content (banners, loading overlay, popups) | `ControlBackgroundBrush` |
+| `GlassSurfaceSubtleBrush` | light tint for cards nested inside islands | `WindowBackgroundBrush` |
+| `GlassRimBrush` | specular gradient stroke (bright top-left, faint bottom-right) | `BorderBrush` |
+| `GlassSheenBrush` | top inner highlight gradient | `Transparent` |
+| `GlassAccentSurfaceBrush` | primary-tinted glass (primary buttons, active pills) | `PrimaryBrush` |
+| `IslandShadowEffect` | soft floating shadow | `GroupBoxShadowEffect` |
+| `HeatMapSurfaceOpacity` | ~0.65 for calendar heatmap cells | `1.0` |
+
+3. **Must not become see-through:** `BannerNoDatabase`, `BannerNoEntries`, `OverviewLoadingOverlay`, the project loading overlay, editor autocomplete popups, DataGrid rows. These move to `GlassSurfaceStrongBrush`.
+4. **Nesting:** translucent cards inside translucent islands add up their tints. Nested surfaces use `GlassSurfaceSubtleBrush`, and the view pass (§10) checks every nesting.
+
+### 4.2 `GlassResourceBuilder`
+
+- Reads `WindowBackgroundColor`, `ControlBackgroundColor`, `PrimaryColor`, `BorderColor`, `TextColor`, `App.IsDarkMode` from the merged theme.
+- The DWM backdrop is gray (light or dark) by itself. The theme character comes from the tint layered on top: Nord gets its slate blue, Amethyst its purple, and so on. `DWMWA_USE_IMMERSIVE_DARK_MODE` follows `App.IsDarkMode`, so dark themes sit on a dark backdrop.
+- **Midnight (OLED):** very dark, high-alpha tint with a stronger rim, so the black character is kept.
+- **"Glasintensität"** slider (`GlassTintOpacity`, 30–90 %) recomputes the brushes live.
+- **Contrast guard:** text sits over an unknown desktop (a bright white window could be behind a dark theme). The minimum tint alpha behind text is clamped (≈0.55 dark / 0.60 light) so text stays readable even over worst-case content. The intensity slider cannot go below that for text-bearing surfaces; only the gaps between islands can be fully clear.
+- All brushes frozen.
+
+---
+
+## 5. Layout: Classic and Floating (both materials)
+
+New setting **Layout** `[ Klassisch ] [ Schwebend ]`, independent of the material. Defaults: Classic (today's look) for Solid. When the user first switches to Liquid Glass, Floating is suggested as preselected.
+
+Effort to support floating in Solid too: **low**. The layout is driven by geometry resources, not by the material, so Solid + Floating = opaque islands with shadows on a `WindowBackgroundBrush` canvas. The only Solid-specific work is checking that the opaque floating headers have a clean shadow edge where content scrolls beneath them.
+
+### 5.1 Geometry resources
+
+`Themes/Layout/Classic.xaml` reproduces today's layout exactly; `Floating.xaml` defines the islands:
+
+| Resource | Classic | Floating |
+|---|---|---|
+| `IslandMargin` | `0` | `10` (8 when the sidebar is collapsed) |
+| `IslandCornerRadius` | `0` | `16` |
+| `SidebarIslandBorderThickness` | `0,0,1,0` | `0` (rim instead) |
+| `ContentIslandCornerRadius` | `0` | `16` |
+| `CardCornerRadius` | `8` | `14` |
+| `ControlCornerRadius` | `6` | `10` |
+| `HeaderOverlayMode` | docked row | overlay capsule |
+
+Since the corners are native now (§1.1), no island ever touches the window edge with a hand-drawn radius. In Classic mode, the sidebar/log panel simply have square inner corners and Windows rounds the outer window. The old "every edge-touching Border must carry the flatten trigger" rule disappears.
+
+### 5.2 Layer split in `MainWindow`
+
+```
+Grid
+ ├─ BackdropHost   (Margin = ContentInset; view content)
+ └─ ChromeLayer
+     ├─ CustomTitleBar          transparent in Glass; caption buttons as glass hover capsules
+     ├─ SidebarIsland           GlassPanel (Floating) / Border (Classic)
+     └─ ToastNotificationControl glass capsule
+```
+
+The split is needed for the live blur (a `VisualBrush` must never point at an ancestor of the element it paints). It's harmless in Classic mode.
+
+### 5.3 Content scrolling underneath (Floating only)
+
+| Floating element | Live-blur source | Change |
+|---|---|---|
+| Dashboard header toolbar | dashboard content | overlay capsule at the top; content gets top padding = header `ActualHeight` |
+| `SaveActionBar` / `ViewFooterBar` (editor, absences, target hours, settings) | the view's ScrollViewer | floating bottom capsule; ScrollViewer gets bottom padding |
+| `SettingsView` tab pill header | settings ScrollViewer | sticky glass header |
+| Toast | `BackdropHost` | glass capsule |
+| Log panel | none | bottom island; `GridSplitter` stays between |
+
+The sidebar's responsive collapse (< 850 px) keeps its logic. `NavSlidingIndicator` positioning accounts for the island padding.
+
+---
+
+## 6. `GlassPanel` – the surface primitive
+
+`Views/Controls/GlassPanel.cs` (`ContentControl`, template in `GlassStyles.xaml`).
+
+| DP | Default | Purpose |
+|---|---|---|
+| `CornerRadius` | `{DynamicResource IslandCornerRadius}` | |
+| `Tint` | `{DynamicResource GlassSurfaceBrush}` | |
+| `Elevation` | `Raised` | `Flat/Raised/Floating`: picks shadow + rim intensity |
+| `LiveBackdropSource` | `null` | sibling element to blur beneath (only for floating overlays over app content) |
+| `BlurRadius` | `20` | live blur only |
+| `RefractionStrength`, `BezelWidth` | `0.6`, `14` | shader (§8) |
+| `IsInteractive` | `false` | hover sheen + press squish |
+
+**Layers (bottom → top):**
+
+1. *(only if `LiveBackdropSource` is set and GlassLevel ≥ Reduziert)* `Rectangle` filled with a `VisualBrush` of the source, `Viewbox` = this panel's bounds in source coordinates, `BlurEffect` on it. Wrapped in a `Grid` carrying `LiquidGlassEffect` at Voll (two effects can't share one element). Clipped to the corner radius with the existing `RoundedClipConverter` (Borders don't clip children).
+2. Tint `Border`
+3. Sheen `Border` (top ~45 %)
+4. Rim `Border` (`GlassRimBrush`, 1 px)
+5. `ContentPresenter`
+
+Without a live source (most panels), it's just layers 2–5 over the DWM backdrop, which costs almost nothing.
+
+**Position tracking (live panels only):** one static tracker subscribes to `LayoutUpdated`, computes `TransformToVisual(source).TransformBounds(...)` per registered panel, and sets `Viewbox` only when the rect changed. Unregisters on `Unloaded` (weak references, so closed editor tabs don't leak).
+
+**Shadow:** outer wrapper, gated by `PerformanceState.ShowShadows`. Over the transparent desktop, a drop shadow behind a translucent panel would show through as a dark smudge. In Glass mode the islands therefore use a rim stroke plus a thin outer shadow ring only (shadow clipped to outside the shape via an `OpacityMask`/geometry), not a full drop shadow.
+
+---
+
+## 7. Dialog windows
+
+`CustomMessageBox`, `DateSelectionWindow`, `PerformanceInfoDialog`, `TargetHoursSettingsWindow`, `AbsenceBookingWindow`, `TextEditorWindow`:
+
+- Same window change as `MainWindow` (`AllowsTransparency="False"`, WindowChrome, native corners).
+- `WindowBackdropService.Apply(dialog)` gives each dialog its own Acrylic backdrop. It blurs whatever is behind it, usually the main window, which gives the "glass sheet over the app" look for free.
+- Their manual `CornerRadius="12"` outer borders and per-window corner styling are removed.
+
+---
+
+## 8. Liquid shader (`LiquidGlassEffect`)
+
+Applied **only at GlassLevel Voll**, and only where glass sits over WPF content (§1.2): floating header/footer over scrolling content, toast, the selected **liquid-lens pills** (navigation, segmented presets, settings tabs, absence palette), slider thumbs while dragging.
+
+**Shader (`Effects/LiquidGlass.fx`, ps_3_0):** constants `Size`, `CornerRadius`, `BezelWidth`, `RefractionStrength`, `ChromaticAberration`, `SpecularIntensity`, `LightAngle`.
+
+1. Signed distance to the rounded-rect edge, computed analytically, plus its gradient (the edge normal).
+2. Inside the bezel, displace the sample position along the normal with a lens profile. The center stays undistorted while the rim magnifies and bends. This is the signature "edge lensing".
+3. Optional chromatic fringe: sample R/G/B with slightly different displacement.
+4. Specular term from normal · light direction, added on the rim.
+
+**Build:** `tools/CompileShaders.ps1` P/Invokes `D3DCompileFromFile` from `C:\Windows\System32\d3dcompiler_47.dll` (target `ps_3_0`). The compiled `.ps` is committed as `<Resource>`, so normal builds don't depend on the script. An optional MSBuild target recompiles only if `.fx` is newer.
+
+**Fallback:** ps_3_0 needs GPU rendering (no software fallback, e.g. over Remote Desktop). Check `RenderCapability.IsPixelShaderVersionSupported(3,0)` and the render tier at startup and on `RenderCapability.TierChanged`. If unsupported, cap at Reduziert with a hint in Settings.
+
+---
+
+## 9. Performance: "Glas-Effekte" slider
+
+New list `PerformanceStages.Glass`. The existing infrastructure auto-builds the slider, tick labels and "?" help cards from it.
+
+| Value | Label | Effects |
+|---|---|---|
+| 0 | Aus | DWM backdrop + tints, rim and sheen. Nearly free (the OS does the blur). |
+| 1 | Reduziert | + live blur of app content under floating headers, footers and toast |
+| 2 | Voll | + refraction/specular shader, chromatic fringe, liquid-lens pills and slider thumbs |
+
+- `App.SetGlassLevel()` follows the exact pattern of `SetShadowLevel()` (persist, apply live, fire `PerformanceSettingsChanged`).
+- `PerformanceState` gets `UseGlassLive` / `UseGlassShader` bools for `DataTrigger`s.
+- The slider is disabled (with a hint) in Solid mode.
+- **During window move/resize** (`WM_ENTERSIZEMOVE`/`WM_EXITSIZEMOVE` in the existing `WndProc` hook), live blur and the shader pause so resizing stays smooth.
+- Morphing animations of the pills additionally respect the existing `AnimationLevel` (Aus = jump, Reduziert = plain glide, Voll = droplet stretch).
+
+---
+
+## 10. Control and view restyle
+
+### 10.1 Shared styles (`App.xaml`, ~1850 lines)
+
+Every existing performance `DataTrigger` is kept. Animations use the existing `AnimationLevel` gating pattern (no `DynamicResource` `Duration` inside storyboards; that throws `XamlParseException`).
+
+| Style | Treatment |
+|---|---|
+| `Button`, `SecondaryButtonStyle` | Clear glass capsule; hover sheen; pressed squish (`ScaleTransform` 0.96, `BackEase` release) |
+| `PrimaryButton` | Accent glass capsule, white text, colored glow (Full shadows only, as today) |
+| Icon / caption buttons | Circular glass on hover; close keeps red hover |
+| `TextBox`, `ComboBox`, `DatePicker` | Recessed glass field, radius `ControlCornerRadius`, focus = primary rim + soft glow |
+| `ContextMenu`, `MenuItem`, `ComboBoxItem`, `ToolTip`, calendar popups | `GlassSurfaceStrongBrush`, radius 12, inset capsule highlights |
+| Segmented controls, `TabControl`/`TabItem`, all sliding indicators (`NavSlidingIndicator`, `SlidingIndicator`, `HoursSlidingIndicator`, period preset pill, settings tab pill) | Glass capsule track; selected pill = liquid lens (Voll) that stretches like a droplet while gliding (ScaleX 1 → 1.18 → 1, ScaleY 1 → 0.92 → 1) |
+| `ModernHorizontalSliderStyle`, `TargetHoursView` equalizer | Thin glass track, tinted fill; thumb grows to 1.3× and becomes a lens while dragging |
+| `ScrollBar` | Thin capsule thumb, invisible track, 0.35 → 1 opacity on hover |
+| `CheckBox`, `RadioButton` | Glass box/circle; checked = accent glass |
+| `DataGrid` + header/row/cell | Rows on a glass card, hairline separators, rounded accent-tint selection, sticky glass header |
+| `CardBorderStyle`, `CardBorderShadowStyle`, `GroupBox` | Glass tokens / `GlassPanel`, `CardCornerRadius` |
+| `Calendar`, `CustomMonthCalendar` | Heatmap at `HeatMapSurfaceOpacity`; today/selection = glass ring; range = accent-glass band |
+| `Window` | `FontFamily="Segoe UI Variable Text, Segoe UI"`, the closest Windows counterpart to Apple's SF Pro |
+
+### 10.2 Views
+
+| View | Notes |
+|---|---|
+| `MainWindow` | Layer split, remove corner system, banners/overlay on strong glass, log island |
+| `CustomTitleBar` | Transparent in Glass, remove corner styles and the flatten trigger |
+| `StatCard` | Glass card, soft accent glow behind the icon |
+| `OverviewsControl` | DataGrid glass cards, selection summary bars as capsules |
+| `AnalyticsControl` | Bars with gradient + top highlight; `PopupBarHover` on strong glass |
+| `AbsenceView`, `CustomMonthCalendar` | Lens pills, glass calendar, preview table, both responsive layouts |
+| `ProjectManagementView`, `ProjectSearchView` | List + edit islands, spinner overlay on strong glass |
+| `TargetHoursView` | Glass equalizer columns, lens thumbs |
+| `TextEditorControl` | Timeline nodes as glass dots, preview card, floating `SaveActionBar`, autocomplete popups |
+| `SettingsView` | Sticky tab header, new settings (§11), heatmap editor popups |
+| `ToastNotificationControl` | Glass capsule ("Dynamic Island" style) |
+| Converters | Audit the ~34 code-created brushes; route theme-dependent ones (e.g. `DayColorConverter`, `NavItemHoverBackgroundConverter`) through resources; leave intentionally fixed colors |
+
+---
+
+## 11. Settings UI
+
+**Erscheinungsbild** tab, below the theme selector:
+- **Material:** `[ Solid ] [ Liquid Glass ]`
+- **Layout:** `[ Klassisch ] [ Schwebend ]`
+- **Glas-Hintergrund** (Glass only): `Acrylic – Desktop und Fenster dahinter` / `Mica – nur Hintergrundbild, ruhiger`
+- **Glasintensität** slider (Glass only)
+- Status hint when Windows has transparency effects off or battery saver is on ("Windows hat Transparenzeffekte deaktiviert").
+
+**Leistung** tab: third slider "Glas-Effekte" (auto-generated).
+
+**Automatic rules:** Windows transparency effects off (`EnableTransparency = 0`, watched via `UserPreferenceChanged`) → opaque tints. `SystemParameters.HighContrast` → behave as Solid while active, without overwriting the saved preference. Windows 10 → Liquid Glass option disabled with a hint.
+
+---
+
+## 12. Phases
+
+Each phase builds, runs and is committed separately. Solid + Classic must look like today after every phase (except the native corner change from Phase 1).
+
+| # | Phase | Deliverable | Est. |
+|---|---|---|---|
+| 1 | **Backdrop spike + window migration** | §3 checklist passes; `WindowBackdropService`; `MainWindow` and dialogs on `AllowsTransparency="False"` with native corners; corner/flatten system removed; Material toggle with basic translucent overrides | M |
+| 2 | **Tokens + GlassPanel** | `GlassResourceBuilder`, tokens, intensity slider, contrast guard, `GlassPanel` (static), applied to sidebar, cards, StatCards, banners, toast | M |
+| 3 | **Floating layout** | Layout toggle, geometry dictionaries, layer split, islands, overlay header/footer/log, both materials | L |
+| 4 | **Live blur + Glas-Effekte slider** | `PerformanceStages.Glass`, live `VisualBrush` blur, position tracker, resize pause | M |
+| 5 | **Control restyle** | §10.1 incl. morphing pills and press squish | L |
+| 6 | **Liquid shader** | `.fx`, compile script, `LiquidGlassEffect`, capability fallback, lens pills/thumbs | M |
+| 7 | **View pass + hardening** | §10.2, converter audit, accessibility rules, DPI/multi-monitor, RDP, perf measurement, AGENTS.md rewrite of the chrome section, version `1.9.0.0` verified | L |
+
+### Verification checklist (each phase, `dotnet build` / `dotnet run` on this machine)
+
+- [ ] 9 themes × {Solid, Liquid Glass} × {Klassisch, Schwebend} × Glas-Effekte {Aus, Reduziert, Voll}
+- [ ] Glass over different desktops: bright white window behind, dark wallpaper, busy photo; text stays readable
+- [ ] Window inactive / battery saver / transparency effects off: no broken or unreadable look
+- [ ] Maximize, Aero Snap halves, Win11 Snap Layouts: corners, no overflow, min size enforced
+- [ ] Sidebar collapse < 850 px, AbsenceView < 800 px, TargetHours < 850 px
+- [ ] Resize/move smooth at Voll
+- [ ] Remote Desktop: Voll capped, no blank panels
+- [ ] High Contrast on: Solid look
+- [ ] DPI 100/150/200 %, moving between monitors with different DPI
+- [ ] No memory growth after opening/closing 30 editor tabs
+
+---
+
+## 13. Versioning & documentation
+
+- `1.8.1.2` → **`1.9.0.0`** (`Version`, `FileVersion`, `AssemblyVersion` = `1.9.0.0`) in the first commit; no further bumps on this branch. The Minor change moves the settings folder, so verify the existing `Settings.Default.Upgrade()` migration keeps user settings.
+- `AGENTS.md`: replace the custom-chrome section (manual corners, `IsChromeFlattened`, "every edge-touching Border needs the flatten trigger") with the new model: DWM backdrop, native corners, material/layout toggles, token table, `GlassPanel` usage, the no-ancestor rule for live blur, shader build script.
+
+## 14. Risks
+
+| Risk | Mitigation |
+|---|---|
+| WPF + DWM backdrop quirks (resize flashes, inactive fallback, maximize overflow) | Phase 1 spike with explicit exit criterion before any restyling |
+| Unknown content behind the window hurts readability | Contrast guard with minimum tint alpha behind text; strong tint for overlays and popups |
+| Removing the corner system touches recently fixed maximize/snap code | Re-verify all previously fixed cases (overflow, min size, snap) in the spike; keep `WM_GETMINMAXINFO` unless proven unnecessary |
+| Live blur cost during scrolling | Only on a few overlay elements; pause during resize; off at Glas-Effekte Aus |
+| ps_3_0 unavailable (RDP/VM) | Capability detection, automatic cap |
+| Large `App.xaml` restyle breaks existing performance triggers | One style at a time, keep every `DataTrigger`, compare against Solid + Klassisch after each change |

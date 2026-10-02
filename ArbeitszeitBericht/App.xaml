@@ -170,7 +170,7 @@
 
             <!-- Modern CalendarItem Style -->
             <Style x:Key="CalendarItemStyle" TargetType="{x:Type CalendarItem}">
-                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource PopupBackgroundBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                 <Setter Property="MinWidth" Value="180"/>
@@ -376,7 +376,7 @@
                 <Setter Property="CalendarDayButtonStyle" Value="{StaticResource DayButtonStyle}"/>
                 <Setter Property="CalendarButtonStyle" Value="{StaticResource CalendarButtonStyle}"/>
                 <Setter Property="CalendarItemStyle" Value="{StaticResource CalendarItemStyle}"/>
-                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource PopupBackgroundBrush}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             </Style>
@@ -872,7 +872,7 @@
 
                                     <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}" PopupAnimation="Fade" Placement="Bottom">
                                         <Border x:Name="SubMenuBorder" 
-                                                Background="{DynamicResource ControlBackgroundBrush}" 
+                                                Background="{DynamicResource PopupBackgroundBrush}" 
                                                 BorderBrush="{DynamicResource BorderBrush}" 
                                                 BorderThickness="1" 
                                                 CornerRadius="6"
@@ -1031,7 +1031,7 @@
                                        PopupAnimation="{DynamicResource {x:Static SystemParameters.ComboBoxPopupAnimationKey}}" 
                                        Placement="Bottom">
                                     <Border x:Name="dropDownBorder" 
-                                            Background="{DynamicResource ControlBackgroundBrush}" 
+                                            Background="{DynamicResource PopupBackgroundBrush}" 
                                             BorderBrush="{DynamicResource BorderBrush}" 
                                             BorderThickness="1" 
                                             CornerRadius="4" 
@@ -1155,7 +1155,7 @@
                                                    Style="{TemplateBinding CalendarStyle}"
                                                    BorderThickness="1"
                                                    BorderBrush="{DynamicResource BorderBrush}"
-                                                   Background="{DynamicResource ControlBackgroundBrush}"/>
+                                                   Background="{DynamicResource PopupBackgroundBrush}"/>
                                     </Popup>
                                 </Grid>
                             </Border>
@@ -1641,7 +1641,7 @@
 
             <!-- Modern ToolTip Style -->
             <Style TargetType="{x:Type ToolTip}">
-                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource PopupBackgroundBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
@@ -1672,7 +1672,7 @@
 
             <!-- Modern ContextMenu Style -->
             <Style TargetType="{x:Type ContextMenu}">
-                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource PopupBackgroundBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>

@@ -12,7 +12,6 @@
         MinHeight="550" MinWidth="600"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
-        AllowsTransparency="True" 
         Background="Transparent"
         Foreground="{DynamicResource TextBrush}"
         Closing="Window_Closing"
@@ -22,7 +21,12 @@
         TextOptions.TextRenderingMode="ClearType">
 
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="32" ResizeBorderThickness="7" />
+        <!-- No AllowsTransparency: a layered window would block the Windows 11 DWM system
+             backdrop (Acrylic/Mica) that WindowBackdropService requests, and the native
+             rounded corners/shadow come from DWM too. GlassFrameThickness=-1 extends the DWM
+             frame over the whole client area, which is what lets the backdrop show through
+             wherever WPF paints transparent or translucent pixels. -->
+        <WindowChrome CaptionHeight="32" ResizeBorderThickness="7" GlassFrameThickness="-1" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
     <Window.Resources>
@@ -105,17 +109,10 @@
         </Style>
     </Window.Resources>
 
-    <Border x:Name="RootBorder" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
-        <Border.Style>
-            <Style TargetType="Border">
-                <Setter Property="CornerRadius" Value="12"/>
-                <Style.Triggers>
-                    <DataTrigger Binding="{Binding IsChromeFlattened, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                        <Setter Property="CornerRadius" Value="0"/>
-                    </DataTrigger>
-                </Style.Triggers>
-            </Style>
-        </Border.Style>
+    <!-- Window corners and the outer border/shadow are drawn by Windows (DWM) itself - see
+         WindowBackdropService - so nothing here needs a CornerRadius or a maximized/snapped
+         flattening trigger any more. -->
+    <Border x:Name="RootBorder" Background="{DynamicResource WindowBackgroundBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -133,32 +130,22 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Left Navigation Bar (Sidebar) -->
+                <!-- Sidebar collapse/expand width is driven entirely from code-behind
+                     (MainWindow.xaml.cs's IsSidebarCollapsed change handler), not from a XAML
+                     trigger. Splitting "what the width should end up as" (a Setter-based
+                     DataTrigger) from "whether getting there is animated" (a separate
+                     Storyboard-based trigger) caused a real bug: once a DoubleAnimation has run
+                     on a property, its animated value holds that property with higher
+                     precedence than any Setter for as long as nothing explicitly clears it -
+                     including a later trigger transition whose OWN Storyboard doesn't fire
+                     because its extra AnimateSidebar condition is false. That left the sidebar
+                     stuck in whichever width an earlier animation last produced, regardless of
+                     what the (correctly evaluating) DataTrigger said Width should be. Driving
+                     both the animated and instant cases through the exact same code path (one
+                     BeginAnimation call, optionally with Duration=0) removes the possibility of
+                     two different mechanisms fighting over the same property (see
+                     PERFORMANCE_SETTINGS_PLAN.md and MainWindow.xaml.cs). -->
                 <Border x:Name="SidebarBorder" Grid.Column="0" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" ClipToBounds="True" Width="190">
-                    <Border.Style>
-                        <Style TargetType="Border">
-                            <Setter Property="CornerRadius" Value="0,0,0,11"/>
-                            <Style.Triggers>
-                                <!-- Sidebar collapse/expand width is driven entirely from code-behind
-                                     (MainWindow.xaml.cs's IsSidebarCollapsed change handler), not from a XAML
-                                     trigger here. Splitting "what the width should end up as" (a Setter-based
-                                     DataTrigger) from "whether getting there is animated" (a separate
-                                     Storyboard-based trigger) caused a real bug: once a DoubleAnimation has run
-                                     on a property, its animated value holds that property with higher
-                                     precedence than any Setter for as long as nothing explicitly clears it -
-                                     including a later trigger transition whose OWN Storyboard doesn't fire
-                                     because its extra AnimateSidebar condition is false. That left the sidebar
-                                     stuck in whichever width an earlier animation last produced, regardless of
-                                     what the (correctly evaluating) DataTrigger said Width should be. Driving
-                                     both the animated and instant cases through the exact same code path (one
-                                     BeginAnimation call, optionally with Duration=0) removes the possibility of
-                                     two different mechanisms fighting over the same property (see
-                                     PERFORMANCE_SETTINGS_PLAN.md and MainWindow.xaml.cs). -->
-                                <DataTrigger Binding="{Binding IsChromeFlattened, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                    <Setter Property="CornerRadius" Value="0"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
 
                     <Grid Margin="4">
                         <Grid.RowDefinitions>
@@ -893,16 +880,6 @@
                             BorderThickness="0,1,0,0"
                             Visibility="Collapsed"
                             Background="{DynamicResource WindowBackgroundBrush}">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="CornerRadius" Value="0,0,11,0"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsChromeFlattened, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                                        <Setter Property="CornerRadius" Value="0"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>

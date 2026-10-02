@@ -83,6 +83,12 @@
     <Setting Name="EnableTimelineGradient" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
     </Setting>
+    <Setting Name="MaterialMode" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Solid</Value>
+    </Setting>
+    <Setting Name="BackdropKind" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Acrylic</Value>
+    </Setting>
     <Setting Name="AnimationLevel" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">2</Value>
     </Setting>

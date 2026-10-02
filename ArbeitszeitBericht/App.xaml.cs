@@ -19,10 +19,32 @@ namespace ArbeitszeitBericht
         Amethyst
     }
 
+    public enum AppMaterialMode
+    {
+        // Opaque surfaces, exactly the classic look.
+        Solid,
+        // Translucent surfaces over a Windows 11 system backdrop (the real desktop shows through).
+        Glass
+    }
+
     public partial class App : Application
     {
         public static bool IsDarkMode { get; private set; } = false;
         public static AppThemeMode CurrentThemeMode { get; private set; } = AppThemeMode.System;
+        public static AppMaterialMode CurrentMaterialMode { get; private set; } = AppMaterialMode.Solid;
+        public static BackdropKind CurrentBackdropKind { get; private set; } = BackdropKind.Acrylic;
+
+        // The material the user picked is only honored when Windows can actually deliver it:
+        // Windows 11 22H2+, "Transparenzeffekte" on, and no High Contrast theme. Otherwise the
+        // saved preference stays untouched but the app renders Solid, so toggling the Windows
+        // setting back on restores glass without the user having to re-pick it.
+        public static bool IsGlassActive =>
+            CurrentMaterialMode == AppMaterialMode.Glass
+            && WindowBackdropService.IsBackdropSupported
+            && WindowBackdropService.AreTransparencyEffectsEnabled()
+            && !SystemParameters.HighContrast;
+
+        private static bool _lastGlassActive;
 
         // Performance mode: two independent graduated sliders (Schatteneffekte, Animationen)
         // plus one independent on/off toggle for the timeline gradient - see
@@ -82,7 +104,9 @@ namespace ArbeitszeitBericht
             // Listen for system theme changes in real time
             SystemEvents.UserPreferenceChanged += (s, ev) =>
             {
-                if (CurrentThemeMode == AppThemeMode.System)
+                // Also re-evaluated when the glass state itself flips (Windows transparency
+                // effects or High Contrast toggled), not only for the System theme mode.
+                if (CurrentThemeMode == AppThemeMode.System || IsGlassActive != _lastGlassActive)
                 {
                     Current?.Dispatcher.Invoke(ApplyTheme);
                 }
@@ -97,6 +121,15 @@ namespace ArbeitszeitBericht
             else
             {
                 CurrentThemeMode = AppThemeMode.System;
+            }
+
+            if (Enum.TryParse<AppMaterialMode>(ArbeitszeitBericht.Properties.Settings.Default.MaterialMode, true, out var material))
+            {
+                CurrentMaterialMode = material;
+            }
+            if (Enum.TryParse<BackdropKind>(ArbeitszeitBericht.Properties.Settings.Default.BackdropKind, true, out var backdrop))
+            {
+                CurrentBackdropKind = backdrop;
             }
 
             // Load saved performance-mode settings (independent - see
@@ -123,9 +156,15 @@ namespace ArbeitszeitBericht
                 FrameworkElement.LoadedEvent,
                 new RoutedEventHandler((sender, args) =>
                 {
-                    if (sender is Window window && window.Icon == null)
+                    if (sender is Window window)
                     {
-                        window.Icon = GetAppIcon();
+                        if (window.Icon == null)
+                        {
+                            window.Icon = GetAppIcon();
+                        }
+                        // Dialogs get their own backdrop here; MainWindow already applied it
+                        // in OnSourceInitialized, and re-applying is idempotent.
+                        WindowBackdropService.Apply(window);
                     }
                 })
             );
@@ -142,6 +181,22 @@ namespace ArbeitszeitBericht
         {
             CurrentThemeMode = mode;
             ArbeitszeitBericht.Properties.Settings.Default.ThemeMode = mode.ToString();
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            ApplyTheme();
+        }
+
+        public static void SetMaterialMode(AppMaterialMode mode)
+        {
+            CurrentMaterialMode = mode;
+            ArbeitszeitBericht.Properties.Settings.Default.MaterialMode = mode.ToString();
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            ApplyTheme();
+        }
+
+        public static void SetBackdropKind(BackdropKind kind)
+        {
+            CurrentBackdropKind = kind;
+            ArbeitszeitBericht.Properties.Settings.Default.BackdropKind = kind.ToString();
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             ApplyTheme();
         }
@@ -261,6 +316,15 @@ namespace ArbeitszeitBericht
                 };
                 app.Resources.MergedDictionaries.Clear();
                 app.Resources.MergedDictionaries.Add(dict);
+
+                // Material layer on top of the theme: later dictionaries win, so in Glass mode
+                // this redefines the surface brushes as translucent versions of the same colors.
+                _lastGlassActive = IsGlassActive;
+                app.Resources.MergedDictionaries.Add(GlassResourceBuilder.Build(_lastGlassActive, isDark));
+
+                // Backdrop/corners/dark-mode flag for every window that already exists (windows
+                // opened later apply it themselves, see the Loaded class handler in OnStartup).
+                WindowBackdropService.ApplyToAllWindows();
 
                 // Performance mode: shadows (ShadowLevel), the timeline gradient
                 // (TimelineGradientEnabled) and animations (AnimationLevel) are NOT resource

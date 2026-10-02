@@ -249,6 +249,26 @@
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
                     <StackPanel HorizontalAlignment="Stretch">
+                        <!-- Material: Solid / Liquid Glass -->
+                        <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
+                            <StackPanel>
+                                <TextBlock Text="Material" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="Solid zeigt deckende Flächen. Liquid Glass lässt den Windows-Desktop durch die Oberfläche scheinen (Windows 11)." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
+
+                                <ComboBox x:Name="ComboBoxMaterial" HorizontalAlignment="Left" MinWidth="340" MaxWidth="420" Padding="12,10" FontSize="13" Margin="0,0,0,10" SelectionChanged="ComboBoxMaterial_SelectionChanged">
+                                    <ComboBoxItem Tag="Solid" Content="Solid – deckende Flächen" Padding="6,4"/>
+                                    <ComboBoxItem Tag="Glass" Content="Liquid Glass – Desktop scheint durch" Padding="6,4"/>
+                                </ComboBox>
+
+                                <ComboBox x:Name="ComboBoxBackdrop" HorizontalAlignment="Left" MinWidth="340" MaxWidth="420" Padding="12,10" FontSize="13" SelectionChanged="ComboBoxBackdrop_SelectionChanged">
+                                    <ComboBoxItem Tag="Acrylic" Content="Acrylic – Desktop und Fenster dahinter" Padding="6,4"/>
+                                    <ComboBoxItem Tag="Mica" Content="Mica – nur Hintergrundbild, ruhiger" Padding="6,4"/>
+                                </ComboBox>
+
+                                <TextBlock x:Name="TextMaterialHint" Visibility="Collapsed" FontSize="12" Foreground="{DynamicResource WarningBrush}" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
                             <StackPanel>
                                 <TextBlock Text="Farbschema &amp; Design" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>

@@ -165,7 +165,6 @@ namespace ArbeitszeitBericht.Views
       ProjectSearchTabsItemsControl.ItemsSource = ProjectSearchTabs;
       SizeChanged += MainWindow_SizeChanged;
       Loaded += MainWindow_Loaded;
-      StateChanged += MainWindow_StateChanged;
       PreviewMouseDown += MainWindow_PreviewMouseDown;
       ToastService.OnShowToast += ToastService_OnShowToast;
       ProjectsCtrl.ProjectMappingChanged += ProjectsCtrl_ProjectMappingChanged;
@@ -189,20 +188,11 @@ namespace ArbeitszeitBericht.Views
       App.PerformanceSettingsChanged += (s, e) => Dispatcher.Invoke(() => AnimateSidebarWidth(IsSidebarCollapsed));
     }
 
-    #region Corner radius (flatten when maximized or snapped/paired)
+    #region Native window hook (work-area clamping, min size, resize suspend)
 
-    // Bindable from XAML (RelativeSource AncestorType=Window) so every Border that mirrors the
-    // outer window shape - the root chrome, the title bar's top corners, the sidebar's bottom
-    // corner, etc. - can flatten itself in lockstep instead of drifting out of sync.
-    public static readonly DependencyProperty IsChromeFlattenedProperty =
-        DependencyProperty.Register(nameof(IsChromeFlattened), typeof(bool), typeof(MainWindow), new PropertyMetadata(false));
-
-    public bool IsChromeFlattened
-    {
-      get => (bool)GetValue(IsChromeFlattenedProperty);
-      set => SetValue(IsChromeFlattenedProperty, value);
-    }
-
+    // The window's rounded corners, border and shadow, and the squaring of those corners when
+    // maximized or snapped, are all drawn by Windows (DWM) - see WindowBackdropService - so no
+    // XAML Border needs its own CornerRadius or a maximized/snapped flag any more.
     protected override void OnSourceInitialized(EventArgs e)
     {
       base.OnSourceInitialized(e);
@@ -212,12 +202,9 @@ namespace ArbeitszeitBericht.Views
         hwndSource.AddHook(WndProc);
       }
 
-      UpdateWindowCornerRadius();
-    }
-
-    private void MainWindow_StateChanged(object? sender, EventArgs e)
-    {
-      UpdateWindowCornerRadius();
+      // Applied here (not only from App's Loaded class handler) so the very first frame
+      // already has the right backdrop/corners instead of flashing an opaque rectangle.
+      WindowBackdropService.Apply(this);
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -225,8 +212,6 @@ namespace ArbeitszeitBericht.Views
       const int WM_GETMINMAXINFO = 0x0024;
       const int WM_ENTERSIZEMOVE = 0x0231;
       const int WM_EXITSIZEMOVE = 0x0232;
-      const int WM_WINDOWPOSCHANGED = 0x0047;
-      const int WM_DPICHANGED = 0x02E0;
 
       if (msg == WM_ENTERSIZEMOVE)
       {
@@ -258,8 +243,8 @@ namespace ArbeitszeitBericht.Views
 
       if (msg == WM_GETMINMAXINFO)
       {
-        // Because this window uses WindowStyle="None" + AllowsTransparency="True" with
-        // WindowChrome instead of the native frame, Windows has no border metrics to fall
+        // Because this window uses WindowStyle="None" with WindowChrome instead of the
+        // native frame, Windows has no border metrics to fall
         // back on when maximizing: left unhandled, it maximizes the window to the full
         // monitor bounds (including the area under the taskbar and, on multi-monitor setups,
         // past the actual screen edges), so content gets clipped on every side. Handling
@@ -267,12 +252,6 @@ namespace ArbeitszeitBericht.Views
         // correct monitor's work area is the standard fix for borderless WindowChrome windows.
         ApplyWorkAreaToMinMaxInfo(hwnd, lParam);
         handled = true;
-      }
-      else if (msg == WM_WINDOWPOSCHANGED || msg == WM_DPICHANGED)
-      {
-        // Runs on move/resize (including Aero Snap / Snap Layouts), so it catches
-        // the window being paired to a screen edge without needing a state change.
-        UpdateWindowCornerRadius();
       }
 
       return IntPtr.Zero;
@@ -351,73 +330,6 @@ namespace ArbeitszeitBericht.Views
       Marshal.StructureToPtr(mmi, lParam, true);
     }
 
-    private void UpdateWindowCornerRadius()
-    {
-      // Drives IsChromeFlattened, which every corner-rounded Border that touches the outer
-      // window edge (RootBorder, the title bar's Border, the sidebar's Border, ...) reacts to
-      // via a Style DataTrigger, so they all flatten/round together.
-      IsChromeFlattened = WindowState == WindowState.Maximized || IsWindowSnappedToEdge();
-    }
-
-    /// <summary>
-    /// Detects whether the window is currently docked to a screen edge (classic Aero Snap,
-    /// Windows 11 Snap Layouts, or otherwise "paired" with another window in a window group).
-    /// Windows does not expose this as a flag, so we approximate it by comparing the window's
-    /// bounds to the monitor's work area: a snapped window is flush with the work area along
-    /// one full dimension (its full height for a left/right snap, its full width for a top/bottom
-    /// snap) and additionally touches at least one more edge.
-    /// </summary>
-    private bool IsWindowSnappedToEdge()
-    {
-      if (WindowState != WindowState.Normal)
-      {
-        return false;
-      }
-
-      IntPtr hwnd = new WindowInteropHelper(this).Handle;
-      if (hwnd == IntPtr.Zero)
-      {
-        return false;
-      }
-
-      if (!NativeMethods.GetWindowRect(hwnd, out NativeMethods.RECT windowRect))
-      {
-        return false;
-      }
-
-      IntPtr monitor = NativeMethods.MonitorFromWindow(hwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
-      if (monitor == IntPtr.Zero)
-      {
-        return false;
-      }
-
-      var monitorInfo = NativeMethods.MONITORINFO.Create();
-      if (!NativeMethods.GetMonitorInfo(monitor, ref monitorInfo))
-      {
-        return false;
-      }
-
-      const int tolerance = 4; // px slack for resize-border/rounding differences
-      NativeMethods.RECT workArea = monitorInfo.rcWorkArea;
-
-      bool touchesLeft = Math.Abs(windowRect.Left - workArea.Left) <= tolerance;
-      bool touchesTop = Math.Abs(windowRect.Top - workArea.Top) <= tolerance;
-      bool touchesRight = Math.Abs(windowRect.Right - workArea.Right) <= tolerance;
-      bool touchesBottom = Math.Abs(windowRect.Bottom - workArea.Bottom) <= tolerance;
-
-      bool spansFullHeight = touchesTop && touchesBottom;
-      bool spansFullWidth = touchesLeft && touchesRight;
-
-      // Left/right half-snap: full height, flush with left or right edge.
-      // Top/bottom half-snap: full width, flush with top or bottom edge.
-      // Quarter/third snap (Snap Layouts): touches at least two edges (e.g. top+left).
-      int touchCount = (touchesLeft ? 1 : 0) + (touchesTop ? 1 : 0) + (touchesRight ? 1 : 0) + (touchesBottom ? 1 : 0);
-
-      return (spansFullHeight && (touchesLeft || touchesRight))
-          || (spansFullWidth && (touchesTop || touchesBottom))
-          || touchCount >= 2;
-    }
-
     private static class NativeMethods
     {
       public const uint MONITOR_DEFAULTTONEAREST = 2;
@@ -461,9 +373,6 @@ namespace ArbeitszeitBericht.Views
           return new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
         }
       }
-
-      [DllImport("user32.dll")]
-      public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
       [DllImport("user32.dll")]
       public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);

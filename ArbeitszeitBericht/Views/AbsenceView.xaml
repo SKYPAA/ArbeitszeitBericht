@@ -356,6 +356,6 @@
         </ScrollViewer>
 
         <!-- Action Footer Bar (unified Save-button template used across the app) -->
-        <local:SaveActionBar x:Name="SaveBar" Grid.Row="2" SaveButtonText="Abwesenheit eintragen" SaveButtonMinWidth="170" CornerRadius="0,0,11,0" SaveClick="ButtonSave_Click"/>
+        <local:SaveActionBar x:Name="SaveBar" Grid.Row="2" SaveButtonText="Abwesenheit eintragen" SaveButtonMinWidth="170" SaveClick="ButtonSave_Click"/>
     </Grid>
 </UserControl>

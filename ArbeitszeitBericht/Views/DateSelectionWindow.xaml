@@ -8,7 +8,6 @@
         Title="Datum auswählen" Height="270" Width="210"
         WindowStartupLocation="CenterOwner"
         WindowStyle="None"
-        AllowsTransparency="True" 
         Background="Transparent"
         Foreground="{DynamicResource TextBrush}"
         SnapsToDevicePixels="True"
@@ -18,11 +17,11 @@
         ResizeMode="NoResize">
 
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="32" ResizeBorderThickness="0" />
+        <WindowChrome CaptionHeight="32" ResizeBorderThickness="0" GlassFrameThickness="-1" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
 
-    <Border Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12">
+    <Border Background="{DynamicResource WindowBackgroundBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
