@@ -892,7 +892,17 @@
                             BorderBrush="{DynamicResource BorderBrush}"
                             BorderThickness="0,1,0,0"
                             Visibility="Collapsed"
-                            CornerRadius="0,0,11,0">
+                            Background="{DynamicResource WindowBackgroundBrush}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="CornerRadius" Value="0,0,11,0"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsChromeFlattened, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                        <Setter Property="CornerRadius" Value="0"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -923,8 +933,7 @@
                             </Border>
 
                             <!-- Log Content -->
-                            <ScrollViewer x:Name="ScrollViewerLog" Grid.Row="1" Padding="14,8" 
-                                          Background="{DynamicResource WindowBackgroundBrush}">
+                            <ScrollViewer x:Name="ScrollViewerLog" Grid.Row="1" Padding="14,8" Background="Transparent">
                                 <RichTextBox x:Name="RichTextBoxLog" IsReadOnly="True" Background="Transparent" BorderThickness="0" FontFamily="Consolas" FontSize="12">
                                     <FlowDocument x:Name="LogDocument" PagePadding="0"/>
                                 </RichTextBox>

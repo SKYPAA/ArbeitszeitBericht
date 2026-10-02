@@ -571,9 +571,17 @@ namespace ArbeitszeitBericht.Views
     /// Width/Height animations, so the highlight glides to the new selection instead of jumping.
     /// The preset pill's own look (colors, corner radius, padding) is unchanged.
     /// </summary>
-    private void UpdatePresetSlidingIndicator(bool animate = true)
+    // onSlideCompleted, when given, fires once the pill has finished gliding to the new preset
+    // (or immediately, if we couldn't animate for some reason) - see RadioPreset_Click, which uses
+    // this to defer the actual data refresh until the slide animation is done, so the click itself
+    // never has to compete with a DataGrid/chart rebind for the UI thread.
+    private void UpdatePresetSlidingIndicator(bool animate = true, Action? onSlideCompleted = null)
     {
-      if (PresetSlidingIndicator == null || GridPresetContainer == null) return;
+      if (PresetSlidingIndicator == null || GridPresetContainer == null)
+      {
+        onSlideCompleted?.Invoke();
+        return;
+      }
 
       RadioButton? target = null;
       if (RadioPresetTag?.IsChecked == true) target = RadioPresetTag;
@@ -582,7 +590,11 @@ namespace ArbeitszeitBericht.Views
       else if (RadioPresetJahr?.IsChecked == true) target = RadioPresetJahr;
       else if (RadioPresetAlle?.IsChecked == true) target = RadioPresetAlle;
 
-      if (target == null) return;
+      if (target == null)
+      {
+        onSlideCompleted?.Invoke();
+        return;
+      }
 
       GridPresetContainer.UpdateLayout();
 
@@ -593,7 +605,11 @@ namespace ArbeitszeitBericht.Views
         double width = target.ActualWidth;
         double height = target.ActualHeight;
 
-        if (width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0)
+        {
+          onSlideCompleted?.Invoke();
+          return;
+        }
 
         if (animate && IsLoaded)
         {
@@ -604,6 +620,13 @@ namespace ArbeitszeitBericht.Views
           var animY = new DoubleAnimation(PresetIndicatorTransform.Y, pos.Y, duration) { EasingFunction = easing };
           var animWidth = new DoubleAnimation(PresetSlidingIndicator.Width, width, duration) { EasingFunction = easing };
           var animHeight = new DoubleAnimation(PresetSlidingIndicator.Height, height, duration) { EasingFunction = easing };
+
+          if (onSlideCompleted != null)
+          {
+            // Any one of the four animations finishing tells us the slide is done - they all
+            // share the same duration, so just hook the first one.
+            animX.Completed += (s, e) => onSlideCompleted();
+          }
 
           PresetIndicatorTransform.BeginAnimation(TranslateTransform.XProperty, animX);
           PresetIndicatorTransform.BeginAnimation(TranslateTransform.YProperty, animY);
@@ -621,11 +644,14 @@ namespace ArbeitszeitBericht.Views
           PresetIndicatorTransform.Y = pos.Y;
           PresetSlidingIndicator.Width = width;
           PresetSlidingIndicator.Height = height;
+
+          onSlideCompleted?.Invoke();
         }
       }
       catch (Exception ex)
       {
         Log.Warning($"Fehler beim Animieren des Preset-Indikators: {ex.Message}");
+        onSlideCompleted?.Invoke();
       }
     }
 
@@ -1773,12 +1799,27 @@ namespace ArbeitszeitBericht.Views
         };
 
         var preset = DatePreset.Presets.FirstOrDefault(p => p.Name == searchName);
-        if (preset != null)
+
+        // Only an actual preset change will end up reloading anything (re-clicking the already
+        // active preset is a no-op further down), so only then show the spinner right away -
+        // covering the whole slide, so it's already visible instead of popping in only once the
+        // (usually much shorter) background data fetch itself starts.
+        if (preset != null && !ReferenceEquals(preset, ComboBoxPresets.SelectedItem))
         {
-          ComboBoxPresets.SelectedItem = preset;
+          ShowOverviewLoadingOverlayImmediately();
         }
 
-        UpdatePresetSlidingIndicator(animate: true);
+        // Slide the selector pill to the new preset right away. Selecting it in the ComboBox -
+        // which drives the actual date-range/data refresh, including the DB lookup for "Alle" -
+        // only happens once the slide animation has finished, so clicking a preset is never
+        // slowed down by a DataGrid/chart rebind competing with the animation for the UI thread.
+        UpdatePresetSlidingIndicator(animate: true, onSlideCompleted: () =>
+        {
+          if (preset != null)
+          {
+            ComboBoxPresets.SelectedItem = preset;
+          }
+        });
       }
     }
 
@@ -1859,15 +1900,29 @@ namespace ArbeitszeitBericht.Views
       }
     }
 
+    // Shows the loading spinner immediately (rather than only after the usual
+    // OverviewLoadingOverlayDelayMs delay used inside ReadDataFromDateRangeAsync) for actions
+    // that are unambiguously about to trigger a reload - manual date-range edits, the period
+    // stepper arrows, and the reload button - so the spinner covers the whole click-to-result
+    // gap instead of popping in only once the background fetch has already been running a
+    // while. ReadDataFromDateRangeAsync (and TriggerAutoRefresh's no-database branch) are what
+    // reliably hide it again on every exit path.
+    private void ShowOverviewLoadingOverlayImmediately()
+    {
+      if (OverviewLoadingOverlay != null) OverviewLoadingOverlay.Visibility = Visibility.Visible;
+    }
+
     private void DatePicker_SelectedDateChanged(object? sender, SelectionChangedEventArgs e)
     {
       if (_isUpdatingDates) return;
+      ShowOverviewLoadingOverlayImmediately();
       UpdatePeriodTitleText();
       TriggerAutoRefresh();
     }
 
     private void ButtonTodayPeriod_Click(object sender, RoutedEventArgs e)
     {
+      ShowOverviewLoadingOverlayImmediately();
       _isUpdatingDates = true;
       try
       {
@@ -1908,6 +1963,7 @@ namespace ArbeitszeitBericht.Views
     {
       if (ComboBoxPresets.SelectedItem is DatePreset selectedPreset && DatePickerFrom.SelectedDate.HasValue)
       {
+        ShowOverviewLoadingOverlayImmediately();
         _isUpdatingDates = true;
         try
         {
@@ -1929,6 +1985,7 @@ namespace ArbeitszeitBericht.Views
     {
       if (ComboBoxPresets.SelectedItem is DatePreset selectedPreset && DatePickerFrom.SelectedDate.HasValue)
       {
+        ShowOverviewLoadingOverlayImmediately();
         _isUpdatingDates = true;
         try
         {
@@ -1948,6 +2005,7 @@ namespace ArbeitszeitBericht.Views
 
     private void ButtonRefresh_Click(object sender, RoutedEventArgs e)
     {
+      ShowOverviewLoadingOverlayImmediately();
       TriggerAutoRefresh();
     }
 
@@ -2043,7 +2101,13 @@ namespace ArbeitszeitBericht.Views
     // in flight, so results can never arrive out of order.
     private async Task ReadDataFromDateRangeAsync(string path)
     {
-      if (!DatePickerFrom.SelectedDate.HasValue || !DatePickerTo.SelectedDate.HasValue) return;
+      if (!DatePickerFrom.SelectedDate.HasValue || !DatePickerTo.SelectedDate.HasValue)
+      {
+        // Nothing will run to hide it otherwise - guards against the overlay some caller
+        // (e.g. RadioPreset_Click, showing it immediately for the slide) already made visible.
+        if (OverviewLoadingOverlay != null) OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
+        return;
+      }
 
       DateTime fromDate = DatePickerFrom.SelectedDate.Value.Date;
       DateTime toDate = DatePickerTo.SelectedDate.Value.Date;
@@ -2051,6 +2115,7 @@ namespace ArbeitszeitBericht.Views
       if (fromDate > toDate)
       {
         CustomMessageBox.Show("Das Startdatum muss vor dem Enddatum liegen.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+        if (OverviewLoadingOverlay != null) OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
         return;
       }
 
