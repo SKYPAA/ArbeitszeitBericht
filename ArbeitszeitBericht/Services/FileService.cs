@@ -1,8 +1,11 @@
-﻿namespace ArbeitszeitBericht.Services
+namespace ArbeitszeitBericht.Services
 {
-  using ArbeitszeitBericht.Helpers;
-  using ArbeitszeitBericht.Models;
-
+  using System;
+  using System.IO;
+  using System.Linq;
+  using System.Collections.Generic;
+  using Helpers;
+  using Models;
   using Serilog;
 
   public class FileService
@@ -25,11 +28,13 @@
     #endregion Constructors
 
     #region Methods
-
-    public static TimeSpan ReadAllLines(string[] lines, List<SummaryObject> projectSummaries, string search = "", DateTime fileDate = default)
+    public static DayStat ReadAllLines(string[] lines, List<SummaryObject> projectSummaries, string search = "", DateTime fileDate = default)
     {
       TimeSpan dailyTotal = TimeSpan.Zero;
+      TimeSpan breakTotal = TimeSpan.Zero;
       TimeSpan previousTime = TimeSpan.Zero;
+      TimeSpan startTime = TimeSpan.Zero;
+      TimeSpan endTime = TimeSpan.Zero;
       string previousName = string.Empty;
 
       foreach (string line in lines)
@@ -45,26 +50,33 @@
           continue;
         }
 
+        if (startTime == TimeSpan.Zero) startTime = currentTime;
+        endTime = currentTime;
+
         string currentName = line.Length > 5 ? line[5..].Trim() : string.Empty;
 
-        if (previousTime != TimeSpan.Zero
-            && !string.IsNullOrEmpty(previousName)
-            && !excludedProjects.Contains(previousName))
+        if (previousTime != TimeSpan.Zero && !string.IsNullOrEmpty(previousName))
         {
           var duration = currentTime - previousTime;
-
-          if (string.IsNullOrEmpty(search))
+          if (previousName.Equals("Pause", StringComparison.OrdinalIgnoreCase))
           {
-            dailyTotal += duration;
-            AddOrUpdateSummaryObject(projectSummaries, previousName, duration);
+            breakTotal += duration;
           }
-          else
+          else if (!excludedProjects.Contains(previousName))
           {
-            if (search == previousName)
+            if (string.IsNullOrEmpty(search))
             {
               dailyTotal += duration;
-              AddOrUpdateSummaryObject(projectSummaries, "Gesamt", duration);
-              AddOrUpdateSummaryObject(projectSummaries, fileDate.ToString("ddd dd.MM.yyyy"), duration);
+              AddOrUpdateSummaryObject(projectSummaries, previousName, duration);
+            }
+            else
+            {
+              if (search == previousName)
+              {
+                dailyTotal += duration;
+                AddOrUpdateSummaryObject(projectSummaries, "Gesamt", duration);
+                AddOrUpdateSummaryObject(projectSummaries, fileDate.ToString("ddd dd.MM.yyyy"), duration);
+              }
             }
           }
         }
@@ -73,19 +85,20 @@
         previousName = currentName;
       }
 
-      return dailyTotal;
+      return new DayStat(dailyTotal, breakTotal, startTime, endTime);
     }
 
-    public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries) ReadFilesInRange(string path, DateTime fromDate, DateTime toDate, string searchProject = "")
+    public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries, List<DayStat> dayStats) ReadFilesInRange(string directoryPath, DateTime fromDate, DateTime toDate, string searchProject = "")
     {
       List<SummaryObject> dailySummaries = [];
       List<SummaryObject> projectSummaries = [];
+      List<DayStat> dayStats = [];
 
-      Log.Debug($"Ordnerpfad: {path}");
+      Log.Debug($"Ordnerpfad: {directoryPath}");
 
       for (DateTime date = fromDate; date <= toDate; date = date.AddDays(1))
       {
-        string filePath = Path.Combine(path, TimeHelper.FormatFileName(date));
+        string filePath = Path.Combine(directoryPath, TimeHelper.FormatFileName(date));
         var fileService = new FileService(filePath);
 
         string[]? lines = fileService.ReadFile(projectSummaries, searchProject, date);
@@ -95,15 +108,15 @@
           continue;
         }
 
-        var dailyTotal = ReadAllLines(lines, projectSummaries, searchProject, date);
+        var stat = ReadAllLines(lines, projectSummaries, searchProject, date);
 
-        if (dailyTotal > TimeSpan.Zero)
+        if (stat.WorkDuration > TimeSpan.Zero)
         {
-          dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(date), dailyTotal));
+          dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(date), stat.WorkDuration, filePath));
+          dayStats.Add(stat);
         }
       }
-
-      return (dailySummaries, projectSummaries);
+      return (dailySummaries, projectSummaries, dayStats);
     }
 
     public bool DirectoryExists()
@@ -141,38 +154,110 @@
       return File.ReadAllLines(this.path);
     }
 
-    public void RenameProject(string oldProjectName, string newProjectName, List<string> daysToEdit)
+    public static List<string> GetUniqueProjects(string directoryPath)
     {
-      foreach (string day in daysToEdit)
+      var projects = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+      // Standard common entries
+      projects.Add("Pause");
+      projects.Add("Feierabend");
+
+      if (string.IsNullOrEmpty(directoryPath) || !Directory.Exists(directoryPath))
       {
-        if (!DateTime.TryParse(day, out var date))
-        {
-          continue;
-        }
-
-        string fileName = TimeHelper.FormatFileName(date);
-        string filePath = Path.Combine(this.path, fileName);
-
-        if (!File.Exists(filePath))
-        {
-          continue;
-        }
-
-        //string[] lines = File.ReadAllLines(filePath);
-        //string[] newLines = [];
-        //foreach (string line in lines)
-        //{
-        //  if (line.Contains(oldProjectName))
-        //  {
-        //    newLines.Append(line.Replace(oldProjectName, newProjectName));
-        //  }
-        //}
-
-        var fileContent = File.ReadAllText(filePath);
-        fileContent = fileContent.Replace(oldProjectName, newProjectName);
-
-        File.WriteAllText(filePath, fileContent);
+        return projects.OrderBy(p => p).ToList();
       }
+
+      try
+      {
+        var files = Directory.GetFiles(directoryPath, "*_AZ.txt");
+        foreach (var file in files)
+        {
+          string[] lines = File.ReadAllLines(file);
+          foreach (var line in lines)
+          {
+            if (line.Length > 5)
+            {
+              string projectName = line[5..].Trim();
+              if (!string.IsNullOrEmpty(projectName))
+              {
+                projects.Add(projectName);
+              }
+            }
+          }
+        }
+      }
+      catch (Exception ex)
+      {
+        Log.Warning($"Fehler beim Ermitteln der Projektnamen: {ex.Message}");
+      }
+
+      return projects.OrderBy(p => p).ToList();
+    }
+
+    public static List<SummaryObject> GetProjectDays(string directoryPath, string projectName)
+    {
+      List<SummaryObject> days = new List<SummaryObject>();
+      if (string.IsNullOrEmpty(directoryPath) || !Directory.Exists(directoryPath))
+      {
+        return days;
+      }
+
+      var files = Directory.GetFiles(directoryPath, "*_AZ.txt")
+                           .OrderByDescending(f => Path.GetFileName(f))
+                           .ToList();
+
+      foreach (var file in files)
+      {
+        string fileName = Path.GetFileName(file);
+        if (fileName.Length >= 8 && DateTime.TryParseExact(fileName[..8], "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out var date))
+        {
+          string[] lines = File.ReadAllLines(file);
+          List<SummaryObject> projectSummaries = new List<SummaryObject>();
+          var stat = ReadAllLines(lines, projectSummaries, projectName, date);
+
+          var match = projectSummaries.FirstOrDefault(x => x.Name != "Gesamt");
+          if (match != null)
+          {
+            days.Add(new SummaryObject(TimeHelper.FormatDateTime(date), match.Duration, file));
+          }
+        }
+      }
+      return days;
+    }
+
+    public static void RenameProjectInAllFiles(string directoryPath, string oldProjectName, string newProjectName)
+    {
+      if (string.IsNullOrEmpty(directoryPath) || !Directory.Exists(directoryPath))
+      {
+        return;
+      }
+
+      Log.Information($"Starte Projektumbenennung: '{oldProjectName}' -> '{newProjectName}' in '{directoryPath}'");
+
+      var files = Directory.GetFiles(directoryPath, "*_AZ.txt");
+      int modifiedCount = 0;
+      foreach (var file in files)
+      {
+        string[] lines = File.ReadAllLines(file);
+        bool modified = false;
+        for (int i = 0; i < lines.Length; i++)
+        {
+          string line = lines[i];
+          if (line.Length > 5 && line[5..].Trim() == oldProjectName)
+          {
+            lines[i] = line[..5] + newProjectName;
+            modified = true;
+          }
+        }
+
+        if (modified)
+        {
+          File.WriteAllLines(file, lines);
+          modifiedCount++;
+          Log.Information($"Projektname in Datei '{Path.GetFileName(file)}' geändert.");
+        }
+      }
+      Log.Information($"Projektumbenennung abgeschlossen. {modifiedCount} von {files.Length} Dateien wurden geändert.");
     }
 
     public void WriteLinesToFile(string[] lines)
@@ -205,6 +290,73 @@
       Log.Debug($"Lese Datei: {Path.GetFileName(this.path)}");
 
       return File.ReadAllLines(this.path);
+    }
+
+    public static void MigrateToSqlite(string directoryPath)
+    {
+      if (DatabaseService.DatabaseExists(directoryPath)) return;
+
+      var txtFiles = Directory.GetFiles(directoryPath, "*_AZ.txt");
+      if (txtFiles.Length == 0) return;
+
+      Log.Information($"Starte Migration von {txtFiles.Length} .txt Dateien zu SQLite in {directoryPath}");
+      DatabaseService.InitializeDatabase(directoryPath);
+
+      using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseService.GetDatabasePath(directoryPath)}");
+      connection.Open();
+      using var transaction = connection.BeginTransaction();
+
+      try
+      {
+        foreach (var file in txtFiles)
+        {
+          string fileName = Path.GetFileName(file);
+          if (fileName.Length < 8 || !DateTime.TryParseExact(fileName[..8], "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out var date))
+          {
+            continue;
+          }
+
+          string dateStr = date.ToString("yyyy-MM-dd");
+          string[] lines = File.ReadAllLines(file);
+
+          TimeSpan previousTime = TimeSpan.Zero;
+          string previousName = string.Empty;
+
+          foreach (string line in lines)
+          {
+            if (string.IsNullOrEmpty(line)) continue;
+            if (line.Length < 4 || !TimeSpan.TryParseExact(line[..4], "hhmm", null, out var currentTime)) continue;
+
+            string currentName = line.Length > 5 ? line[5..].Trim() : string.Empty;
+
+            if (previousTime != TimeSpan.Zero && !string.IsNullOrEmpty(previousName))
+            {
+              var duration = currentTime - previousTime;
+              long projectId = DatabaseService.GetOrCreateProjectId(connection, transaction, previousName);
+
+              var cmd = connection.CreateCommand();
+              cmd.Transaction = transaction;
+              cmd.CommandText = "INSERT INTO TimeEntries (EntryDate, StartTime, EndTime, DurationTicks, ProjectId) VALUES (@date, @start, @end, @ticks, @projectId)";
+              cmd.Parameters.AddWithValue("@date", dateStr);
+              cmd.Parameters.AddWithValue("@start", previousTime.ToString());
+              cmd.Parameters.AddWithValue("@end", currentTime.ToString());
+              cmd.Parameters.AddWithValue("@ticks", duration.Ticks);
+              cmd.Parameters.AddWithValue("@projectId", projectId);
+              cmd.ExecuteNonQuery();
+            }
+
+            previousTime = currentTime;
+            previousName = currentName;
+          }
+        }
+        transaction.Commit();
+        Log.Information("Migration erfolgreich abgeschlossen. Die originalen .txt Dateien wurden beibehalten.");
+      }
+      catch (Exception ex)
+      {
+        transaction.Rollback();
+        Log.Error($"Fehler bei der Migration zu SQLite: {ex.Message}");
+      }
     }
 
     #endregion Methods

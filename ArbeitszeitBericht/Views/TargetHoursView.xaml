@@ -1,0 +1,273 @@
+<UserControl x:Class="ArbeitszeitBericht.Views.TargetHoursView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
+             xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
+             mc:Ignorable="d" 
+             d:DesignHeight="600" d:DesignWidth="780"
+             Foreground="{DynamicResource TextBrush}">
+
+    <UserControl.Resources>
+        <!-- Sleek Modern Slider Thumb -->
+        <Style x:Key="SliderThumbStyle" TargetType="{x:Type Thumb}">
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Thumb}">
+                        <Grid x:Name="thumbGrid" HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="{x:Static helpers:CustomCursors.Grab}">
+                            <Ellipse x:Name="thumbBorder" 
+                                     Width="20" Height="20" 
+                                     Fill="{DynamicResource WindowBackgroundBrush}" 
+                                     Stroke="{DynamicResource PrimaryBrush}" 
+                                     StrokeThickness="3">
+                                <Ellipse.Effect>
+                                    <DropShadowEffect BlurRadius="6" ShadowDepth="1" Direction="270" Color="Black" Opacity="0.25"/>
+                                </Ellipse.Effect>
+                            </Ellipse>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="thumbBorder" Property="Stroke" Value="{DynamicResource PrimaryBrush}"/>
+                                <Setter TargetName="thumbBorder" Property="Fill" Value="{DynamicResource ControlHoverBrush}"/>
+                                <Setter TargetName="thumbGrid" Property="Cursor" Value="{x:Static helpers:CustomCursors.Grab}"/>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="thumbBorder" Property="Stroke" Value="{DynamicResource PrimaryBrush}"/>
+                                <Setter TargetName="thumbBorder" Property="Fill" Value="{DynamicResource PrimaryBrush}"/>
+                                <Setter TargetName="thumbGrid" Property="Cursor" Value="{x:Static helpers:CustomCursors.Grabbing}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Sleek Modern Vertical Equalizer Slider Style -->
+        <Style x:Key="EqualizerSliderStyle" TargetType="{x:Type Slider}">
+            <Setter Property="Focusable" Value="True"/>
+            <Setter Property="IsSnapToTickEnabled" Value="False"/>
+            <Setter Property="TickFrequency" Value="0.5"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <EventSetter Event="Thumb.DragStarted" Handler="Slider_DragStarted"/>
+            <EventSetter Event="Thumb.DragCompleted" Handler="Slider_DragCompleted"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Slider}">
+                        <Grid x:Name="TemplateRoot" SnapsToDevicePixels="True">
+                            <!-- Unfilled Background Track -->
+                            <Border x:Name="TrackBackground" 
+                                    Width="8" 
+                                    CornerRadius="4" 
+                                    HorizontalAlignment="Center" 
+                                    Background="{DynamicResource ControlBackgroundBrush}" 
+                                    BorderBrush="{DynamicResource BorderBrush}" 
+                                    BorderThickness="1"/>
+
+                            <!-- Active Filled Track (Bottom to Thumb) & Thumb -->
+                            <Track x:Name="PART_Track" HorizontalAlignment="Center">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                <Border Width="8" Margin="0,-8,0,0" CornerRadius="4" Background="{DynamicResource PrimaryBrush}" HorizontalAlignment="Center"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                <Border Background="Transparent"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb x:Name="Thumb" Style="{StaticResource SliderThumbStyle}"/>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="EqualizerDayCardStyle" TargetType="Border" BasedOn="{StaticResource CardBorderShadowStyle}">
+            <Setter Property="Padding" Value="8,12"/>
+            <Setter Property="Margin" Value="4,0"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Padding="20,10" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <StackPanel>
+                <TextBlock Text="Soll-Arbeitszeiten &amp; Überstunden" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
+                <TextBlock Text="Konfigurieren Sie Ihre täglichen Soll-Arbeitszeiten (0 bis 10 Std.) interaktiv über die Regler oder Eingabefelder." 
+                           FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Content Area with Generous Padding to Prevent Shadow Clipping -->
+        <ScrollViewer Grid.Row="1" Padding="11" VerticalScrollBarVisibility="Auto" ClipToBounds="False">
+            <StackPanel HorizontalAlignment="Stretch" ClipToBounds="False">
+                <TextBlock Margin="8,0,0,10" Text="Soll-Arbeitszeiten pro Wochentag" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource PrimaryForegroundBrush}"/>
+                <Grid x:Name="GridEqualizer" ClipToBounds="False" Margin="0,0,0,20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Montag (Col 0) -->
+                    <Border Grid.Column="0" Style="{StaticResource EqualizerDayCardStyle}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" x:Name="HeaderMon" Text="Montag" ToolTip="Montag" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
+                            <TextBox Grid.Row="1" x:Name="TxtMon" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                            <Slider Grid.Row="2" x:Name="SliderMon" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
+                            <TextBlock Grid.Row="3" x:Name="LblMon" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Dienstag (Col 1) -->
+                    <Border Grid.Column="1" Style="{StaticResource EqualizerDayCardStyle}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" x:Name="HeaderTue" Text="Dienstag" ToolTip="Dienstag" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
+                            <TextBox Grid.Row="1" x:Name="TxtTue" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                            <Slider Grid.Row="2" x:Name="SliderTue" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
+                            <TextBlock Grid.Row="3" x:Name="LblTue" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Mittwoch (Col 2) -->
+                    <Border Grid.Column="2" Style="{StaticResource EqualizerDayCardStyle}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" x:Name="HeaderWed" Text="Mittwoch" ToolTip="Mittwoch" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
+                            <TextBox Grid.Row="1" x:Name="TxtWed" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                            <Slider Grid.Row="2" x:Name="SliderWed" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
+                            <TextBlock Grid.Row="3" x:Name="LblWed" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Donnerstag (Col 3) -->
+                    <Border Grid.Column="3" Style="{StaticResource EqualizerDayCardStyle}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" x:Name="HeaderThu" Text="Donnerstag" ToolTip="Donnerstag" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
+                            <TextBox Grid.Row="1" x:Name="TxtThu" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                            <Slider Grid.Row="2" x:Name="SliderThu" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
+                            <TextBlock Grid.Row="3" x:Name="LblThu" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Freitag (Col 4) -->
+                    <Border Grid.Column="4" Style="{StaticResource EqualizerDayCardStyle}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" x:Name="HeaderFri" Text="Freitag" ToolTip="Freitag" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
+                            <TextBox Grid.Row="1" x:Name="TxtFri" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                            <Slider Grid.Row="2" x:Name="SliderFri" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
+                            <TextBlock Grid.Row="3" x:Name="LblFri" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Samstag (Col 5) -->
+                    <Border Grid.Column="5" Style="{StaticResource EqualizerDayCardStyle}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" x:Name="HeaderSat" Text="Samstag" ToolTip="Samstag" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
+                            <TextBox Grid.Row="1" x:Name="TxtSat" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                            <Slider Grid.Row="2" x:Name="SliderSat" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
+                            <TextBlock Grid.Row="3" x:Name="LblSat" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Sonntag (Col 6) -->
+                    <Border Grid.Column="6" Style="{StaticResource EqualizerDayCardStyle}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" x:Name="HeaderSun" Text="Sonntag" ToolTip="Sonntag" FontWeight="Bold" FontSize="13" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource PrimaryBrush}"/>
+                            <TextBox Grid.Row="1" x:Name="TxtSun" Height="28" Width="40" MinWidth="20" Padding="2,0" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,0,12" LostFocus="TextBox_LostFocus" KeyDown="TextBox_KeyDown" TextChanged="TextBox_TextChanged"/>
+                            <Slider Grid.Row="2" x:Name="SliderSun" Orientation="Vertical" Height="170" Minimum="0" Maximum="10" SmallChange="0.25" LargeChange="1.0" HorizontalAlignment="Center" Style="{StaticResource EqualizerSliderStyle}" ValueChanged="Slider_ValueChanged"/>
+                            <TextBlock Grid.Row="3" x:Name="LblSun" Text="0,0 h" TextAlignment="Center" FontWeight="SemiBold" FontSize="11" Margin="0,10,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Initial Overtime Balance Box -->
+                <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20,15" Margin="4,0,4,0" ClipToBounds="False">
+                    <StackPanel>
+                        <TextBlock Text="Überstunden Startwert (Übertrag)" FontSize="15" FontWeight="Bold" Margin="0,0,0,6" Foreground="{DynamicResource PrimaryBrush}"/>
+                        <TextBlock Text="Start-Saldo für die Überstundenberechnung in Stunden (z.B. +12,5 oder -5):" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" Margin="0,0,0,12"/>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Start-Saldo (h):" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                            <TextBox Grid.Column="1" x:Name="TxtInitialOvertime" VerticalAlignment="Center" Padding="8,5"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Action Footer Bar (unified Save-button template used across the app) -->
+        <local:SaveActionBar Grid.Row="2" SaveButtonText="Speichern" SaveClick="BtnSave_Click"/>
+    </Grid>
+</UserControl>

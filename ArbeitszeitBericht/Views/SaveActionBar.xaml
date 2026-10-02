@@ -1,0 +1,76 @@
+<UserControl x:Class="ArbeitszeitBericht.Views.SaveActionBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             x:Name="self"
+             d:DesignHeight="60" d:DesignWidth="700">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+    </UserControl.Resources>
+
+    <!--
+        Unified bottom action bar for views with a primary Save action.
+        This is the ONE place that defines how every Save button (and the
+        optional adjacent Delete button) in the app looks and sits at the
+        bottom of its view (ProjectManagementView, TargetHoursView,
+        TextEditorControl, AbsenceView, and so on).
+
+        Usage: place local:SaveActionBar as the last, Auto-height row of a
+        view's root Grid. Set SaveButtonText and handle SaveClick.
+        Optionally set IsDeleteVisible/DeleteButtonText and handle
+        DeleteClick to show a Delete button directly left of Save (e.g.
+        only while editing an existing item).
+        ExtraContent docks to the far left and CenterContent is centered
+        (e.g. a totals readout or status badges) - use these only for
+        content that does NOT need an x:Name/code-behind reference: WPF
+        cannot register named elements set via a UserControl's
+        property-element content into the consuming page's namescope.
+
+        To restyle every Save/Delete button in the app, edit only this file.
+    -->
+    <Border Style="{StaticResource ViewFooterBar}"
+            CornerRadius="{Binding CornerRadius, ElementName=self}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Optional extra content (badges, status text, etc.) -->
+            <ContentPresenter Grid.Column="0" Content="{Binding ExtraContent, ElementName=self}"
+                               VerticalAlignment="Center"/>
+
+            <!-- Optional center content (e.g. totals) -->
+            <ContentPresenter Grid.Column="1" Content="{Binding CenterContent, ElementName=self}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+            <!-- Optional Delete button: sits directly left of Save -->
+            <Button x:Name="ButtonDelete" Grid.Column="2"
+                    Content="{Binding DeleteButtonText, ElementName=self}"
+                    Style="{StaticResource SecondaryButtonStyle}"
+                    Visibility="{Binding IsDeleteVisible, ElementName=self, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    IsEnabled="{Binding IsDeleteEnabled, ElementName=self}"
+                    MinWidth="{Binding SaveButtonMinWidth, ElementName=self}"
+                    Padding="{Binding SaveButtonPadding, ElementName=self}"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    Click="ButtonDelete_Click"/>
+
+            <!-- The Save button itself: same style everywhere -->
+            <Button x:Name="ButtonSave" Grid.Column="3"
+                    Content="{Binding SaveButtonText, ElementName=self}"
+                    Style="{StaticResource PrimaryButton}"
+                    IsEnabled="{Binding IsSaveEnabled, ElementName=self}"
+                    MinWidth="{Binding SaveButtonMinWidth, ElementName=self}"
+                    Padding="{Binding SaveButtonPadding, ElementName=self}"
+                    FontWeight="SemiBold"
+                    VerticalAlignment="Center"
+                    Click="ButtonSave_Click"/>
+        </Grid>
+    </Border>
+</UserControl>

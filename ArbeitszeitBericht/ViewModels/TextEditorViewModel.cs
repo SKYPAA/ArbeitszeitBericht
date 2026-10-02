@@ -1,97 +1,148 @@
-﻿namespace ArbeitszeitBericht.ViewModels
+namespace ArbeitszeitBericht.ViewModels
 {
-  using ArbeitszeitBericht.Forms;
-  using ArbeitszeitBericht.Helpers;
-  using ArbeitszeitBericht.Models;
-  using ArbeitszeitBericht.Services;
-
+  using System;
+  using System.Collections.Generic;
+  using System.Linq;
+  using Helpers;
+  using Models;
+  using Services;
+  using Views;
   using Serilog;
 
   public class TextEditorViewModel
   {
-    #region Fields
+    public string DirectoryPath { get; set; }
+    public DateTime CurrentDate { get; set; }
 
-    private string filePath;
-    private FileService fileService;
-
-    #endregion Fields
-
-    #region Constructors
-
-    public TextEditorViewModel(string filePath)
+    public TextEditorViewModel(string directoryPath, DateTime date)
     {
-      this.filePath = filePath;
-      this.fileService = new FileService(filePath);
+      this.DirectoryPath = directoryPath;
+      this.CurrentDate = date;
     }
 
-    #endregion Constructors
+    public static TimeSpan CalculateTotalDuration(List<TimeEntryItem> entries)
+    {
+      var (workDuration, _) = CalculateWorkAndBreakDuration(entries);
+      return workDuration;
+    }
 
-    #region Methods
+    public static (TimeSpan workDuration, TimeSpan breakDuration) CalculateWorkAndBreakDuration(List<TimeEntryItem> entries)
+    {
+      TimeSpan dailyTotal = TimeSpan.Zero;
+      TimeSpan breakTotal = TimeSpan.Zero;
+      TimeSpan previousTime = TimeSpan.Zero;
+      string previousProject = string.Empty;
 
-    public void CreatePreviewForFile(UserControlOverviews OverviewControl, string[] lines)
+      foreach (var entry in entries)
+      {
+        if (string.IsNullOrEmpty(entry.Time) || entry.Time.Length < 4) continue;
+        string timeString = entry.Time.Replace(":", "");
+        if (!TimeSpan.TryParseExact(timeString, "hhmm", null, out var currentTime)) continue;
+
+        if (previousTime != TimeSpan.Zero && !string.IsNullOrEmpty(previousProject))
+        {
+          TimeSpan duration = currentTime - previousTime;
+          if (duration > TimeSpan.Zero)
+          {
+            if (previousProject.Equals("Pause", StringComparison.OrdinalIgnoreCase))
+            {
+              breakTotal += duration;
+            }
+            else if (!previousProject.Equals("Feierabend", StringComparison.OrdinalIgnoreCase) && 
+                     !DatabaseService.IsAbsenceProject(previousProject))
+            {
+              dailyTotal += duration;
+            }
+          }
+        }
+
+        previousTime = currentTime;
+        previousProject = entry.Project ?? string.Empty;
+      }
+
+      return (dailyTotal, breakTotal);
+    }
+
+    public static TimeSpan CreatePreviewForEntries(OverviewsControl OverviewControl, List<TimeEntryItem> entries, DateTime date)
     {
       List<SummaryObject> projectSummaries = [];
       List<SummaryObject> dailySummaries = [];
 
-      TimeSpan dailyTotal = FileService.ReadAllLines(lines, projectSummaries);
-      if (!string.IsNullOrEmpty(this.filePath))
+      TimeSpan dailyTotal = TimeSpan.Zero;
+      TimeSpan previousTime = TimeSpan.Zero;
+      string previousProject = string.Empty;
+
+      foreach (var entry in entries)
       {
-        DateTime fileDate = DateTime.ParseExact(this.fileService.GetFileName()[..8], "yyyyMMdd", null);
-        dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(fileDate), dailyTotal));
+        if (string.IsNullOrEmpty(entry.Time) || entry.Time.Length < 4) continue;
+        string timeString = entry.Time.Replace(":", "");
+        if (!TimeSpan.TryParseExact(timeString, "hhmm", null, out var currentTime)) continue;
+
+        if (previousTime != TimeSpan.Zero && !string.IsNullOrEmpty(previousProject))
+        {
+          TimeSpan duration = currentTime - previousTime;
+          if (!previousProject.Equals("Pause", StringComparison.OrdinalIgnoreCase) && 
+              !previousProject.Equals("Feierabend", StringComparison.OrdinalIgnoreCase) &&
+              !DatabaseService.IsAbsenceProject(previousProject))
+          {
+            dailyTotal += duration;
+            var match = projectSummaries.FirstOrDefault(x => x.Name == previousProject);
+            if (match != null)
+            {
+              match.Duration += duration;
+            }
+            else
+            {
+              int? tfsId = null;
+              if (OverviewControl != null && !string.IsNullOrEmpty(OverviewControl.DirectoryPath))
+              {
+                try
+                {
+                  tfsId = DatabaseService.GetProjectTfsId(OverviewControl.DirectoryPath, previousProject);
+                }
+                catch (Exception ex)
+                {
+                  Log.Warning($"Fehler beim Laden der TFS ID für Projekt '{previousProject}': {ex.Message}");
+                }
+              }
+              projectSummaries.Add(new SummaryObject(previousProject, duration, tfsId: tfsId));
+            }
+          }
+        }
+
+        previousTime = currentTime;
+        previousProject = entry.Project ?? string.Empty;
       }
-      else
+
+      dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(date), dailyTotal, date.ToString("yyyyMMdd"), date: date));
+
+      if (OverviewControl != null)
       {
-        dailySummaries.Add(new SummaryObject(string.Empty, dailyTotal));
+        OverviewControl.BindProjectSummaries(projectSummaries);
+        OverviewControl.BindDailySummaries(dailySummaries);
       }
 
-      OverviewControl.BindProjectSummaries(projectSummaries);
-      OverviewControl.BindDailySummaries(dailySummaries);
+      return dailyTotal;
     }
 
-    public bool FileChanged()
+    public List<TimeEntryItem> GetEntries()
     {
-      var changed = this.fileService.GetFileChangedDate();
-      var accessed = this.fileService.GetFileAccessDate();
-
-      return changed.CompareTo(accessed) <= 0;
+      return DatabaseService.GetEntriesForDate(this.DirectoryPath, this.CurrentDate);
     }
 
-    public bool FileExists()
-    {
-      return this.fileService.FileExists();
-    }
-
-    public string? GetDirectoryName()
-    {
-      return this.fileService.GetDirectoryName();
-    }
-
-    public string GetFileName()
-    {
-      return this.fileService.GetFileName();
-    }
-
-    public string[] ReadAllLinesFromFile()
-    {
-      return this.fileService.ReadAllLinesFromFile();
-    }
-
-    public bool WriteToFile(string[] lines)
+    public bool SaveEntries(List<TimeEntryItem> entries)
     {
       try
       {
-        this.fileService.WriteLinesToFile(lines);
-        Log.Information($"Datei {this.filePath} erfolgreich geschrieben.");
+        DatabaseService.SaveEntriesForDate(this.DirectoryPath, this.CurrentDate, entries);
+        Log.Information($"Einträge für {this.CurrentDate:yyyy-MM-dd} gespeichert.");
+        return true;
       }
       catch (Exception ex)
       {
-        Log.Error($"Fehler beim Schreiben der Datei: {this.filePath}\n\nDetails:\n{ex.Message}");
+        Log.Error($"Fehler beim Speichern der Einträge: {ex.Message}");
         return false;
       }
-
-      return true;
     }
-
-    #endregion Methods
   }
 }

@@ -1,0 +1,103 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Emerald Forest Teal Theme -->
+    <Color x:Key="WindowBackgroundColor">#061E19</Color>
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
+
+    <Color x:Key="ControlBackgroundColor">#0D2B24</Color>
+    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="{StaticResource ControlBackgroundColor}" />
+
+    <Color x:Key="ControlHoverColor">#153C33</Color>
+    <SolidColorBrush x:Key="ControlHoverBrush" Color="{StaticResource ControlHoverColor}" />
+
+    <Color x:Key="PrimaryColor">#34D399</Color>
+    <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource PrimaryColor}" />
+    
+    <Color x:Key="PrimaryHoverColor">#6EE7B7</Color>
+    <SolidColorBrush x:Key="PrimaryHoverBrush" Color="{StaticResource PrimaryHoverColor}" />
+
+    <Color x:Key="PrimaryForegroundColor">#061E19</Color>
+    <SolidColorBrush x:Key="PrimaryForegroundBrush" Color="{StaticResource PrimaryForegroundColor}" />
+
+    <Color x:Key="TextColor">#ECFDF5</Color>
+    <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
+
+    <Color x:Key="SecondaryTextColor">#9CA3AF</Color>
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="{StaticResource SecondaryTextColor}" />
+
+    <Color x:Key="BorderColor">#1F4E43</Color>
+    <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
+
+    <Color x:Key="SuccessColor">#10B981</Color>
+    <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+
+    <!-- Absence Category Colors -->
+    <SolidColorBrush x:Key="AbsenceUrlaubBrush" Color="#F97316" />
+    <SolidColorBrush x:Key="AbsenceSchuleBrush" Color="#38BDF8" />
+    <SolidColorBrush x:Key="AbsenceKrankheitBrush" Color="#F87171" />
+    <SolidColorBrush x:Key="AbsenceFreizeitBrush" Color="#C084FC" />
+    <SolidColorBrush x:Key="AbsenceFeiertagBrush" Color="#FBBF24" />
+
+    <Color x:Key="MenuBackgroundColor">#0D2B24</Color>
+    <SolidColorBrush x:Key="MenuBackgroundBrush" Color="{StaticResource MenuBackgroundColor}" />
+
+    <Color x:Key="MenuHoverColor">#153C33</Color>
+    <SolidColorBrush x:Key="MenuHoverBrush" Color="{StaticResource MenuHoverColor}" />
+
+    <Color x:Key="InputBackgroundColor">#061E19</Color>
+    <SolidColorBrush x:Key="InputBackgroundBrush" Color="{StaticResource InputBackgroundColor}" />
+
+    <Color x:Key="GroupBoxBackgroundColor">#0D2B24</Color>
+    <SolidColorBrush x:Key="GroupBoxBackgroundBrush" Color="{StaticResource GroupBoxBackgroundColor}" />
+
+    <Color x:Key="GroupBoxBorderColor">#1F4E43</Color>
+    <SolidColorBrush x:Key="GroupBoxBorderBrush" Color="{StaticResource GroupBoxBorderColor}" />
+
+    <!-- Shadows -->
+    <DropShadowEffect x:Key="InputShadowEffect" x:Shared="False" BlurRadius="12" ShadowDepth="2" Direction="270" Color="Black" Opacity="0.40" RenderingBias="Performance"/>
+    <DropShadowEffect x:Key="GroupBoxShadowEffect" x:Shared="False" BlurRadius="18" ShadowDepth="3" Direction="270" Color="Black" Opacity="0.35" RenderingBias="Performance"/>
+
+    <!-- Log Levels -->
+    <Color x:Key="WarningColor">#F59E0B</Color>
+    <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+    
+    <Color x:Key="ErrorColor">#EF4444</Color>
+    <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
+
+    <!-- Summary Accent Colors -->
+    <SolidColorBrush x:Key="SummaryTotalBrush" Color="{StaticResource PrimaryColor}" />
+    <SolidColorBrush x:Key="SummaryAverageBrush" Color="{StaticResource PrimaryColor}" />
+    <SolidColorBrush x:Key="SummaryPositiveBrush" Color="{StaticResource SuccessColor}" />
+    <SolidColorBrush x:Key="SummaryNegativeBrush" Color="{StaticResource WarningColor}" />
+    
+    <Color x:Key="SummaryBreakColor">#F59E0B</Color>
+    <SolidColorBrush x:Key="SummaryBreakBrush" Color="{StaticResource SummaryBreakColor}" />
+
+    <!-- Caption / Title Bar Controls -->
+    <Color x:Key="CaptionForegroundColor">#9CA3AF</Color>
+    <SolidColorBrush x:Key="CaptionForegroundBrush" Color="{StaticResource CaptionForegroundColor}" />
+
+    <Color x:Key="CaptionHoverBackgroundColor">#153C33</Color>
+    <SolidColorBrush x:Key="CaptionHoverBackgroundBrush" Color="{StaticResource CaptionHoverBackgroundColor}" />
+
+    <Color x:Key="CaptionCloseHoverBackgroundColor">#EF4444</Color>
+    <SolidColorBrush x:Key="CaptionCloseHoverBackgroundBrush" Color="{StaticResource CaptionCloseHoverBackgroundColor}" />
+    <SolidColorBrush x:Key="CaptionCloseHoverForegroundBrush" Color="White" />
+
+    <!-- Calendar Day Hover -->
+    <SolidColorBrush x:Key="CalendarDayHoverBrush" Color="White" Opacity="0.15" />
+
+    <!-- Timeline Editor Badges & Hover States -->
+    <SolidColorBrush x:Key="InsertEntryHoverBrush" Color="{StaticResource PrimaryColor}" Opacity="0.2" />
+    <SolidColorBrush x:Key="DeleteEntryHoverBrush" Color="{StaticResource ErrorColor}" Opacity="0.2" />
+    <SolidColorBrush x:Key="WarningBadgeBackgroundBrush" Color="{StaticResource WarningColor}" Opacity="0.2" />
+    <SolidColorBrush x:Key="SuccessBadgeBackgroundBrush" Color="{StaticResource SuccessColor}" Opacity="0.2" />
+
+    <!-- Heat Map Colors (Emerald Forest) -->
+    <Color x:Key="HeatMapLowColor">#B91C1C</Color>
+    <Color x:Key="HeatMapMediumColor">#D97706</Color>
+    <Color x:Key="HeatMapTargetColor">#059669</Color>
+    <Color x:Key="HeatMapHighColor">#2563EB</Color>
+
+</ResourceDictionary>

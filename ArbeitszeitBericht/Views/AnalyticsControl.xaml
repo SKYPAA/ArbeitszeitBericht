@@ -1,0 +1,220 @@
+<UserControl x:Class="ArbeitszeitBericht.Views.AnalyticsControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
+             mc:Ignorable="d" 
+             d:DesignHeight="450" d:DesignWidth="650"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- No data placeholder -->
+        <Border x:Name="AnalyticsPlaceholder" Grid.RowSpan="2" Padding="20" 
+                Background="{DynamicResource ControlBackgroundBrush}" 
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+            <TextBlock Text="Keine Daten für Visual Analytics im ausgewählten Zeitraum verfügbar." 
+                       TextAlignment="Center" VerticalAlignment="Center" FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}"/>
+        </Border>
+
+        <!-- Analytics Content Area -->
+        <ScrollViewer x:Name="AnalyticsContent" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Padding="6,6,6,10" ClipToBounds="False">
+            <StackPanel Margin="2,2,2,10">
+
+                <!-- Section 1: Project Distribution -->
+                <Border Margin="6,6,6,15" Style="{StaticResource CardBorderShadowStyle}">
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Text="Projekt-Verteilung (Anteil &amp; Stunden)" FontSize="14" FontWeight="SemiBold"/>
+                        <!-- Hover Popup for Stacked Bar Segment -->
+                        <Popup Grid.Row="1" x:Name="PopupBarHover" Placement="Custom" AllowsTransparency="True" IsOpen="False">
+                            <Grid Margin="5">
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Setter Property="Effect">
+                                            <Setter.Value>
+                                                <DropShadowEffect BlurRadius="8" ShadowDepth="2" Direction="270" Opacity="0.25"/>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                            <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                                <Setter Property="Effect" Value="{x:Null}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+                                <StackPanel HorizontalAlignment="Center">
+                                    <Border Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,6">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Rectangle x:Name="RectBarHoverColor" Width="10" Height="10" RadiusX="2" RadiusY="2" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtBarHoverBadge" Foreground="{DynamicResource TextBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <!-- Centered Downward Arrowhead -->
+                                    <Path Data="M 0 0 L 5 5 L 10 0 Z" Fill="{DynamicResource ControlBackgroundBrush}" Stroke="{DynamicResource BorderBrush}" StrokeThickness="0.5" HorizontalAlignment="Center" Margin="0,-1,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Popup>
+
+                        <!-- Stacked Bar representation -->
+                        <Border Grid.Row="1" Height="24" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource ControlHoverBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,5,0,15">
+                            <Grid x:Name="GridDistributionBar"/>
+                        </Border>
+
+                        <!-- Project Breakdown Items -->
+                        <ItemsControl Grid.Row="2" x:Name="ItemsProjectLegend">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                     <!-- Performance mode: hover scale, gated by AnimationLevel >= Reduced (quick
+                                          one-shot transition, same bucket as the sidebar slide - see
+                                          PERFORMANCE_SETTINGS_PLAN.md). Moved from declarative Grid.Triggers/
+                                          EventTrigger to code-behind (MouseEnter/MouseLeave below) so the level
+                                          check can run before starting the Storyboard - a DynamicResource inside
+                                          a Storyboard isn't reliable in this codebase (see the
+                                          XamlParseException this replaced in Style.Triggers elsewhere), so the
+                                          same code-behind-gated pattern is used here for consistency. -->
+                                     <Grid Margin="0,3" Background="Transparent" Cursor="Hand" MouseDown="LegendItem_MouseDown"
+                                           MouseEnter="LegendItem_MouseEnter" MouseLeave="LegendItem_MouseLeave" RenderTransformOrigin="0.5,0.5">
+                                         <Grid.RenderTransform>
+                                             <ScaleTransform x:Name="LegendScale" ScaleX="1" ScaleY="1"/>
+                                         </Grid.RenderTransform>
+                                         <Grid.ContextMenu>
+                                             <ContextMenu>
+                                                 <MenuItem Header="✏️ Im Projekt-Editor öffnen" Click="MenuItemOpenInProjectEditor_Click"/>
+                                             </ContextMenu>
+                                         </Grid.ContextMenu>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="18"/>
+                                            <ColumnDefinition Width="160"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="70"/>
+                                            <ColumnDefinition Width="60"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Rectangle Width="12" Height="12" RadiusX="3" RadiusY="3" Fill="{Binding ColorBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding ProjectName}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <!-- Mini bar preview with entrance grow animation -->
+                                        <Grid Grid.Column="2" Height="10" Margin="0,0,10,0" VerticalAlignment="Center">
+                                            <Border Height="10" CornerRadius="5" Background="{DynamicResource ControlHoverBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0.5"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="{Binding PercentageGridLength}"/>
+                                                    <ColumnDefinition Width="{Binding RemainingGridLength}"/>
+                                                </Grid.ColumnDefinitions>
+                                                <!-- Performance mode: entrance grow, gated by AnimationLevel >= Reduced
+                                                     (code-behind Loaded handler below instead of a declarative
+                                                     EventTrigger, so the level can be checked before starting the
+                                                     Storyboard - when skipped, the handler sets ScaleX=1 directly so
+                                                     the bar still ends up at its correct final width). -->
+                                                <Border Grid.Column="0" Height="10" CornerRadius="5" Background="{Binding ColorBrush}" RenderTransformOrigin="0,0.5" Loaded="MiniBar_Loaded">
+                                                    <Border.RenderTransform>
+                                                        <ScaleTransform x:Name="MiniBarScale" ScaleX="0"/>
+                                                    </Border.RenderTransform>
+                                                </Border>
+                                            </Grid>
+                                        </Grid>
+                                        <TextBlock Grid.Column="3" Text="{Binding FormattedDuration}" TextAlignment="Right" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding PercentageText}" TextAlignment="Right" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </Border>
+
+                <!-- Section 2: Daily Working Hours vs Target Line -->
+                <Border x:Name="GroupDailyChart" Margin="6,6,6,0" Style="{StaticResource CardBorderShadowStyle}">
+
+                    <StackPanel Margin="10">
+                        <TextBlock Text="Tagesarbeitszeiten vs. Soll-Zeit" FontSize="14" FontWeight="SemiBold"/>
+                        <!-- Dynamic Color Legend for Daily Chart -->
+                        <ItemsControl x:Name="ItemsDailyChartLegend" Margin="5,0,5,10">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="10,3" VerticalAlignment="Center">
+                                        <Grid Width="16" Height="12" Margin="0,0,6,0" VerticalAlignment="Center">
+                                            <Rectangle Width="12" Height="12" RadiusX="3" RadiusY="3" Fill="{Binding ColorBrush}">
+                                                <Rectangle.Style>
+                                                    <Style TargetType="Rectangle">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsDashedLine}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Rectangle.Style>
+                                            </Rectangle>
+                                            <Line X1="0" X2="16" Y1="6" Y2="6" Stroke="{Binding ColorBrush}" StrokeThickness="2.5" StrokeDashArray="4 2" VerticalAlignment="Center">
+                                                <Line.Style>
+                                                    <Style TargetType="Line">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsDashedLine}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Line.Style>
+                                            </Line>
+                                        </Grid>
+                                        <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Histogram Chart Container -->
+                        <Grid>
+                            <ScrollViewer x:Name="DailyChartScrollViewer" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                <Grid x:Name="GridDailyChartContainer" Height="220" Margin="5" MinWidth="400">
+                                    <!-- Rendered dynamically in code-behind -->
+                                </Grid>
+                            </ScrollViewer>
+
+                            <!-- Resize placeholder: same idea as TextEditorControl's
+                                 TimelineResizePlaceholder/BeginResizeSuspend/EndResizeSuspend -
+                                 GridDailyChartContainer is redrawn from scratch by
+                                 DrawChartCanvas on every Canvas.SizeChanged (see
+                                 AnalyticsControl.xaml.cs), so a live window drag-resize means
+                                 that full chart rebuild runs on every WM_SIZE message, which is
+                                 the same kind of per-message layout cost that caused the
+                                 timeline lag. Collapsing just this chart area for the duration
+                                 of the drag avoids that, without hiding the rest of the
+                                 Visuell tab (the project legend/mini-bars above are cheap and
+                                 stay visible and live throughout the resize). Starts Collapsed;
+                                 the code-behind flips the two elements' visibility together. -->
+                            <StackPanel x:Name="DailyChartResizePlaceholder" Visibility="Collapsed"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        MaxWidth="440" Height="220" IsHitTestVisible="False">
+                                <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,10" HorizontalAlignment="Center">
+                                    <Path Data="M22,3H14V5H18.59L13.76,9.83L15.17,11.24L20,6.41V11H22V3M11.24,15.17L9.83,13.76L5,18.59V14H3V22H11V20H6.41L11.24,15.17Z"
+                                          Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="Wird während der Größenänderung ausgeblendet" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                <TextBlock Text="Das Diagramm erscheint wieder, sobald das Fenster losgelassen wird." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

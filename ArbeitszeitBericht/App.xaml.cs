@@ -1,0 +1,338 @@
+using System.Windows;
+using ArbeitszeitBericht.Helpers;
+using ArbeitszeitBericht.Services;
+using Microsoft.Win32;
+using Serilog;
+
+namespace ArbeitszeitBericht
+{
+    public enum AppThemeMode
+    {
+        System,
+        Light,
+        Dark,
+        Nord,
+        Midnight,
+        Emerald,
+        Sunset,
+        Crimson,
+        Amethyst
+    }
+
+    public partial class App : Application
+    {
+        public static bool IsDarkMode { get; private set; } = false;
+        public static AppThemeMode CurrentThemeMode { get; private set; } = AppThemeMode.System;
+
+        // Performance mode: two independent graduated sliders (Schatteneffekte, Animationen)
+        // plus one independent on/off toggle for the timeline gradient - see
+        // PERFORMANCE_SETTINGS_PLAN.md and the follow-up redesign that replaced the original
+        // plain on/off shadow and animation checkboxes with these graduated levels, applied
+        // app-wide (not just the day editor). Each slider's stage count/wording lives in
+        // Helpers/PerformanceStages.cs (currently three stages each: Aus/Reduziert/Voll) -
+        // that file is the only place to touch to add a stage.
+        public static int ShadowLevel { get; private set; } = MaxShadowLevel;
+        public static bool TimelineGradientEnabled { get; private set; } = true;
+        public static int AnimationLevel { get; private set; } = MaxAnimationLevel;
+
+        // The top stage for each slider - i.e. what the slider's Maximum should be - read
+        // from Helpers.PerformanceStages so adding or removing a stage there is the only
+        // change needed; nothing here hardcodes a stage count. (The bottom stage/Minimum is
+        // always 0 for both sliders, so there's no matching MinShadowLevel/MinAnimationLevel.)
+        public static int MaxShadowLevel => Helpers.PerformanceStages.MaxValue(Helpers.PerformanceStages.Shadow);
+        public static int MaxAnimationLevel => Helpers.PerformanceStages.MaxValue(Helpers.PerformanceStages.Animation);
+
+        // Optional "Aktivitäts-Zeitleiste" (see KeystrokeActivityService / TextEditorControl):
+        // off by default - unlike the performance-mode settings above, this one starts a
+        // system-wide keyboard hook the moment it's turned on, so it must never be on without
+        // the user having explicitly opted in via Settings. Reuses PerformanceSettingsChanged
+        // to notify already-open editor tabs, even though it isn't a performance setting -
+        // that event already means exactly "an app-wide display setting changed, re-read it"
+        // to every subscriber (see TextEditorControl.OnPerformanceSettingsChanged).
+        public static bool ActivityTimelineEnabled { get; private set; } = false;
+
+        // Fired whenever any performance-mode setting changes, so already-open views that
+        // read these values once at construction time (not DynamicResource-backed, so they
+        // don't update on their own the way theme colors do) can refresh live without a
+        // restart, matching the theme picker's existing no-restart UX. This is what makes
+        // the settings apply everywhere the app is currently showing UI, not just the tab
+        // that happened to be open when the setting changed.
+        public static event EventHandler? PerformanceSettingsChanged;
+
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+
+            // Automatically migrate user settings (database path, theme, options) from previous app version upon update
+            try
+            {
+                if (ArbeitszeitBericht.Properties.Settings.Default.UpgradeRequired)
+                {
+                    ArbeitszeitBericht.Properties.Settings.Default.Upgrade();
+                    ArbeitszeitBericht.Properties.Settings.Default.UpgradeRequired = false;
+                    ArbeitszeitBericht.Properties.Settings.Default.Save();
+                }
+            }
+            catch (Exception ex)
+            {
+                ToastService.Error("Benutzerspezifische Einstellungen konnten nicht geladen werden.");
+                Log.Error(ex, "Benutzerspezifische Einstellungen konnten nicht geladen werden.");
+            }
+
+            // Listen for system theme changes in real time
+            SystemEvents.UserPreferenceChanged += (s, ev) =>
+            {
+                if (CurrentThemeMode == AppThemeMode.System)
+                {
+                    Current?.Dispatcher.Invoke(ApplyTheme);
+                }
+            };
+
+            // Load saved theme mode from settings
+            string savedTheme = ArbeitszeitBericht.Properties.Settings.Default.ThemeMode;
+            if (Enum.TryParse<AppThemeMode>(savedTheme, true, out var mode))
+            {
+                CurrentThemeMode = mode;
+            }
+            else
+            {
+                CurrentThemeMode = AppThemeMode.System;
+            }
+
+            // Load saved performance-mode settings (independent - see
+            // PERFORMANCE_SETTINGS_PLAN.md). Applied together with the theme below.
+            ShadowLevel = ClampShadowLevel(ArbeitszeitBericht.Properties.Settings.Default.ShadowLevel);
+            TimelineGradientEnabled = ArbeitszeitBericht.Properties.Settings.Default.EnableTimelineGradient;
+            AnimationLevel = ClampAnimationLevel(ArbeitszeitBericht.Properties.Settings.Default.AnimationLevel);
+
+            ActivityTimelineEnabled = ArbeitszeitBericht.Properties.Settings.Default.EnableActivityTimeline;
+            KeystrokeActivityService.SetEnabled(ActivityTimelineEnabled);
+
+            // PerformanceState.Instance.ShowShadows/ShowShadowsFull drive every shared
+            // Style/ControlTemplate shadow via DataTrigger (see PerformanceState.cs) - set
+            // both before the first ApplyTheme() so the very first render already reflects
+            // the saved setting.
+            PerformanceState.Instance.ShowShadows = ShadowLevel > 0;
+            PerformanceState.Instance.ShowShadowsFull = ShadowLevel >= MaxShadowLevel;
+
+            ApplyTheme();
+
+            // Automatically assign the project's compiled icon to all windows on load
+            EventManager.RegisterClassHandler(
+                typeof(Window),
+                FrameworkElement.LoadedEvent,
+                new RoutedEventHandler((sender, args) =>
+                {
+                    if (sender is Window window && window.Icon == null)
+                    {
+                        window.Icon = GetAppIcon();
+                    }
+                })
+            );
+
+            Log.Logger = new LoggerConfiguration()
+                .MinimumLevel.Debug()
+                .WriteTo.File("logs/arbeitszeitbericht.log", rollingInterval: RollingInterval.Day)
+                .CreateLogger();
+
+            Log.Information("Application Started (WPF)");
+        }
+
+        public static void SetThemeMode(AppThemeMode mode)
+        {
+            CurrentThemeMode = mode;
+            ArbeitszeitBericht.Properties.Settings.Default.ThemeMode = mode.ToString();
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            ApplyTheme();
+        }
+
+        // 0/1/2 in, clamped into that range - defends against a corrupted/out-of-range stored
+        // setting (e.g. hand-edited user.config) rather than throwing or silently going
+        // negative.
+        private static int ClampShadowLevel(int level) => Helpers.PerformanceStages.Clamp(Helpers.PerformanceStages.Shadow, level);
+        private static int ClampAnimationLevel(int level) => Helpers.PerformanceStages.Clamp(Helpers.PerformanceStages.Animation, level);
+
+        // Performance mode setters. Each persists and re-applies immediately (no restart),
+        // matching the existing theme-picker UX, and fires PerformanceSettingsChanged so
+        // every open view - not just the one hosting the Settings tab - picks the change up
+        // live. They are intentionally independent of each other: changing one setting never
+        // changes another's stored value (see PERFORMANCE_SETTINGS_PLAN.md - "independent
+        // settings, not one master toggle").
+        public static void SetShadowLevel(int level)
+        {
+            ShadowLevel = ClampShadowLevel(level);
+            ArbeitszeitBericht.Properties.Settings.Default.ShadowLevel = ShadowLevel;
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            // Drives every shared Style/ControlTemplate shadow app-wide via DataTrigger - see
+            // PerformanceState.cs for why this replaced the original DynamicResource-to-null
+            // resource-dictionary override (Themes/PerformanceOverrides.Shadows.xaml), which
+            // turned out not to reliably repaint shadowed elements that also use
+            // CacheMode="BitmapCache" for render performance. ShowShadowsFull additionally
+            // gates the handful of shadows kept Full-only (save/primary buttons, toasts).
+            PerformanceState.Instance.ShowShadows = ShadowLevel > 0;
+            PerformanceState.Instance.ShowShadowsFull = ShadowLevel >= MaxShadowLevel;
+            ApplyTheme();
+            PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        public static void SetTimelineGradientEnabled(bool enabled)
+        {
+            TimelineGradientEnabled = enabled;
+            ArbeitszeitBericht.Properties.Settings.Default.EnableTimelineGradient = enabled;
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            ApplyTheme();
+            PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        // Not itself a "performance" setting, but follows the exact same shape as the ones
+        // above: persist, apply live, notify. Turning this off also flushes/uninstalls the
+        // keyboard hook immediately (see KeystrokeActivityService.SetEnabled) rather than
+        // waiting for the next app start.
+        public static void SetActivityTimelineEnabled(bool enabled)
+        {
+            ActivityTimelineEnabled = enabled;
+            ArbeitszeitBericht.Properties.Settings.Default.EnableActivityTimeline = enabled;
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            KeystrokeActivityService.SetEnabled(enabled);
+            PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        public static void SetAnimationLevel(int level)
+        {
+            AnimationLevel = ClampAnimationLevel(level);
+            ArbeitszeitBericht.Properties.Settings.Default.AnimationLevel = AnimationLevel;
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            ApplyTheme();
+            PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        public static void ApplyTheme()
+        {
+            string themeXamlPath;
+            bool isDark;
+
+            switch (CurrentThemeMode)
+            {
+                case AppThemeMode.Light:
+                    themeXamlPath = "pack://application:,,,/Themes/Light.xaml";
+                    isDark = false;
+                    break;
+                case AppThemeMode.Dark:
+                    themeXamlPath = "pack://application:,,,/Themes/Dark.xaml";
+                    isDark = true;
+                    break;
+                case AppThemeMode.Nord:
+                    themeXamlPath = "pack://application:,,,/Themes/Nord.xaml";
+                    isDark = true;
+                    break;
+                case AppThemeMode.Midnight:
+                    themeXamlPath = "pack://application:,,,/Themes/Midnight.xaml";
+                    isDark = true;
+                    break;
+                case AppThemeMode.Emerald:
+                    themeXamlPath = "pack://application:,,,/Themes/Emerald.xaml";
+                    isDark = true;
+                    break;
+                case AppThemeMode.Sunset:
+                    themeXamlPath = "pack://application:,,,/Themes/Sunset.xaml";
+                    isDark = true;
+                    break;
+                case AppThemeMode.Crimson:
+                    themeXamlPath = "pack://application:,,,/Themes/Crimson.xaml";
+                    isDark = true;
+                    break;
+                case AppThemeMode.Amethyst:
+                    themeXamlPath = "pack://application:,,,/Themes/Amethyst.xaml";
+                    isDark = true;
+                    break;
+                case AppThemeMode.System:
+                default:
+                    isDark = IsWindowsInDarkMode();
+                    themeXamlPath = isDark ? "pack://application:,,,/Themes/Dark.xaml" : "pack://application:,,,/Themes/Light.xaml";
+                    break;
+            }
+
+            IsDarkMode = isDark;
+            if (Current is App app)
+            {
+                var dict = new ResourceDictionary
+                {
+                    Source = new Uri(themeXamlPath)
+                };
+                app.Resources.MergedDictionaries.Clear();
+                app.Resources.MergedDictionaries.Add(dict);
+
+                // Performance mode: shadows (ShadowLevel), the timeline gradient
+                // (TimelineGradientEnabled) and animations (AnimationLevel) are NOT resource
+                // overrides. Shadows used to be nulled out via a DynamicResource-to-{x:Null}
+                // resource-dictionary merge (Themes/PerformanceOverrides.Shadows.xaml), but
+                // that didn't reliably repaint elements that also use CacheMode="BitmapCache"
+                // for render performance - see PerformanceState.cs, which SetShadowLevel now
+                // drives instead, reaching every shared Style/ControlTemplate shadow via a
+                // DataTrigger bound to PerformanceState.Instance.ShowShadows. A DynamicResource
+                // Duration inside a Storyboard's EnterActions is separately not valid WPF
+                // (throws XamlParseException at parse time), so animations and the gradient
+                // are likewise gated per-view via bindable DPs + (Multi)DataTriggers (see
+                // MainWindow, CustomTitleBar, AnalyticsControl, TextEditorControl, and
+                // PERFORMANCE_SETTINGS_PLAN.md).
+            }
+            Log.Information($"Farbschema angewendet: ThemeMode = {CurrentThemeMode}, IsDarkMode = {IsDarkMode}, ShadowLevel = {ShadowLevel}, TimelineGradientEnabled = {TimelineGradientEnabled}, AnimationLevel = {AnimationLevel}");
+        }
+
+        public static bool IsWindowsInDarkMode()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    var value = key?.GetValue("AppsUseLightTheme");
+                    if (value is int i)
+                    {
+                        return i == 0;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Fehler beim Lesen des Windows-Farbschemas aus der Registry: {ex.Message}");
+            }
+            return false;
+        }
+
+        private static System.Windows.Media.ImageSource? _appIcon;
+        private static System.Windows.Media.ImageSource? GetAppIcon()
+        {
+            if (_appIcon != null) return _appIcon;
+            try
+            {
+                string? processPath = Environment.ProcessPath;
+                if (!string.IsNullOrEmpty(processPath))
+                {
+                    using (var icon = System.Drawing.Icon.ExtractAssociatedIcon(processPath))
+                    {
+                        if (icon != null)
+                        {
+                            _appIcon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
+                                icon.Handle,
+                                Int32Rect.Empty,
+                                System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Fehler beim Laden des Anwendungs-Icons: {ex.Message}");
+            }
+            return _appIcon;
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            KeystrokeActivityService.SetEnabled(false);
+            Log.Information("Application Exited (WPF)");
+            Log.CloseAndFlush();
+            base.OnExit(e);
+        }
+    }
+}

@@ -1,0 +1,1194 @@
+using ArbeitszeitBericht.Helpers;
+using ArbeitszeitBericht.Models;
+using ArbeitszeitBericht.Services;
+using ArbeitszeitBericht.ViewModels;
+using Serilog;
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace ArbeitszeitBericht.Views
+{
+    public partial class TextEditorControl : UserControl
+    {
+        private TextEditorViewModel _viewModel;
+        private DispatcherTimer _previewTimer;
+        private bool _isLoading = false;
+        private bool _isDirty = false;
+        private DispatcherTimer? _statusTimer;
+        private DispatcherTimer? _activityRefreshTimer;
+
+        public event EventHandler? Saved;
+        public event EventHandler<DateTime>? DateChanged;
+
+        public ObservableCollection<string> AvailableProjects { get; } = new ObservableCollection<string>();
+        public ObservableCollection<TimeEntryItem> TimelineItems { get; } = new ObservableCollection<TimeEntryItem>();
+
+        public static readonly DependencyProperty DayDurationsProperty =
+            DependencyProperty.Register(nameof(DayDurations), typeof(Dictionary<DateTime, TimeSpan>), typeof(TextEditorControl), new PropertyMetadata(null));
+
+        public Dictionary<DateTime, TimeSpan> DayDurations
+        {
+            get => (Dictionary<DateTime, TimeSpan>)GetValue(DayDurationsProperty);
+            set => SetValue(DayDurationsProperty, value);
+        }
+
+        public DateTime CurrentDate => _viewModel.CurrentDate;
+        public bool IsDirty => _isDirty;
+
+        // Performance mode: independent DependencyProperties so the timeline node's inline
+        // shadow (ShowNodeShadow) and the track-segment gradient (ShowTimelineGradient) can
+        // each be gated by their own setting from XAML DataTriggers. Neither is a shared
+        // theme resource - the node's shadow is a literal DropShadowEffect inside a
+        // Setter.Value, and the gradient is a MultiBinding - so a ResourceDictionary override
+        // can't reach them the way it reaches InputShadowEffect/GroupBoxShadowEffect.
+        // ShowNodeShadow specifically only turns on at the top ShadowLevel stage
+        // (App.MaxShadowLevel): it's the per-row, per-layout-pass shadow the "Reduced" level
+        // exists to remove, while the shared Input/GroupBox/WarningShadowEffect resources
+        // stay on at Reduced (see ApplyTheme() in App.xaml.cs). Set from App.ShadowLevel /
+        // App.TimelineGradientEnabled in the constructor below, and kept independent of each
+        // other (see PERFORMANCE_SETTINGS_PLAN.md and Helpers/PerformanceStages.cs).
+        public static readonly DependencyProperty ShowNodeShadowProperty =
+            DependencyProperty.Register(nameof(ShowNodeShadow), typeof(bool), typeof(TextEditorControl), new PropertyMetadata(true));
+
+        public bool ShowNodeShadow
+        {
+            get => (bool)GetValue(ShowNodeShadowProperty);
+            set => SetValue(ShowNodeShadowProperty, value);
+        }
+
+        public static readonly DependencyProperty ShowTimelineGradientProperty =
+            DependencyProperty.Register(nameof(ShowTimelineGradient), typeof(bool), typeof(TextEditorControl), new PropertyMetadata(true));
+
+        public bool ShowTimelineGradient
+        {
+            get => (bool)GetValue(ShowTimelineGradientProperty);
+            set => SetValue(ShowTimelineGradientProperty, value);
+        }
+
+        // Optional "Aktivitäts-Zeitleiste" (see KeystrokeActivityService, TimeEntryItem,
+        // App.ActivityTimelineEnabled). Same shape as ShowNodeShadow/ShowTimelineGradient
+        // above - a plain DP so the DataTemplate's ShowActivityAnchor/DataTriggers can react
+        // to it live, kept in sync with App.ActivityTimelineEnabled from
+        // ApplyPerformanceSettings() below (reusing that method/its PerformanceSettingsChanged
+        // subscription rather than adding a second one, even though this isn't strictly a
+        // performance setting - see App.SetActivityTimelineEnabled).
+        public static readonly DependencyProperty ShowActivityTimelineProperty =
+            DependencyProperty.Register(nameof(ShowActivityTimeline), typeof(bool), typeof(TextEditorControl), new PropertyMetadata(false));
+
+        public bool ShowActivityTimeline
+        {
+            get => (bool)GetValue(ShowActivityTimelineProperty);
+            set => SetValue(ShowActivityTimelineProperty, value);
+        }
+
+        public TextEditorControl() : this(Properties.Settings.Default.FolderPath, DateTime.Today)
+        {
+        }
+
+        public TextEditorControl(string directoryPath, DateTime? date = null)
+        {
+            _isLoading = true;
+            InitializeComponent();
+            DataContext = this;
+
+            if (string.IsNullOrEmpty(directoryPath))
+            {
+                directoryPath = Properties.Settings.Default.FolderPath;
+            }
+
+            _viewModel = new TextEditorViewModel(directoryPath, date ?? DateTime.Today);
+
+            int delay = Properties.Settings.Default.PreviewDelay > 0 ? Properties.Settings.Default.PreviewDelay : 500;
+            _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(delay) };
+            _previewTimer.Tick += PreviewTimer_Tick;
+
+            TimelineItemsControl.ItemsSource = TimelineItems;
+
+            // The timeline's per-row track segment (see TextEditorControl.xaml /
+            // TimelineSegmentConverter) draws a gradient from this row's node color to the
+            // NEXT row's node color, so it needs to repaint whenever a neighboring row is
+            // added or removed - not just when its own Time/Project changes. A plain Binding
+            // doesn't react to CollectionChanged, so refresh the ItemsControl explicitly
+            // whenever the collection is structurally mutated (Add/Insert/Remove/Clear);
+            // this re-evaluates every row's bindings, including the segment converter.
+            TimelineItems.CollectionChanged += (s, e) => TimelineItemsControl.Items.Refresh();
+
+            // Command bindings for Ctrl+S inside editor
+            CommandBindings.Add(new CommandBinding(ApplicationCommands.Save, (s, e) => SaveCurrentFile()));
+            InputBindings.Add(new KeyBinding(ApplicationCommands.Save, Key.S, ModifierKeys.Control));
+
+            LoadAvailableProjects();
+            LoadDate(directoryPath, _viewModel.CurrentDate);
+
+            UpdatePreview();
+
+            // Performance mode: read the current settings once at construction (matches how
+            // PreviewDelay is already read once here), then keep this control's own toggle
+            // state in sync live if the user changes a performance setting while this editor
+            // tab stays open - otherwise it would only pick up the change the next time this
+            // day is reopened. ShowNodeShadow/ShowTimelineGradient are plain DependencyProperties
+            // (not DynamicResource-backed), so they need this explicit nudge; theme colors
+            // don't, which is why only these two are wired up here.
+            ApplyPerformanceSettings();
+            App.PerformanceSettingsChanged += OnPerformanceSettingsChanged;
+        }
+
+        private void OnPerformanceSettingsChanged(object? sender, EventArgs e)
+        {
+            Dispatcher.Invoke(ApplyPerformanceSettings);
+        }
+
+        private void ApplyPerformanceSettings()
+        {
+            ShowNodeShadow = App.ShadowLevel >= App.MaxShadowLevel;
+            ShowTimelineGradient = App.TimelineGradientEnabled;
+            // Track-segment gradient bindings don't react to a plain DP change on their own
+            // (same reason CollectionChanged forces this above), so force a re-evaluation.
+            TimelineItemsControl.Items.Refresh();
+
+            ShowActivityTimeline = App.ActivityTimelineEnabled;
+            LoadActivityData();
+            UpdateActivityRefreshTimer();
+        }
+
+        /// <summary>
+        /// Loads (or clears) each row's ActivityFraction - see TimeEntryItem.ActivityFraction
+        /// for what it means. Called whenever a new date is opened, whenever the feature is
+        /// toggled in Settings (via ApplyPerformanceSettings/OnPerformanceSettingsChanged) and
+        /// periodically while viewing today (see UpdateActivityRefreshTimer), so an editor
+        /// left open while the user keeps typing shows up-to-date bars without reopening the
+        /// tab.
+        /// </summary>
+        private void LoadActivityData()
+        {
+            if (!ShowActivityTimeline)
+            {
+                ClearActivityData();
+                return;
+            }
+
+            try
+            {
+                var minuteCounts = DatabaseService.GetKeystrokeMinuteCounts(_viewModel.DirectoryPath, _viewModel.CurrentDate);
+                if (minuteCounts.Count == 0)
+                {
+                    ClearActivityData();
+                    return;
+                }
+
+                // Each entry's rate covers its own interval [this.Time, next.Time) - keystrokes
+                // in that window, divided by the interval's length in minutes, so a short and a
+                // long entry are compared fairly (see TimeEntryItem.ActivityFraction).
+                var rates = new List<(TimeEntryItem Item, double Rate, long KeyCount)>();
+                for (int i = 0; i < TimelineItems.Count - 1; i++)
+                {
+                    var current = TimelineItems[i];
+                    var next = TimelineItems[i + 1];
+
+                    if (!TimeEntryItem.TryParseTime(current.Time, out var currentTime) ||
+                        !TimeEntryItem.TryParseTime(next.Time, out var nextTime))
+                    {
+                        continue;
+                    }
+
+                    double durationMinutes = (nextTime - currentTime).TotalMinutes;
+                    if (durationMinutes <= 0)
+                    {
+                        continue;
+                    }
+
+                    int startMinute = (int)currentTime.TotalMinutes;
+                    int endMinute = (int)nextTime.TotalMinutes;
+
+                    long keyCount = 0;
+                    for (int minute = startMinute; minute < endMinute; minute++)
+                    {
+                        if (minuteCounts.TryGetValue(minute, out var minuteCount))
+                        {
+                            keyCount += minuteCount;
+                        }
+                    }
+
+                    rates.Add((current, keyCount / durationMinutes, keyCount));
+                }
+
+                // The trailing "Aktiv"/"Ende" row (see UpdateDurationsAndValidation) has no
+                // following entry to diff against, so the loop above never covers it. Give it
+                // an interval anyway: when viewing today, its open end is "now" (mirroring the
+                // "Aktiv" label itself); for any other day "now" is meaningless, so fall back to
+                // a fixed 15-minute window instead.
+                if (TimelineItems.Count > 0)
+                {
+                    var lastItem = TimelineItems[^1];
+                    if (TimeEntryItem.TryParseTime(lastItem.Time, out var lastTime))
+                    {
+                        double lastDurationMinutes = _viewModel.CurrentDate.Date == DateTime.Today
+                            ? (DateTime.Now.TimeOfDay - lastTime).TotalMinutes
+                            : 15.0;
+
+                        if (lastDurationMinutes > 0)
+                        {
+                            int startMinute = (int)lastTime.TotalMinutes;
+                            int endMinute = startMinute + (int)Math.Ceiling(lastDurationMinutes);
+
+                            long keyCount = 0;
+                            for (int minute = startMinute; minute < endMinute; minute++)
+                            {
+                                if (minuteCounts.TryGetValue(minute, out var minuteCount))
+                                {
+                                    keyCount += minuteCount;
+                                }
+                            }
+
+                            rates.Add((lastItem, keyCount / lastDurationMinutes, keyCount));
+                        }
+                    }
+                }
+
+                double maxRate = rates.Count > 0 ? rates.Max(r => r.Rate) : 0.0;
+                var itemsWithRate = new HashSet<TimeEntryItem>(rates.Select(r => r.Item));
+
+                foreach (var item in TimelineItems)
+                {
+                    if (!itemsWithRate.Contains(item))
+                    {
+                        item.ActivityFraction = 0.0;
+                        item.ActivityKeyCount = 0;
+                        item.ActivityRatePerMinute = 0.0;
+                    }
+                }
+                foreach (var (item, rate, keyCount) in rates)
+                {
+                    item.ActivityFraction = maxRate > 0.0 ? rate / maxRate : 0.0;
+                    item.ActivityKeyCount = keyCount;
+                    item.ActivityRatePerMinute = rate;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Aktivitäts-Zeitleiste konnte nicht geladen werden.");
+                ClearActivityData();
+            }
+        }
+
+        private void ClearActivityData()
+        {
+            foreach (var item in TimelineItems)
+            {
+                item.ActivityFraction = 0.0;
+                item.ActivityKeyCount = 0;
+                item.ActivityRatePerMinute = 0.0;
+            }
+        }
+
+        /// <summary>
+        /// Hover popup for the activity bar (see PopupActivityHover in the XAML) - replaces the
+        /// old plain ToolTip, which had a bug worth noting: ToolTip="{Binding Converter=...}"
+        /// bound to the WHOLE DataContext with no Path, and a path-less binding only refreshes
+        /// on an "everything changed" notification, not on a specific property's PropertyChanged
+        /// (which is what ActivityFraction/ActivityKeyCount actually raise) - so once a row's
+        /// tooltip had been shown once, it never picked up later updates from LoadActivityData
+        /// until the whole control (and its TimeEntryItems) got recreated by reopening the tab.
+        /// Reading the values directly here at hover time, instead of via a XAML binding,
+        /// sidesteps that whole class of staleness: whatever LoadActivityData last wrote onto
+        /// the item is what gets shown, every time the mouse enters.
+        /// </summary>
+        private void ActivityBar_MouseEnter(object sender, MouseEventArgs e)
+        {
+            if (sender is not FrameworkElement bar || bar.DataContext is not TimeEntryItem item)
+            {
+                return;
+            }
+
+            if (!item.HasActivityData)
+            {
+                return;
+            }
+
+            TextActivityPopupKeyCount.Text = $"{item.ActivityKeyCount} Tastenanschläge";
+            TextActivityPopupRate.Text = $"{item.ActivityRatePerMinute:0.0} / Min";
+
+            PopupActivityHover.PlacementTarget = bar;
+            PopupActivityHover.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
+            {
+                // Opens to the right of the bar, vertically centered on it. The popup's own
+                // root Grid has Margin="5" (for the drop shadow), which pushes the visible
+                // arrow tip 5px further right than a raw offset would suggest - trimmed here
+                // so the arrow sits snug against the bar instead of floating.
+                double x = targetSize.Width + 1;
+                double y = (targetSize.Height - popupSize.Height) / 2.0;
+                return new CustomPopupPlacement[] { new CustomPopupPlacement(new Point(x, y), PopupPrimaryAxis.Vertical) };
+            };
+            PopupActivityHover.IsOpen = true;
+        }
+
+        private void ActivityBar_MouseLeave(object sender, MouseEventArgs e)
+        {
+            PopupActivityHover.IsOpen = false;
+        }
+
+        /// <summary>
+        /// Only bothers re-querying keystroke activity on a timer while it could possibly
+        /// still be changing: the feature is on AND the open day is today. A past day's
+        /// activity data is immutable (nobody is typing in the past), so there's no reason to
+        /// keep polling it.
+        /// </summary>
+        private void UpdateActivityRefreshTimer()
+        {
+            bool shouldRun = ShowActivityTimeline && _viewModel.CurrentDate.Date == DateTime.Today;
+
+            if (shouldRun)
+            {
+                if (_activityRefreshTimer == null)
+                {
+                    _activityRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+                    _activityRefreshTimer.Tick += (s, e) => LoadActivityData();
+                }
+                if (!_activityRefreshTimer.IsEnabled)
+                {
+                    _activityRefreshTimer.Start();
+                }
+            }
+            else
+            {
+                _activityRefreshTimer?.Stop();
+            }
+        }
+
+        private void LoadAvailableProjects()
+        {
+            string directory = _viewModel.DirectoryPath;
+            var projects = DatabaseService.GetUniqueProjects(directory);
+            var newSet = new HashSet<string>(projects);
+
+            for (int i = AvailableProjects.Count - 1; i >= 0; i--)
+            {
+                if (!newSet.Contains(AvailableProjects[i]))
+                {
+                    AvailableProjects.RemoveAt(i);
+                }
+            }
+
+            var existingSet = new HashSet<string>(AvailableProjects);
+            foreach (var project in projects)
+            {
+                if (!existingSet.Contains(project))
+                {
+                    AvailableProjects.Add(project);
+                }
+            }
+        }
+
+        // Called by MainWindow whenever a project is deleted, renamed, or merged in Project
+        // Management, so this already-open tab reflects the change immediately instead of
+        // going stale until the tab is closed and reopened.
+        //
+        // On delete: the row's project NAME is left as-is (the database has already moved
+        // its entries to "Gelöscht" underneath, but showing that here would erase what the
+        // user typed from view for no benefit) - instead the row's existing warning badge
+        // ("!" icon, otherwise only used for time-validation errors) is turned on to flag
+        // that the project no longer exists.
+        //
+        // On rename/merge: the entries have legitimately moved to a different, still-live
+        // project, so the row is relabeled to match.
+        public void ReconcileProjectRename(string oldName, string newName, bool wasDeleted)
+        {
+            if (string.IsNullOrEmpty(oldName) || oldName.Equals(newName, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            // Neither branch below is a new edit the user needs to save (the database already
+            // reflects it via DeleteProject/UpdateProject/MergeProjects), so suppress the
+            // dirty-tracking that TimelineItem_PropertyChanged would otherwise trigger.
+            bool wasLoading = _isLoading;
+            _isLoading = true;
+            bool affectedThisTab = false;
+            try
+            {
+                foreach (var item in TimelineItems)
+                {
+                    if (string.IsNullOrEmpty(item.Project) || !item.Project.Equals(oldName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    affectedThisTab = true;
+
+                    if (wasDeleted)
+                    {
+                        item.IsDeletedProject = true;
+                    }
+                    else
+                    {
+                        item.Project = newName;
+                    }
+                }
+            }
+            finally
+            {
+                _isLoading = wasLoading;
+            }
+
+            LoadAvailableProjects();
+
+            if (affectedThisTab)
+            {
+                UpdateDurationsAndValidation();
+                UpdatePreview();
+            }
+        }
+
+        public void LoadDate(string directoryPath, DateTime date)
+        {
+            if (!PromptToSaveIfDirty())
+            {
+                return;
+            }
+
+            _isLoading = true;
+            _viewModel.DirectoryPath = directoryPath;
+            _viewModel.CurrentDate = date;
+
+            TimelineItems.Clear();
+            var entries = _viewModel.GetEntries();
+
+            foreach (var entry in entries)
+            {
+                entry.PropertyChanged += TimelineItem_PropertyChanged;
+                TimelineItems.Add(entry);
+            }
+
+            LoadAvailableProjects();
+            UpdateDurationsAndValidation();
+            LoadMonthData(date);
+            _isLoading = false;
+            SetDirtyState(false);
+            UpdatePreview();
+            LoadActivityData();
+            UpdateActivityRefreshTimer();
+            ShowStatusMessage($"Einträge für {date:dd.MM.yyyy} geladen.");
+            Log.Information($"Datum im Editor geladen: {date:yyyy-MM-dd}");
+
+            DateChanged?.Invoke(this, date);
+        }
+
+        private void TimelineItem_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (_isLoading) return;
+
+            if (e.PropertyName == nameof(TimeEntryItem.Time) ||
+                e.PropertyName == nameof(TimeEntryItem.Project))
+            {
+                // A real user edit to the project field supersedes any earlier "this project
+                // was deleted" flag from ReconcileProjectRename - whatever they've typed now
+                // is what matters going forward.
+                if (e.PropertyName == nameof(TimeEntryItem.Project) && sender is TimeEntryItem editedItem)
+                {
+                    editedItem.IsDeletedProject = false;
+                }
+
+                UpdateDurationsAndValidation();
+                MarkAsDirty();
+
+                _previewTimer.Stop();
+                _previewTimer.Start();
+            }
+        }
+
+        private void UpdateDurationsAndValidation()
+        {
+            TimeSpan previousTime = TimeSpan.Zero;
+            bool hasPrevious = false;
+
+            for (int i = 0; i < TimelineItems.Count; i++)
+            {
+                var current = TimelineItems[i];
+                current.ValidationError = string.Empty;
+                current.IsValid = true;
+                current.IsDurationWarning = false;
+
+                if (!TimeEntryItem.TryParseTime(current.Time, out var currentTime))
+                {
+                    // An empty time is a not-yet-filled-in new row, not a mistake the user
+                    // made - only flag the warning badge once there's actually invalid text
+                    // in the field (e.g. "abc" or "99:99").
+                    current.ValidationError = string.IsNullOrEmpty(current.Time)
+                        ? string.Empty
+                        : "Ungültige Uhrzeit (z.B. 08:00 oder 830)";
+                    current.IsValid = false;
+                    current.DurationText = string.Empty;
+                    continue;
+                }
+
+                if (hasPrevious && currentTime < previousTime)
+                {
+                    current.ValidationError = "Uhrzeit liegt vor dem vorherigen Eintrag";
+                    current.IsValid = false;
+                }
+
+                if (hasPrevious)
+                {
+                    var prev = TimelineItems[i - 1];
+                    if (prev.IsValid)
+                    {
+                        var duration = currentTime - previousTime;
+                        if (duration < TimeSpan.Zero)
+                        {
+                            prev.DurationText = "Error";
+                            prev.IsDurationWarning = true;
+                        }
+                        else
+                        {
+                            prev.DurationText = TimeHelper.FormatTimeSpan(duration);
+                            prev.IsDurationWarning = false;
+                        }
+                    }
+                    else
+                    {
+                        prev.DurationText = string.Empty;
+                    }
+                }
+
+                previousTime = currentTime;
+                hasPrevious = true;
+            }
+
+            if (TimelineItems.Count > 0)
+            {
+                var last = TimelineItems[^1];
+                last.DurationText = last.IsFeierabend ? "Ende" : "Aktiv";
+                last.IsDurationWarning = false;
+            }
+        }
+
+        /// <summary>
+        /// Copies a row's duration badge text (e.g. "08:15") to the clipboard when clicked.
+        /// The button is IsEnabled="{Binding IsCopyableDuration}" (see TimeEntryItem), so this
+        /// only ever fires for rows with a real duration - placeholder states like "Aktiv",
+        /// "Ende", "Error" or an empty badge leave the button disabled and unclickable. The
+        /// IsCopyableDuration re-check here is just defense in depth.
+        /// </summary>
+        private void DurationBadge_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement element || element.DataContext is not TimeEntryItem entry)
+            {
+                return;
+            }
+
+            string durationText = entry.DurationText;
+            if (!entry.IsCopyableDuration)
+            {
+                return;
+            }
+
+            try
+            {
+                Clipboard.SetText(durationText);
+                ToastService.Success($"Dauer {durationText} in Zwischenablage kopiert");
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Fehler beim Kopieren der Dauer in die Zwischenablage: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Called by MainWindow when the user starts dragging a window edge/corner
+        /// (WM_ENTERSIZEMOVE). Collapsing TimelineItemsControl means WPF has nothing
+        /// expensive to measure/arrange for the many WM_SIZE messages that follow during the
+        /// drag - profiling showed the lag wasn't any single element, but the sheer number of
+        /// full layout passes WPF runs (one per WM_SIZE) against the timeline's ~12+
+        /// elements per row. The Grid it lives in (Grid.Row="2", Height="*") keeps its slot
+        /// either way, so nothing else in the editor reflows - the timeline area is just
+        /// briefly blank for the duration of the drag, then reappears instantly once it ends.
+        /// </summary>
+        public void BeginResizeSuspend()
+        {
+            TimelineItemsControl.Visibility = Visibility.Collapsed;
+            TimelineResizePlaceholder.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>
+        /// Called by MainWindow when the drag ends (WM_EXITSIZEMOVE). Restoring visibility
+        /// lets the timeline lay out once, at the final size, instead of on every
+        /// intermediate size during the drag.
+        /// </summary>
+        public void EndResizeSuspend()
+        {
+            TimelineResizePlaceholder.Visibility = Visibility.Collapsed;
+            TimelineItemsControl.Visibility = Visibility.Visible;
+        }
+
+        private void ButtonSave_Click(object sender, RoutedEventArgs e)
+        {
+            SaveCurrentFile();
+        }
+
+        private void CommitAllPendingEdits()
+        {
+            // TimelineItemsControl is now virtualized (see XAML comment on the Timeline
+            // Section), so a row scrolled out of view has NO realized container - a plain
+            // visual-tree walk would silently skip it, which here would mean an edited-but-
+            // not-yet-committed project name in an off-screen row gets lost on save. Scroll
+            // each item into view (which forces the virtualizing panel to realize its
+            // container) before looking it up, then restore the scroll position afterwards
+            // so committing edits doesn't visibly jump the list around.
+            object? previouslyVisible = TimelineItems.Count > 0 ? TimelineItems[0] : null;
+
+            foreach (var item in TimelineItems)
+            {
+                ScrollTimelineItemIntoView(item);
+
+                var container = FindVisualChildByDataContext(TimelineItemsControl, item);
+                if (container == null) continue;
+
+                var comboBox = FindVisualChild<ComboBox>(container);
+                if (comboBox != null)
+                {
+                    var editableTextBox = comboBox.Template.FindName("PART_EditableTextBox", comboBox) as TextBox;
+                    if (editableTextBox != null)
+                    {
+                        item.Project = editableTextBox.Text;
+                    }
+                }
+            }
+
+            if (previouslyVisible != null)
+            {
+                ScrollTimelineItemIntoView((TimeEntryItem)previouslyVisible);
+            }
+        }
+
+        public bool SaveCurrentFile()
+        {
+            CommitAllPendingEdits();
+
+            string dateFormatted = _viewModel.CurrentDate.ToString("dd.MM.yyyy");
+
+            if (!_isDirty)
+            {
+                ToastService.Success($"Einträge vom {dateFormatted} bereits gespeichert.");
+                return true;
+            }
+
+            var entries = TimelineItems.ToList();
+
+            if (_viewModel.SaveEntries(entries))
+            {
+                SetDirtyState(false);
+                ToastService.Success($"Einträge vom {dateFormatted} gespeichert.");
+                LoadAvailableProjects();
+                LoadMonthData(_viewModel.CurrentDate);
+                Saved?.Invoke(this, EventArgs.Empty);
+                return true;
+            }
+            else
+            {
+                CustomMessageBox.Show(Window.GetWindow(this), "Fehler beim Speichern der Einträge.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+            }
+        }
+
+        private void PreviewTimer_Tick(object? sender, EventArgs e)
+        {
+            _previewTimer.Stop();
+            UpdatePreview();
+            // Recomputed on the same debounced timer as the preview, not on every keystroke -
+            // an edited Time shifts that row's interval boundaries, so the activity bars
+            // (which are computed from ALL rows' Time values, see LoadActivityData) can go
+            // stale otherwise. Cheap no-op when the feature is off.
+            LoadActivityData();
+        }
+
+        private void UpdatePreview()
+        {
+            try
+            {
+                var (workTotal, breakTotal) = TextEditorViewModel.CalculateWorkAndBreakDuration(TimelineItems.ToList());
+                if (TextBlockTotalTime != null)
+                {
+                    TextBlockTotalTime.Text = $"Arbeitszeit: {TimeHelper.FormatTimeSpan(workTotal)} h";
+                }
+
+                if (BorderArbZgWarning != null && TextArbZgWarningMessage != null)
+                {
+                    if (Properties.Settings.Default.EnableBreakWarnings && workTotal > TimeSpan.Zero)
+                    {
+                        var warning = ArbZgHelper.CheckRules(workTotal, breakTotal);
+                        if (warning.HasWarning)
+                        {
+                            BorderArbZgWarning.Visibility = Visibility.Visible;
+                            TextArbZgWarningMessage.Text = warning.Message;
+
+                            if (warning.IsSevere)
+                            {
+                                BorderArbZgWarning.Background = (Brush)FindResource("ErrorBadgeBackgroundBrush");
+                                BorderArbZgWarning.BorderBrush = (Brush)FindResource("ErrorBrush");
+                                TextArbZgWarningMessage.Foreground = (Brush)FindResource("ErrorBrush");
+                            }
+                            else
+                            {
+                                BorderArbZgWarning.Background = (Brush)FindResource("WarningBadgeBackgroundBrush");
+                                BorderArbZgWarning.BorderBrush = (Brush)FindResource("WarningBrush");
+                                TextArbZgWarningMessage.Foreground = (Brush)FindResource("WarningBrush");
+                            }
+                        }
+                        else
+                        {
+                            BorderArbZgWarning.Visibility = Visibility.Collapsed;
+                        }
+                    }
+                    else
+                    {
+                        BorderArbZgWarning.Visibility = Visibility.Collapsed;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Vorschau konnte nicht erstellt werden: {ex.Message}");
+            }
+        }
+
+        private void MarkAsDirty()
+        {
+            if (!_isDirty)
+            {
+                SetDirtyState(true);
+            }
+        }
+
+        private void SetDirtyState(bool isDirty)
+        {
+            _isDirty = isDirty;
+            if (SavedBadge != null && UnsavedBadge != null)
+            {
+                SavedBadge.Visibility = isDirty ? Visibility.Collapsed : Visibility.Visible;
+                UnsavedBadge.Visibility = isDirty ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        private void ShowStatusMessage(string message)
+        {
+            TextBlockStatus.Text = message;
+
+            if (_statusTimer == null)
+            {
+                _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                _statusTimer.Tick += (s, ev) =>
+                {
+                    _statusTimer.Stop();
+                    TextBlockStatus.Text = string.Empty;
+                };
+            }
+
+            _statusTimer.Stop();
+            _statusTimer.Start();
+        }
+
+        public bool PromptToSaveIfDirty()
+        {
+            if (!_isDirty) return true;
+
+            var window = Window.GetWindow(this);
+            var result = CustomMessageBox.Show(
+                window,
+                $"Möchten Sie die Änderungen für {_viewModel.CurrentDate:dd.MM.yyyy} speichern?",
+                "Ungespeicherte Änderungen",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Warning);
+
+            if (result == MessageBoxResult.Yes)
+            {
+                return SaveCurrentFile();
+            }
+            else if (result == MessageBoxResult.No)
+            {
+                return true;
+            }
+            return false;
+        }
+
+        private static TimeSpan RoundTimeSpan(TimeSpan ts)
+        {
+            int roundMinutes = Properties.Settings.Default.TimeRoundingMinutes;
+            if (roundMinutes <= 1) return ts;
+
+            double totalMinutes = ts.TotalMinutes;
+            double roundedMinutes = Math.Round(totalMinutes / roundMinutes, MidpointRounding.AwayFromZero) * roundMinutes;
+            int roundedTotal = (int)roundedMinutes;
+            int hours = (roundedTotal / 60) % 24;
+            int minutes = roundedTotal % 60;
+            return new TimeSpan(hours, minutes, 0);
+        }
+
+        private string GetDefaultProjectForNewRow(TimeEntryItem? precedingItem = null)
+        {
+            string mode = Properties.Settings.Default.DefaultProjectMode ?? "None";
+            if (string.Equals(mode, "LastUsed", StringComparison.OrdinalIgnoreCase))
+            {
+                if (precedingItem != null && !string.IsNullOrWhiteSpace(precedingItem.Project))
+                {
+                    return precedingItem.Project;
+                }
+                var lastWithProject = TimelineItems.LastOrDefault(i => !string.IsNullOrWhiteSpace(i.Project));
+                if (lastWithProject != null) return lastWithProject.Project;
+            }
+            else if (string.Equals(mode, "Custom", StringComparison.OrdinalIgnoreCase))
+            {
+                return Properties.Settings.Default.DefaultCustomProject ?? "Allgemein";
+            }
+            return string.Empty;
+        }
+
+        private void TimeTextBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (sender is TextBox textBox && textBox.DataContext is TimeEntryItem item)
+            {
+                if (TimeEntryItem.TryParseTime(item.Time, out var ts))
+                {
+                    ts = RoundTimeSpan(ts);
+                    item.Time = ts.ToString(@"hh\:mm");
+                }
+            }
+        }
+
+        private void TimeTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                HandleTimeInputConfirm(sender, e);
+            }
+        }
+
+        private void TimeTextBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                HandleTimeInputConfirm(sender, e);
+            }
+        }
+
+        private void HandleTimeInputConfirm(object sender, KeyEventArgs e)
+        {
+            if (sender is TextBox textBox && textBox.DataContext is TimeEntryItem item)
+            {
+                var expression = textBox.GetBindingExpression(TextBox.TextProperty);
+                expression?.UpdateSource();
+
+                if (TimeEntryItem.TryParseTime(item.Time, out var ts))
+                {
+                    item.Time = ts.ToString(@"hh\:mm");
+                }
+
+                FocusRowProject(item);
+                e.Handled = true;
+            }
+        }
+
+        private void ProjectComboBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                HandleProjectInputConfirm(sender, e);
+            }
+        }
+
+        private void ProjectComboBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Tab || e.Key == Key.Enter)
+            {
+                HandleProjectInputConfirm(sender, e);
+            }
+        }
+
+        private void HandleProjectInputConfirm(object sender, KeyEventArgs e)
+        {
+            if (sender is ComboBox comboBox && comboBox.DataContext is TimeEntryItem item)
+            {
+                TextBox? editableTextBox = comboBox.Template.FindName("PART_EditableTextBox", comboBox) as TextBox;
+
+                string confirmedText = string.Empty;
+                if (comboBox.SelectedItem != null)
+                {
+                    confirmedText = comboBox.SelectedItem.ToString() ?? string.Empty;
+                }
+                else if (editableTextBox != null)
+                {
+                    confirmedText = editableTextBox.Text;
+                }
+                else
+                {
+                    confirmedText = comboBox.Text;
+                }
+
+                if (string.IsNullOrEmpty(confirmedText) && editableTextBox != null)
+                {
+                    confirmedText = editableTextBox.Text;
+                }
+
+                item.Project = confirmedText;
+                comboBox.Text = confirmedText;
+
+                if (editableTextBox != null)
+                {
+                    editableTextBox.Text = confirmedText;
+                    // Clear autocomplete selection highlight and position caret at end of text
+                    editableTextBox.Select(confirmedText.Length, 0);
+                    editableTextBox.CaretIndex = confirmedText.Length;
+                }
+
+                comboBox.IsDropDownOpen = false;
+
+                int index = TimelineItems.IndexOf(item);
+
+                if (e.Key == Key.Tab)
+                {
+                    if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
+                    {
+                        FocusRowTime(item);
+                    }
+                    else if (index >= 0 && index < TimelineItems.Count - 1)
+                    {
+                        // Tab accepts autocomplete and moves to next existing row
+                        FocusRowTime(TimelineItems[index + 1]);
+                    }
+                    else if (editableTextBox != null)
+                    {
+                        // On last row, clear selection explicitly so text is visibly committed and unhighlighted
+                        editableTextBox.Select(confirmedText.Length, 0);
+                    }
+                }
+                else if (e.Key == Key.Enter)
+                {
+                    if (index == TimelineItems.Count - 1)
+                    {
+                        // Enter accepts autocomplete AND creates a new entry on the last row
+                        AddNewEntryAndFocus();
+                    }
+                    else if (index >= 0 && index < TimelineItems.Count - 1)
+                    {
+                        FocusRowTime(TimelineItems[index + 1]);
+                    }
+                }
+
+                e.Handled = true;
+            }
+        }
+
+        private void ProjectComboBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (sender is ComboBox comboBox && comboBox.DataContext is TimeEntryItem item)
+            {
+                var expression = comboBox.GetBindingExpression(ComboBox.TextProperty);
+                expression?.UpdateSource();
+            }
+        }
+
+        private void InsertEntryButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button && button.DataContext is TimeEntryItem item)
+            {
+                int index = TimelineItems.IndexOf(item);
+                if (index >= 0)
+                {
+                    var newItem = new TimeEntryItem { Time = string.Empty, Project = GetDefaultProjectForNewRow(item) };
+                    newItem.PropertyChanged += TimelineItem_PropertyChanged;
+                    TimelineItems.Insert(index + 1, newItem);
+
+                    UpdateDurationsAndValidation();
+                    MarkAsDirty();
+                    UpdatePreview();
+
+                    FocusRowTime(newItem);
+                }
+            }
+        }
+
+        private void DeleteEntryButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button && button.DataContext is TimeEntryItem item)
+            {
+                int index = TimelineItems.IndexOf(item);
+                TimelineItems.Remove(item);
+                UpdateDurationsAndValidation();
+                MarkAsDirty();
+                UpdatePreview();
+
+                if (TimelineItems.Count > 0)
+                {
+                    int targetIndex = Math.Clamp(index, 0, TimelineItems.Count - 1);
+                    FocusRowTime(TimelineItems[targetIndex]);
+                }
+                else
+                {
+                    Focus();
+                }
+            }
+        }
+
+        private void AddEntryButton_Click(object sender, RoutedEventArgs e)
+        {
+            AddNewEntryAndFocus();
+        }
+
+        private void AddNewEntryAndFocus()
+        {
+            string initialTime = string.Empty;
+            TimeEntryItem? lastItem = null;
+
+            if (TimelineItems.Count > 0)
+            {
+                lastItem = TimelineItems[^1];
+                if (TimeEntryItem.TryParseTime(lastItem.Time, out var ts))
+                {
+                    initialTime = ts.ToString(@"hh\:mm");
+                }
+            }
+
+            var newItem = new TimeEntryItem { Time = initialTime, Project = GetDefaultProjectForNewRow(lastItem) };
+            newItem.PropertyChanged += TimelineItem_PropertyChanged;
+            TimelineItems.Add(newItem);
+
+            UpdateDurationsAndValidation();
+            MarkAsDirty();
+            UpdatePreview();
+
+            FocusRowTime(newItem);
+        }
+
+        private void FocusRowTime(TimeEntryItem item)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                // With virtualization, a newly inserted row may not have a realized
+                // container yet (e.g. it landed below the current viewport) - scroll it
+                // into view first so the panel creates its container before we look it up.
+                ScrollTimelineItemIntoView(item);
+
+                var container = FindVisualChildByDataContext(TimelineItemsControl, item);
+                if (container != null)
+                {
+                    var textBox = FindVisualChild<TextBox>(container);
+                    if (textBox != null)
+                    {
+                        textBox.Focus();
+                        textBox.SelectAll();
+                    }
+                }
+            }));
+        }
+
+        private void FocusRowProject(TimeEntryItem item)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                // Same virtualization consideration as FocusRowTime above.
+                ScrollTimelineItemIntoView(item);
+
+                var container = FindVisualChildByDataContext(TimelineItemsControl, item);
+                if (container != null)
+                {
+                    var comboBox = FindVisualChild<ComboBox>(container);
+                    if (comboBox != null)
+                    {
+                        comboBox.Focus();
+                        var editableTextBox = comboBox.Template.FindName("PART_EditableTextBox", comboBox) as TextBox;
+                        editableTextBox?.Focus();
+                        editableTextBox?.SelectAll();
+                    }
+                }
+            }));
+        }
+
+        /// <summary>
+        /// TimelineItemsControl is a plain ItemsControl (not a Selector), so it has no
+        /// built-in ScrollIntoView. With virtualization enabled, a row that isn't currently
+        /// realized has no container at all, so callers that need to find a row's container
+        /// (CommitAllPendingEdits, FocusRowTime, FocusRowProject) must force it into view
+        /// first via the BringIntoViewStackPanel item panel, then let layout catch up.
+        /// </summary>
+        private void ScrollTimelineItemIntoView(TimeEntryItem item)
+        {
+            int index = TimelineItems.IndexOf(item);
+            if (index < 0) return;
+
+            if (FindVisualChild<BringIntoViewStackPanel>(TimelineItemsControl) is BringIntoViewStackPanel panel)
+            {
+                panel.BringIndexIntoViewPublic(index);
+                TimelineItemsControl.UpdateLayout();
+            }
+        }
+
+        private DependencyObject? FindVisualChildByDataContext(DependencyObject parent, object dataContext)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is FrameworkElement fe && fe.DataContext == dataContext)
+                {
+                    return child;
+                }
+
+                var descendant = FindVisualChildByDataContext(child, dataContext);
+                if (descendant != null) return descendant;
+            }
+            return null;
+        }
+
+        private T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T typedChild)
+                {
+                    return typedChild;
+                }
+                var descendant = FindVisualChild<T>(child);
+                if (descendant != null) return descendant;
+            }
+            return null;
+        }
+
+        private void DatePickerCurrentDate_CalendarOpened(object sender, RoutedEventArgs e)
+        {
+            if (sender is DatePicker datePicker)
+            {
+                var popup = datePicker.Template.FindName("PART_Popup", datePicker) as System.Windows.Controls.Primitives.Popup;
+                if (popup != null && popup.Child is Calendar calendar)
+                {
+                    calendar.DisplayDateChanged -= DatePickerCalendar_DisplayDateChanged;
+                    calendar.DisplayDateChanged += DatePickerCalendar_DisplayDateChanged;
+                    LoadMonthData(calendar.DisplayDate, datePicker, calendar);
+                }
+                else
+                {
+                    LoadMonthData(datePicker.DisplayDate, datePicker, null);
+                }
+            }
+        }
+
+        private void DatePickerCalendar_DisplayDateChanged(object? sender, CalendarDateChangedEventArgs e)
+        {
+            if (sender is Calendar calendar)
+            {
+                LoadMonthData(calendar.DisplayDate, null, calendar);
+            }
+        }
+
+        private void LoadMonthData(DateTime displayDate, DatePicker? dp = null, Calendar? cal = null)
+        {
+            var durations = DatabaseService.LoadMonthDurations(_viewModel.DirectoryPath, displayDate);
+            DayDurations = durations;
+            if (dp != null) dp.Tag = durations;
+            if (cal != null) cal.Tag = durations;
+        }
+    }
+}
