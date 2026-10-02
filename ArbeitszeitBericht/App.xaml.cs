@@ -71,12 +71,19 @@ namespace ArbeitszeitBericht
         public static bool TimelineGradientEnabled { get; private set; } = true;
         public static int AnimationLevel { get; private set; } = MaxAnimationLevel;
 
+        // "Glas-Effekte" slider (only has an effect with the Liquid Glass material): at or above
+        // PerformanceStages.GlassLiveStage app content is blurred live (toast backdrop, overlay
+        // bars), see PerformanceState.UseGlassLive / UseOverlayBars, which ApplyTheme derives
+        // from this.
+        public static int GlassLevel { get; private set; } = MaxGlassLevel;
+
         // The top stage for each slider - i.e. what the slider's Maximum should be - read
         // from Helpers.PerformanceStages so adding or removing a stage there is the only
         // change needed; nothing here hardcodes a stage count. (The bottom stage/Minimum is
         // always 0 for both sliders, so there's no matching MinShadowLevel/MinAnimationLevel.)
         public static int MaxShadowLevel => Helpers.PerformanceStages.MaxValue(Helpers.PerformanceStages.Shadow);
         public static int MaxAnimationLevel => Helpers.PerformanceStages.MaxValue(Helpers.PerformanceStages.Animation);
+        public static int MaxGlassLevel => Helpers.PerformanceStages.MaxValue(Helpers.PerformanceStages.Glass);
 
         // Optional "Aktivitäts-Zeitleiste" (see KeystrokeActivityService / TextEditorControl):
         // off by default - unlike the performance-mode settings above, this one starts a
@@ -155,7 +162,7 @@ namespace ArbeitszeitBericht
             // Debug builds only: override material/theme/opacity for this run without touching
             // the saved user settings (used to check the app visually in each combination).
             // AZB_MATERIAL=Glass|Solid, AZB_THEME=<AppThemeMode>, AZB_BACKDROP=Acrylic|Mica,
-            // AZB_OPACITY=0..0.95 (invariant culture), AZB_LAYOUT=Classic|Floating.
+            // AZB_OPACITY=0..0.95 (invariant culture), AZB_LAYOUT=Classic|Floating, AZB_GLASSLEVEL=0|1.
             if (Enum.TryParse<AppMaterialMode>(Environment.GetEnvironmentVariable("AZB_MATERIAL"), true, out var envMaterial))
             {
                 CurrentMaterialMode = envMaterial;
@@ -183,6 +190,13 @@ namespace ArbeitszeitBericht
             ShadowLevel = ClampShadowLevel(ArbeitszeitBericht.Properties.Settings.Default.ShadowLevel);
             TimelineGradientEnabled = ArbeitszeitBericht.Properties.Settings.Default.EnableTimelineGradient;
             AnimationLevel = ClampAnimationLevel(ArbeitszeitBericht.Properties.Settings.Default.AnimationLevel);
+            GlassLevel = ClampGlassLevel(ArbeitszeitBericht.Properties.Settings.Default.GlassLevel);
+#if DEBUG
+            if (int.TryParse(Environment.GetEnvironmentVariable("AZB_GLASSLEVEL"), out var envGlassLevel))
+            {
+                GlassLevel = ClampGlassLevel(envGlassLevel);
+            }
+#endif
 
             ActivityTimelineEnabled = ArbeitszeitBericht.Properties.Settings.Default.EnableActivityTimeline;
             KeystrokeActivityService.SetEnabled(ActivityTimelineEnabled);
@@ -271,6 +285,7 @@ namespace ArbeitszeitBericht
         // negative.
         private static int ClampShadowLevel(int level) => Helpers.PerformanceStages.Clamp(Helpers.PerformanceStages.Shadow, level);
         private static int ClampAnimationLevel(int level) => Helpers.PerformanceStages.Clamp(Helpers.PerformanceStages.Animation, level);
+        private static int ClampGlassLevel(int level) => Helpers.PerformanceStages.Clamp(Helpers.PerformanceStages.Glass, level);
 
         // Performance mode setters. Each persists and re-applies immediately (no restart),
         // matching the existing theme-picker UX, and fires PerformanceSettingsChanged so
@@ -314,6 +329,15 @@ namespace ArbeitszeitBericht
             ArbeitszeitBericht.Properties.Settings.Default.EnableActivityTimeline = enabled;
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             KeystrokeActivityService.SetEnabled(enabled);
+            PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        public static void SetGlassLevel(int level)
+        {
+            GlassLevel = ClampGlassLevel(level);
+            ArbeitszeitBericht.Properties.Settings.Default.GlassLevel = GlassLevel;
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            ApplyTheme();
             PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
@@ -390,6 +414,13 @@ namespace ArbeitszeitBericht
                 // Layout geometry (docked "Klassisch" or floating "Schwebend" islands). Shared
                 // styles read it through DynamicResource, so this re-lays out every open window.
                 bool floating = CurrentLayoutMode == AppLayoutMode.Floating;
+
+                // Live blur of app content needs real Liquid Glass (a solid window has nothing
+                // translucent to show it through) and the "Glas-Effekte" slider switched on;
+                // the overlay bars additionally need the floating layout.
+                bool glassLive = _lastGlassActive && GlassLevel >= Helpers.PerformanceStages.GlassLiveStage;
+                PerformanceState.Instance.UseGlassLive = glassLive;
+                PerformanceState.Instance.UseOverlayBars = glassLive && floating;
                 string layoutXamlPath = floating
                     ? "pack://application:,,,/Themes/Layout/Floating.xaml"
                     : "pack://application:,,,/Themes/Layout/Classic.xaml";
@@ -415,7 +446,7 @@ namespace ArbeitszeitBericht
                 // MainWindow, CustomTitleBar, AnalyticsControl, TextEditorControl, and
                 // PERFORMANCE_SETTINGS_PLAN.md).
             }
-            Log.Information($"Material: {(IsGlassActive ? "Glass" : "Solid")} (gespeichert: {CurrentMaterialMode}, Backdrop = {CurrentBackdropKind}), Layout = {CurrentLayoutMode}, Deckkraft = {GlassResourceBuilder.EffectiveOpacity:0.00} (Minimum {GlassResourceBuilder.MinimumOpacity:0.00})");
+            Log.Information($"Material: {(IsGlassActive ? "Glass" : "Solid")} (gespeichert: {CurrentMaterialMode}, Backdrop = {CurrentBackdropKind}), Layout = {CurrentLayoutMode}, GlasEffekte = {GlassLevel}, Deckkraft = {GlassResourceBuilder.EffectiveOpacity:0.00} (Minimum {GlassResourceBuilder.MinimumOpacity:0.00})");
             Log.Information($"Farbschema angewendet: ThemeMode = {CurrentThemeMode}, IsDarkMode = {IsDarkMode}, ShadowLevel = {ShadowLevel}, TimelineGradientEnabled = {TimelineGradientEnabled}, AnimationLevel = {AnimationLevel}");
         }
 

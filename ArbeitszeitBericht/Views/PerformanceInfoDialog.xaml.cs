@@ -156,6 +156,15 @@ namespace ArbeitszeitBericht.Views
           PerformanceStages.Shadow);
     }
 
+    public static void ShowForGlassLevel(Window? owner)
+    {
+      ShowInfo(
+          owner,
+          "Glas-Effekte",
+          "Diese Stufe legt fest, ob Inhalte hinter Leisten und Benachrichtigungen live weichgezeichnet werden. Sie wirkt nur mit dem Material Liquid Glass. Änderungen wirken sofort, ohne Neustart.",
+          PerformanceStages.Glass);
+    }
+
     public static void ShowForAnimationLevel(Window? owner)
     {
       ShowInfo(

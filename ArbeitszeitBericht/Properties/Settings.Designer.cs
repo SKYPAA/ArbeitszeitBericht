@@ -348,6 +348,18 @@ namespace ArbeitszeitBericht.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("2")]
+        public int GlassLevel {
+            get {
+                return ((int)(this["GlassLevel"]));
+            }
+            set {
+                this["GlassLevel"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("Classic")]
         public string LayoutMode {
             get {

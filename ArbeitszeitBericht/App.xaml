@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:converters="clr-namespace:ArbeitszeitBericht.Converters"
              xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
+             xmlns:views="clr-namespace:ArbeitszeitBericht.Views"
              StartupUri="Views/MainWindow.xaml">
     <Application.Resources>
         <ResourceDictionary>
@@ -541,6 +542,20 @@
                         <Setter Property="Effect" Value="{x:Null}"/>
                     </DataTrigger>
                 </Style.Triggers>
+            </Style>
+
+            <!-- Live blur patches that sit under an overlay header/footer bar (see
+                 Views/LiveBlurLayer and Helpers/OverlayBars): same margin and corner radius as
+                 the bar itself, so the blurred patch lines up with it exactly. Place the layer as
+                 the FIRST child of the host Grid that also contains the bar. It is off unless the
+                 Schwebend layout, Liquid Glass and the "Glas-Effekte" slider are all on. -->
+            <Style x:Key="HeaderBlurLayer" TargetType="views:LiveBlurLayer">
+                <Setter Property="Margin" Value="{DynamicResource HeaderBarMargin}"/>
+                <Setter Property="CornerRadius" Value="{DynamicResource IslandCornerRadius}"/>
+            </Style>
+            <Style x:Key="FooterBlurLayer" TargetType="views:LiveBlurLayer">
+                <Setter Property="Margin" Value="{DynamicResource FooterBarMargin}"/>
+                <Setter Property="CornerRadius" Value="{DynamicResource IslandCornerRadius}"/>
             </Style>
 
             <Style x:Key="CardBorderStyle" TargetType="Border">

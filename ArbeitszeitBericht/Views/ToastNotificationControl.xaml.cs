@@ -10,6 +10,17 @@ namespace ArbeitszeitBericht.Views
 {
     public partial class ToastNotificationControl : UserControl
     {
+        // The element whose content shows (blurred) behind the toast when live blur is on - the
+        // main shell. Must not be an ancestor of the toast (see LiveBlurLayer).
+        public static readonly DependencyProperty BlurSourceProperty =
+            DependencyProperty.Register(nameof(BlurSource), typeof(UIElement), typeof(ToastNotificationControl), new PropertyMetadata(null));
+
+        public UIElement? BlurSource
+        {
+            get => (UIElement?)GetValue(BlurSourceProperty);
+            set => SetValue(BlurSourceProperty, value);
+        }
+
         private readonly DispatcherTimer _dismissTimer;
         private bool _isShowing = false;
 

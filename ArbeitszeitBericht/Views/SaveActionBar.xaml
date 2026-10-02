@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
              mc:Ignorable="d"
              x:Name="self"
              d:DesignHeight="60" d:DesignWidth="700">
@@ -31,6 +32,12 @@
 
         To restyle every Save/Delete button in the app, edit only this file.
     -->
+    <!-- Host grid: with BlurSource set, a LiveBlurLayer sits under the bar and shows the blurred
+         content beneath it (only while the bar overlays scrolling content - see
+         Helpers/OverlayBars); otherwise the layer is off and this grid is layout-neutral. -->
+    <Grid>
+    <local:LiveBlurLayer Style="{StaticResource FooterBlurLayer}"
+                         Source="{Binding BlurSource, ElementName=self}"/>
     <Border>
         <Border.Style>
             <!-- Geometry follows the active layout (see ViewFooterBar). IsEmbedded is for a bar
@@ -89,4 +96,5 @@
                     Click="ButtonSave_Click"/>
         </Grid>
     </Border>
+    </Grid>
 </UserControl>

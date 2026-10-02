@@ -111,16 +111,23 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <Border Grid.Row="0" Padding="20,10" Style="{StaticResource ViewHeaderBar}">
+        <!-- Host Grid so a LiveBlurLayer can sit under the header while the bars overlay the
+             scrolling content (see Helpers/OverlayBars on the ScrollViewer below). -->
+        <Grid x:Name="HeaderHost" Grid.Row="0">
+        <local:LiveBlurLayer Style="{StaticResource HeaderBlurLayer}" Source="{Binding ElementName=MainScroll}"/>
+        <Border Padding="20,10" Style="{StaticResource ViewHeaderBar}">
             <StackPanel>
                 <TextBlock Text="Soll-Arbeitszeiten &amp; Überstunden" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
                 <TextBlock Text="Konfigurieren Sie Ihre täglichen Soll-Arbeitszeiten (0 bis 10 Std.) interaktiv über die Regler oder Eingabefelder." 
                            FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>
+        </Grid>
 
         <!-- Content Area with Generous Padding to Prevent Shadow Clipping -->
-        <ScrollViewer Grid.Row="1" Padding="11" VerticalScrollBarVisibility="Auto" ClipToBounds="False">
+        <Border x:Name="ContentHost" Grid.Row="1"
+                helpers:OverlayBars.HeaderName="HeaderHost" helpers:OverlayBars.FooterName="FooterBar">
+        <ScrollViewer x:Name="MainScroll" Padding="11" VerticalScrollBarVisibility="Auto" ClipToBounds="False">
             <StackPanel HorizontalAlignment="Stretch" ClipToBounds="False">
                 <TextBlock Margin="8,0,0,10" Text="Soll-Arbeitszeiten pro Wochentag" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource PrimaryForegroundBrush}"/>
                 <Grid x:Name="GridEqualizer" ClipToBounds="False" Margin="0,0,0,20">
@@ -266,8 +273,9 @@
 
             </StackPanel>
         </ScrollViewer>
+        </Border>
 
         <!-- Action Footer Bar (unified Save-button template used across the app) -->
-        <local:SaveActionBar Grid.Row="2" SaveButtonText="Speichern" SaveClick="BtnSave_Click"/>
+        <local:SaveActionBar x:Name="FooterBar" Grid.Row="2" BlurSource="{Binding ElementName=MainScroll}" SaveButtonText="Speichern" SaveClick="BtnSave_Click"/>
     </Grid>
 </UserControl>

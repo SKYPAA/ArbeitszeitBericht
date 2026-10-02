@@ -85,6 +85,26 @@ namespace ArbeitszeitBericht.Helpers
                 new PerformanceStageEffect("Alle Übergänge und Bewegungseffekte sind aktiv: Seitenleiste ein-/ausklappen, Reiterwechsel, Diagramm-Hover in der Auswertung.", true)),
         };
 
+        // "Glas-Effekte" slider stages (only meaningful with the Liquid Glass material).
+        //
+        // Stage 1 is the first stage with live blur - everything that costs graphics power
+        // beyond what Windows does for free lives at or above GlassLiveStage (see
+        // App.ApplyTheme, which derives PerformanceState.UseGlassLive from it). The planned
+        // refraction shader becomes a THIRD stage: add it to this list (and insert it above
+        // "Voll"'s wording) when it exists - nothing else needs to change.
+        public const int GlassLiveStage = 1;
+
+        public static readonly IReadOnlyList<PerformanceStage> Glass = new[]
+        {
+            new PerformanceStage(0, "Aus", OffColor,
+                new PerformanceStageEffect("Tönung, Glanzkante und der Windows-Hintergrund bleiben aktiv. Die Unschärfe hinter dem Fenster übernimmt Windows selbst und kostet praktisch nichts.", true),
+                new PerformanceStageEffect("Keine Live-Unschärfe: Kopf- und Fußleisten bleiben in ihrer eigenen Zeile und überdecken keinen Inhalt.", false)),
+            new PerformanceStage(1, "Voll", FullColor,
+                new PerformanceStageEffect("Im Layout Schwebend liegen Kopf- und Fußleisten über dem Inhalt und zeigen ihn live weichgezeichnet, z. B. beim Scrollen in Abwesenheiten oder Soll-Zeiten.", true),
+                new PerformanceStageEffect("Benachrichtigungen (Toasts) zeigen den Inhalt dahinter weichgezeichnet.", true),
+                new PerformanceStageEffect("Kostet etwas Grafikleistung. Während Sie die Fenstergröße ändern, pausiert die Live-Unschärfe.", false)),
+        };
+
         // The highest valid Value for a stage list - i.e. what the owning slider's Maximum
         // should be. The Minimum is always 0 (the first/bottom stage), regardless of list
         // length, so there's no matching MinValue helper.

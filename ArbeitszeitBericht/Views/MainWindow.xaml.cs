@@ -238,11 +238,17 @@ namespace ArbeitszeitBericht.Views
         // actually visible: BeginResizeSuspend no-ops when its own chart isn't currently
         // shown, and hiding it while off-screen costs nothing either way.
         AnalyticsCtrl?.BeginResizeSuspend();
+
+        // Live blur (LiveBlurLayer) re-renders its source on every layout pass, which a drag
+        // triggers dozens of times per second: it steps aside until the drag ends. (The bars'
+        // masked-out shape stays, so no sharp content leaks through while the blur is off.)
+        Helpers.PerformanceState.Instance.IsResizing = true;
       }
       else if (msg == WM_EXITSIZEMOVE)
       {
         GetActiveEditorControl()?.EndResizeSuspend();
         AnalyticsCtrl?.EndResizeSuspend();
+        Helpers.PerformanceState.Instance.IsResizing = false;
       }
 
       if (msg == WM_GETMINMAXINFO)

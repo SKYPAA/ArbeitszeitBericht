@@ -826,6 +826,28 @@
                                             Margin="0,0,0,4" ValueChanged="SliderAnimationLevel_ValueChanged"/>
                                     <UniformGrid Grid.Row="1" x:Name="GridAnimationLevelLabels" Rows="1"/>
                                 </Grid>
+
+                                <!-- Glass effects slider - stage count/labels come from
+                                     Helpers.PerformanceStages.Glass, same as the sliders above. Only has an
+                                     effect with the Liquid Glass material (enabled in code accordingly). -->
+                                <StackPanel Orientation="Horizontal" Margin="0,16,0,2">
+                                    <TextBlock Text="Glas-Effekte" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                    <Button x:Name="ButtonGlassLevelHelp" Style="{StaticResource IconButtonStyle}" Margin="4,0,0,0" Click="ButtonGlassLevelHelp_Click" ToolTip="Was bedeuten die Stufen?" VerticalAlignment="Center">
+                                        <Path Data="M11,18H13V16H11V18M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,6A4,4 0 0,0 8,10H10A2,2 0 0,1 12,8A2,2 0 0,1 14,10C14,12 11,11.75 11,15H13C13,12.75 16,12.5 16,10A4,4 0 0,0 12,6Z"
+                                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="13" Height="13" Stretch="Uniform"/>
+                                    </Button>
+                                </StackPanel>
+                                <TextBlock x:Name="TextGlassLevelDescription" Text="Live-Weichzeichnung von Inhalten hinter Leisten und Benachrichtigungen (Material Liquid Glass)." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                                <Grid x:Name="PanelGlassLevel" Margin="10,0,10,4">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Slider Grid.Row="0" x:Name="SliderGlassLevel" Style="{StaticResource ModernHorizontalSliderStyle}"
+                                            Minimum="0" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            Margin="0,0,0,4" ValueChanged="SliderGlassLevel_ValueChanged"/>
+                                    <UniformGrid Grid.Row="1" x:Name="GridGlassLevelLabels" Rows="1"/>
+                                </Grid>
                             </StackPanel>
                         </Border>
 

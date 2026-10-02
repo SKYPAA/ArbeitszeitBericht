@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
+             xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
              mc:Ignorable="d" 
              d:DesignHeight="700" d:DesignWidth="900"
              Foreground="{DynamicResource TextBrush}">
@@ -16,7 +17,12 @@
         </Grid.RowDefinitions>
 
         <!-- Top Header & Category Action Palette -->
-        <Border Grid.Row="0" Padding="15,10" Style="{StaticResource ViewHeaderBar}">
+        <!-- The header is wrapped in a host Grid so a LiveBlurLayer can sit under it: when the bars
+             overlay the scrolling content (Schwebend + Liquid Glass + live blur, see
+             Helpers/OverlayBars on MainScrollViewer) it blurs what scrolls beneath the header. -->
+        <Grid x:Name="HeaderHost" Grid.Row="0">
+        <local:LiveBlurLayer Style="{StaticResource HeaderBlurLayer}" Source="{Binding ElementName=MainScrollViewer}"/>
+        <Border Padding="15,10" Style="{StaticResource ViewHeaderBar}">
             <StackPanel>
                 <TextBlock Text="Abwesenheit &amp; Kalender" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
                 <TextBlock Text="Wählen Sie einen Abwesenheitstyp und markieren Sie den Zeitraum direkt im Kalender." 
@@ -155,9 +161,14 @@
                 </StackPanel>
             </StackPanel>
         </Border>
+        </Grid>
 
         <!-- Main Body ScrollViewer supporting smooth vertical scrolling in stacked mode -->
-        <ScrollViewer x:Name="MainScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <!-- ContentHost is a plain wrapper (no visuals of its own): in overlay mode Helpers/OverlayBars
+             moves it under the bars and punches the bars' shapes out of it. -->
+        <Border x:Name="ContentHost" Grid.Row="1"
+                helpers:OverlayBars.HeaderName="HeaderHost" helpers:OverlayBars.FooterName="SaveBar">
+        <ScrollViewer x:Name="MainScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <Grid x:Name="GridMainLayout" Margin="15,15,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="ColCalendar" Width="*"/>
@@ -354,8 +365,9 @@
                 </ScrollViewer>
             </Grid>
         </ScrollViewer>
+        </Border>
 
         <!-- Action Footer Bar (unified Save-button template used across the app) -->
-        <local:SaveActionBar x:Name="SaveBar" Grid.Row="2" SaveButtonText="Abwesenheit eintragen" SaveButtonMinWidth="170" SaveClick="ButtonSave_Click"/>
+        <local:SaveActionBar x:Name="SaveBar" Grid.Row="2" BlurSource="{Binding ElementName=MainScrollViewer}" SaveButtonText="Abwesenheit eintragen" SaveButtonMinWidth="170" SaveClick="ButtonSave_Click"/>
     </Grid>
 </UserControl>

@@ -55,6 +55,52 @@ namespace ArbeitszeitBericht.Helpers
             }
         }
 
+        // Liquid Glass is active (see App.IsGlassActive) AND the "Glas-Effekte" slider is at
+        // or above PerformanceStages.GlassLiveStage: things that blur app content live (toast
+        // backdrop, overlay bars) may do so. Set by App.ApplyTheme.
+        private bool _useGlassLive;
+        public bool UseGlassLive
+        {
+            get => _useGlassLive;
+            set
+            {
+                if (_useGlassLive == value) return;
+                _useGlassLive = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UseGlassLive)));
+            }
+        }
+
+        // UseGlassLive AND the Schwebend layout: the header/footer bars of views with a page
+        // scroller lie over the content (Helpers/OverlayBars) and blur what scrolls beneath
+        // them (Views/LiveBlurLayer). Otherwise the bars stay in their own row. Set by
+        // App.ApplyTheme.
+        private bool _useOverlayBars;
+        public bool UseOverlayBars
+        {
+            get => _useOverlayBars;
+            set
+            {
+                if (_useOverlayBars == value) return;
+                _useOverlayBars = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UseOverlayBars)));
+            }
+        }
+
+        // True while the user drags the window frame (WM_ENTERSIZEMOVE .. WM_EXITSIZEMOVE).
+        // Live blur re-renders its source on every layout pass, which a resize triggers dozens
+        // of times per second, so LiveBlurLayer steps aside for the duration of the drag.
+        private bool _isResizing;
+        public bool IsResizing
+        {
+            get => _isResizing;
+            set
+            {
+                if (_isResizing == value) return;
+                _isResizing = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsResizing)));
+            }
+        }
+
         public event PropertyChangedEventHandler? PropertyChanged;
     }
 }

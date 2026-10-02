@@ -86,6 +86,9 @@
     <Setting Name="MaterialMode" Type="System.String" Scope="User">
       <Value Profile="(Default)">Solid</Value>
     </Setting>
+    <Setting Name="GlassLevel" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">2</Value>
+    </Setting>
     <Setting Name="LayoutMode" Type="System.String" Scope="User">
       <Value Profile="(Default)">Classic</Value>
     </Setting>

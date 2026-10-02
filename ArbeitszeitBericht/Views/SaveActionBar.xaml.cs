@@ -37,6 +37,9 @@ namespace ArbeitszeitBericht.Views
         public static readonly DependencyProperty CenterContentProperty =
             DependencyProperty.Register(nameof(CenterContent), typeof(object), typeof(SaveActionBar), new PropertyMetadata(null));
 
+        public static readonly DependencyProperty BlurSourceProperty =
+            DependencyProperty.Register(nameof(BlurSource), typeof(UIElement), typeof(SaveActionBar), new PropertyMetadata(null));
+
         public static readonly DependencyProperty IsEmbeddedProperty =
             DependencyProperty.Register(nameof(IsEmbedded), typeof(bool), typeof(SaveActionBar), new PropertyMetadata(false));
 
@@ -117,6 +120,13 @@ namespace ArbeitszeitBericht.Views
         {
             get => GetValue(CenterContentProperty);
             set => SetValue(CenterContentProperty, value);
+        }
+
+        /// <summary>The element whose content scrolls under this bar when it overlays it (live blur source, see LiveBlurLayer). Leave unset for bars that never overlay content.</summary>
+        public UIElement? BlurSource
+        {
+            get => (UIElement?)GetValue(BlurSourceProperty);
+            set => SetValue(BlurSourceProperty, value);
         }
 
         /// <summary>True when the bar sits inside another island (e.g. the project form area): it is then drawn flat and transparent with a hairline above instead of as its own footer capsule.</summary>

@@ -269,22 +269,20 @@ Applied **only at GlassLevel Voll**, and only where glass sits over WPF content 
 
 ## 9. Performance: "Glas-Effekte" slider
 
-New list `PerformanceStages.Glass`. The existing infrastructure auto-builds the slider, tick labels and "?" help cards from it.
+New list `PerformanceStages.Glass`; the existing infrastructure builds the slider, tick labels and "?" help cards from it. **Status: implemented in phase 4.** Stages as built:
 
 | Value | Label | Effects |
 |---|---|---|
-| 0 | Aus | DWM backdrop + tints, rim and sheen. Nearly free (the OS does the blur). |
-| 1 | Reduziert | + live blur of app content under floating headers, footers and toast |
-| 2 | Voll | + refraction/specular shader, chromatic fringe, liquid-lens pills and slider thumbs |
+| 0 | Aus | DWM backdrop + tints, rim and sheen. Nearly free (the OS does the blur). Header/footer bars stay docked in their own rows. |
+| 1 | Voll | + live blur of app content: overlay header/footer bars (Floating layout, views with a page scroller) and the toast backdrop. Pauses while the window frame is dragged. |
+| (planned) 2 | (new top stage) | + refraction/specular shader, chromatic fringe, liquid-lens pills and slider thumbs (phase 6). Add it as one more entry to the list; the stored default (2) is clamped to the current maximum. |
 
 - `App.SetGlassLevel()` follows the exact pattern of `SetShadowLevel()` (persist, apply live, fire `PerformanceSettingsChanged`).
-- `PerformanceState` gets `UseGlassLive` / `UseGlassShader` bools for `DataTrigger`s.
-- The slider is disabled (with a hint) in Solid mode.
-- **During window move/resize** (`WM_ENTERSIZEMOVE`/`WM_EXITSIZEMOVE` in the existing `WndProc` hook), live blur and the shader pause so resizing stays smooth.
-- Morphing animations of the pills additionally respect the existing `AnimationLevel` (Aus = jump, Reduziert = plain glide, Voll = droplet stretch).
+- `PerformanceState` carries `UseGlassLive` / `UseOverlayBars` / `IsResizing`; `App.ApplyTheme` derives the first two (so material, layout, level and Windows' transparency setting all feed in).
+- The slider is disabled (greyed, with a hint) while the material is Solid.
+- Morphing animations of the pills will additionally respect the existing `AnimationLevel` (phase 5).
 
 ---
-
 ## 10. Control and view restyle
 
 ### 10.1 Shared styles (`App.xaml`, ~1850 lines)
@@ -350,7 +348,7 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 | 1 | **Backdrop spike + window migration** | §3 checklist passes; `WindowBackdropService`; `MainWindow` and dialogs on `AllowsTransparency="False"` with native corners; corner/flatten system removed; Material toggle with basic translucent overrides | M |
 | 2 | **Tokens + GlassPanel** | `GlassResourceBuilder`, tokens, intensity slider, contrast guard, `GlassPanel` (static), applied to sidebar, cards, StatCards, banners, toast | M |
 | 3 | **Floating layout** (done) | Layout toggle, geometry dictionaries, shared header/footer styles, islands (sidebar, bars, log), transparent title bar, both materials | L |
-| 4 | **Live blur + Glas-Effekte slider** | `PerformanceStages.Glass`, live `VisualBrush` blur, position tracker, resize pause; **plus** the `BackdropHost`/`ChromeLayer` split and converting the header/footer bars to overlays that blur the content beneath them (moved here from Phase 3, see 5.3) | M |
+| 4 | **Live blur + Glas-Effekte slider** (done) | `PerformanceStages.Glass`, live `VisualBrush` blur, position tracker, resize pause; **plus** the `BackdropHost`/`ChromeLayer` split and converting the header/footer bars to overlays that blur the content beneath them (moved here from Phase 3, see 5.3) | M |
 | 5 | **Control restyle** | §10.1 incl. morphing pills and press squish | L |
 | 6 | **Liquid shader** | `.fx`, compile script, `LiquidGlassEffect`, capability fallback, lens pills/thumbs | M |
 | 7 | **View pass + hardening** | §10.2, converter audit, accessibility rules, DPI/multi-monitor, RDP, perf measurement, AGENTS.md rewrite of the chrome section, version `1.9.0.0` verified | L |
@@ -387,6 +385,25 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 **Deliberate deviations from the first plan:** no automatic "Floating preselected for Glass" (independent choices); no `BackdropHost`/`ChromeLayer` split yet and no overlaying bars (both move to Phase 4 where live blur makes them worthwhile, see 5.2/5.3); `ControlCornerRadius` is not a layout key (control radii belong to the control restyle, Phase 5); `ContentIslandCornerRadius` was dropped (the content area is the canvas, not an island - wrapping it would nest glass in glass).
 
 **Not verified:** the project search view (`ProjectSearchView`) in Floating - it only needed the same two edits as the other views (header style, content margin) but could not be opened without UI input that the test setup cannot synthesize; the dialogs other than `PerformanceInfoDialog`.
+### Phase 4 results (2026-10-02)
+
+**Done:** `PerformanceStages.Glass` + "Glas-Effekte" slider (Leistung tab, with help dialog), `GlassLevel` setting, `PerformanceState.UseGlassLive` / `UseOverlayBars` / `IsResizing`, `Views/LiveBlurLayer` (VisualBrush mirror + BlurEffect, gated, tracks its position), `Helpers/OverlayBars` (docked rows <-> overlay, live), used by Abwesenheiten and Soll-Zeiten (header + footer bars, `SaveActionBar` hosts its own layer), live-blurred toast (translucent card over an opaque base while live blur is on), resize pause, debug override `AZB_GLASSLEVEL`.
+
+**Decisions / deviations:**
+- **Two stages, not three.** The slider is Aus / Voll. "Reduziert" (planned: snapshot blur) no longer exists as a separate idea since the DWM pivot, and the shader stage does not exist yet; rather than show a stage that does nothing, the list has the two real ones. The refraction shader becomes the third stage in phase 6 (add one entry to the list). Setting default is 2 and clamped to the current maximum, so users who never touched it get the top stage automatically when it is added.
+- **Only views that have a page scroller get overlay bars:** Abwesenheiten (narrow mode scrolls the whole page; wide mode scrolls the right panel inside its own area, so nothing passes under the bars there) and Soll-Zeiten. The dashboard, Projekte (DataGrid scrolls internally), the editor (own scroll machinery) and Einstellungen (per-tab scrollers, header is a card) are left docked. The engine is ready for them; each needs its own look at how its content scrolls.
+- The planned `BackdropHost` / `ChromeLayer` split was **not needed**: live blur only requires that the source is not an ancestor of the layer, which sibling placement already guarantees.
+
+**Findings that shaped the implementation (each cost a dead end first):**
+1. `ScrollViewer.Padding` is a margin around the *viewport* in the default template, so padding the scroller by the bar height just shrank the visible area and content never scrolled under the bars. The inset goes on the content element's Margin instead.
+2. A blurred copy drawn on top of the still-sharp original only smears over it (small text stayed legible through the footer). The sharp content has to be hidden under the bar: a rounded hole in an `OpacityMask`.
+3. That mask cannot sit on the source: a `VisualBrush` mirror honors the source visual's own OpacityMask/Clip/Opacity (verified in isolation), so the blurred copy would get the same hole. It sits on a wrapper Border around the ScrollViewer.
+4. `Clip` on the element that carries the `BlurEffect` would be applied before the effect and fade the blur at the edges, so the layer is a two-level structure (clipping wrapper, effect-carrying surface drawing `BlurRadius` beyond the bar).
+5. The toast moves over the whole shell, so a hole mask is impractical there; it gets an opaque base under the blurred copy instead.
+
+**Verification:** Abwesenheiten scrolled under header and footer shows blurred day cells in the header and a dim blur in the footer, and header/footer pixels change 54 % / 66 % with scrolling while the sidebar control region changes 0 % (and noise floor 0 %); with the slider on "Aus" the bars dock again (scroll viewer below the header, 0 % change). Switching the slider, the layout and the material at runtime all work. Soll-Zeiten checked the same way. Toast checked over colorful content with live blur on and off, and in Solid. **Classic and Floating in Solid are pixel-identical to the previous build** for all main views and the editor, Dark and Light (24 comparisons with the baseline harness, outer 1 px excluded), so the structural changes (wrapper borders, host grids, `SaveActionBar` root) changed nothing visible.
+
+**Not verified / known limits:** the live blur's GPU cost and the resize pause were not measured (no reliable way to measure render-thread time here; the blurred area is limited to the bars and the toast, and the slider turns it off). The overlay was not checked on a second monitor or at other DPI scales (phase 7). During a window drag the bars show an empty glass capsule (blur paused) rather than blurred content.
 ### Verification checklist (each phase, `dotnet build` / `dotnet run` on this machine)
 
 - [ ] 9 themes × {Solid, Liquid Glass} × {Klassisch, Schwebend} × Glas-Effekte {Aus, Reduziert, Voll}

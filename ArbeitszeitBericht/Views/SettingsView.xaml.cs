@@ -38,6 +38,7 @@ namespace ArbeitszeitBericht.Views
             // (e.g. the mouse is released after leaving the thumb's hit-test bounds).
             AttachGrabbingCursor(SliderShadowLevel);
             AttachGrabbingCursor(SliderAnimationLevel);
+            AttachGrabbingCursor(SliderGlassLevel);
 
             InitializePerformanceSliders();
         }
@@ -51,6 +52,7 @@ namespace ArbeitszeitBericht.Views
         {
             BuildStageLabelRow(SliderShadowLevel, GridShadowLevelLabels, PerformanceStages.Shadow);
             BuildStageLabelRow(SliderAnimationLevel, GridAnimationLevelLabels, PerformanceStages.Animation);
+            BuildStageLabelRow(SliderGlassLevel, GridGlassLevelLabels, PerformanceStages.Glass);
         }
 
         // Configures one slider's Minimum/Maximum from the given stage list's range, and
@@ -291,6 +293,7 @@ namespace ArbeitszeitBericht.Views
                 SliderShadowLevel.Value = App.ShadowLevel;
                 CheckBoxEnableTimelineGradient.IsChecked = App.TimelineGradientEnabled;
                 SliderAnimationLevel.Value = App.AnimationLevel;
+                SliderGlassLevel.Value = App.GlassLevel;
                 CheckBoxEnableActivityTimeline.IsChecked = App.ActivityTimelineEnabled;
 
                 // Sync Backup Retention ComboBox
@@ -570,6 +573,17 @@ namespace ArbeitszeitBericht.Views
             App.SetAnimationLevel((int)Math.Round(e.NewValue));
         }
 
+        private void SliderGlassLevel_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_isUpdatingSettingsUI || !IsLoaded) return;
+            App.SetGlassLevel((int)Math.Round(e.NewValue));
+        }
+
+        private void ButtonGlassLevelHelp_Click(object sender, RoutedEventArgs e)
+        {
+            PerformanceInfoDialog.ShowForGlassLevel(Window.GetWindow(this));
+        }
+
         // Opens the "what does this stage do" popup for the Schatteneffekte /
         // Animationen sliders - see PerformanceInfoDialog, which owns the actual
         // per-stage wording so it stays in one place for both help buttons.
@@ -615,6 +629,13 @@ namespace ArbeitszeitBericht.Views
         {
             bool glassSelected = App.CurrentMaterialMode == AppMaterialMode.Glass;
             ComboBoxBackdrop.IsEnabled = glassSelected;
+
+            // The "Glas-Effekte" slider (Leistung tab) only does something with Liquid Glass.
+            PanelGlassLevel.IsEnabled = glassSelected;
+            PanelGlassLevel.Opacity = glassSelected ? 1.0 : 0.5;
+            TextGlassLevelDescription.Text = glassSelected
+                ? "Live-Weichzeichnung von Inhalten hinter Leisten und Benachrichtigungen."
+                : "Live-Weichzeichnung von Inhalten hinter Leisten und Benachrichtigungen. Nur mit dem Material Liquid Glass wirksam (Einstellungen > Erscheinungsbild).";
             PanelGlassOpacity.Visibility = glassSelected ? Visibility.Visible : Visibility.Collapsed;
 
             // The slider shows the opacity that is actually used, and its range starts at the
