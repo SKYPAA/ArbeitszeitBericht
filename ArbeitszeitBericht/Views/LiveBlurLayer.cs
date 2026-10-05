@@ -148,6 +148,10 @@ namespace ArbeitszeitBericht.Views
         private bool _frameHooked;
         private Rect _lastViewbox = Rect.Empty;
 
+        // Lens gate: per-frame tracking only while a pill slides (see IndicatorMotion.SlideStarted).
+        private long _frameUntil;
+        private bool _slideHooked;
+
         public LiveBlurLayer()
         {
             IsHitTestVisible = false;
@@ -241,13 +245,30 @@ namespace ArbeitszeitBericht.Views
             if (needLayout && !_layoutHooked) { LayoutUpdated += OnLayoutUpdated; _layoutHooked = true; }
             else if (!needLayout && _layoutHooked) { LayoutUpdated -= OnLayoutUpdated; _layoutHooked = false; }
 
-            bool needFrames = _wanted && TrackEveryFrame && IsVisible;
+            // A lens (which sits in a moving pill) listens for slides and follows frame by frame only
+            // for the length of one; every other layer with TrackEveryFrame (the toast) follows while shown.
+            bool lens = Gate == LiveBlurGate.Lens;
+            bool needSlides = _wanted && lens && TrackEveryFrame;
+            if (needSlides && !_slideHooked) { IndicatorMotion.SlideStarted += OnSlideStarted; _slideHooked = true; }
+            else if (!needSlides && _slideHooked) { IndicatorMotion.SlideStarted -= OnSlideStarted; _slideHooked = false; }
+
+            bool needFrames = _wanted && TrackEveryFrame && IsVisible && (!lens || Environment.TickCount64 < _frameUntil);
             if (needFrames && !_frameHooked) { CompositionTarget.Rendering += OnRendering; _frameHooked = true; }
             else if (!needFrames && _frameHooked) { CompositionTarget.Rendering -= OnRendering; _frameHooked = false; }
         }
 
         private void OnLayoutUpdated(object? sender, EventArgs e) => UpdateViewbox();
-        private void OnRendering(object? sender, EventArgs e) => UpdateViewbox();
+        private void OnRendering(object? sender, EventArgs e)
+        {
+            UpdateViewbox();
+            if (Gate == LiveBlurGate.Lens && Environment.TickCount64 >= _frameUntil) UpdateHooks();   // slide is over: stop the per-frame callback
+        }
+
+        private void OnSlideStarted(TimeSpan duration)
+        {
+            _frameUntil = Environment.TickCount64 + (long)duration.TotalMilliseconds + 200;
+            UpdateHooks();
+        }
 
         // Maps the (bleed-extended) rectangle this layer paints onto the matching rectangle of
         // the source, so the brush shows exactly what lies beneath the layer. Only touches the

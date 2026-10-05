@@ -218,6 +218,12 @@ namespace ArbeitszeitBericht.Helpers
                 dict["GlassRimThickness"] = new Thickness(0);
                 dict["CalendarPadding"] = new Thickness(4);
                 dict["GlassCircleCells"] = false;
+                Color secondaryText = GetColor(Application.Current, "SecondaryTextColor", Colors.Gray);
+                dict["ScrollThumbBrush"] = Frozen(secondaryText);          // drawn at 40 % opacity, as before
+                dict["ScrollThumbOpacity"] = 0.4;
+                dict["ScrollThumbHoverBrush"] = Frozen(primary);
+                dict["ScrollThumbHoverOpacity"] = 0.9;
+                dict["ScrollThumbDragBrush"] = Frozen(primaryHover);
                 dict["GridHeaderBrush"] = Frozen(control);
                 dict["SelectedPillBrush"] = Frozen(primary);
                 dict["SelectedPillRimBrush"] = Frozen(primary);      // only visible where a border exists (check box / radio button): Solid keeps the accent border
@@ -259,6 +265,12 @@ namespace ArbeitszeitBericht.Helpers
             dict["GlassRimThickness"] = new Thickness(1);
             dict["CalendarPadding"] = new Thickness(10);      // roomier calendar popup
             dict["GlassCircleCells"] = true;                  // calendar day cells: perfect circles, not ovals
+            // Scroll bar thumb: a translucent glass capsule with a lit rim, accent glass while hovered or dragged.
+            dict["ScrollThumbBrush"] = Frozen(isDark
+                ? Vertical(Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x4D, 0xFF, 0xFF, 0xFF))
+                : Vertical(Color.FromArgb(0x80, 0x00, 0x00, 0x00), Color.FromArgb(0x4D, 0x00, 0x00, 0x00)));
+            dict["ScrollThumbOpacity"] = 1.0;
+            dict["ScrollThumbHoverOpacity"] = 1.0;
             dict["SelectedPillBrush"] = Frozen(Vertical(
                 WithAlpha(Lerp(primary, Colors.White, 0.18), 0.96), WithAlpha(primary, 0.92)));
             dict["SelectedPillRimBrush"] = Frozen(Diagonal(
@@ -266,6 +278,8 @@ namespace ArbeitszeitBericht.Helpers
                 WithAlpha(primary, 0.85),
                 WithAlpha(Lerp(primary, Colors.Black, 0.25), 0.95)));
             dict["SelectedPillRimThickness"] = new Thickness(1);
+            dict["ScrollThumbHoverBrush"] = dict["SelectedPillBrush"];      // the accent glass of a selected pill
+            dict["ScrollThumbDragBrush"] = dict["SelectedPillBrush"];
             dict["FieldFocusEffect"] = new DropShadowEffect
             {
                 Color = primary,

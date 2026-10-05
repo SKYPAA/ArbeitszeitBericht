@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using ArbeitszeitBericht.Helpers;
 using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
 using Serilog;
@@ -14,6 +15,7 @@ namespace ArbeitszeitBericht.Views
     {
         private string _directoryPath = string.Empty;
         private bool _isViewLoaded = false;
+        private bool _isNarrow = false;
 
         public event EventHandler? AbsenceSaved;
 
@@ -132,6 +134,39 @@ namespace ArbeitszeitBericht.Views
                 MainScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
                 RightPanelScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             }
+
+            _isNarrow = isNarrow;
+            UpdateRightPanelOverlay();
+        }
+
+        // Wide mode has two scrollers: the (disabled) MainScrollViewer only hosts the layout, the
+        // summary panel scrolls in RightPanelScrollViewer. When the header/footer bars overlay the
+        // content (Helpers/OverlayBars), Helpers/OverlayBars only insets the MainScrollViewer's
+        // content, so the right panel would stop at the bars instead of scrolling beneath them. Here
+        // its viewport is stretched over the inset (negative margin = the inset OverlayBars put on
+        // GridMainLayout, announced by its InsetsChanged event) and its content is pushed back by the
+        // same amount, so at scroll position 0
+        // everything sits where it did and while scrolling it slides under the translucent bars. The
+        // calendar on the left stays where it is. Docked (no overlay) or in the stacked narrow mode
+        // there is nothing to stretch.
+        private void UpdateRightPanelOverlay()
+        {
+            if (RightPanelScrollViewer == null || SummaryPanelContainer == null || GridMainLayout == null || ContentHost == null) return;
+
+            bool stretch = !_isNarrow && OverlayBars.GetIsActive(ContentHost);
+            double top = stretch ? GridMainLayout.Margin.Top : 0;
+            double bottom = stretch ? GridMainLayout.Margin.Bottom : 0;
+
+            var scrollerMargin = new Thickness(0, -top, 0, -bottom);
+            if (RightPanelScrollViewer.Margin != scrollerMargin) RightPanelScrollViewer.Margin = scrollerMargin;
+
+            var contentMargin = new Thickness(0, top, 15, bottom);
+            if (SummaryPanelContainer.Margin != contentMargin) SummaryPanelContainer.Margin = contentMargin;
+        }
+
+        private void ContentHost_InsetsChanged(object sender, RoutedEventArgs e)
+        {
+            UpdateRightPanelOverlay();
         }
 
         private void RightPanelScrollViewer_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)

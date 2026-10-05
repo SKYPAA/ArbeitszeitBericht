@@ -18,7 +18,7 @@ namespace ArbeitszeitBericht.Effects
         // old driver) WPF cannot run the shader and the patch would simply not show. Callers
         // check this before they use the effect.
         public static bool IsSupported =>
-            RenderCapability.IsPixelShaderVersionSupported(3, 0) && (RenderCapability.Tier >> 16) >= 2;
+            !SystemParameters.IsRemoteSession && RenderCapability.IsPixelShaderVersionSupported(3, 0) && (RenderCapability.Tier >> 16) >= 2;
 
         public static readonly DependencyProperty InputProperty =
             RegisterPixelShaderSamplerProperty(nameof(Input), typeof(LiquidGlassEffect), 0);

@@ -36,7 +36,7 @@
                             <Border Height="0" ClipToBounds="True" IsHitTestVisible="False" VerticalAlignment="Top">
                                 <ItemsPresenter KeyboardNavigation.TabIndex="1" Focusable="False" KeyboardNavigation.IsTabStop="False"/>
                             </Border>
-                            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+                            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="{TemplateBinding Padding}"/>
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
@@ -44,15 +44,20 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="{DynamicResource SettingsViewMargin}">
+    <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <Border Style="{StaticResource CardBorderShadowStyle}" Grid.Row="0" Margin="0,0,0,20" Padding="15">
+        <!-- Top section: title and tab palette in ONE bar, the same build as AbsenceView. The host
+             Grid lets a LiveBlurLayer sit under the bar: when the bars overlay the scrolling content
+             (Schwebend + Liquid Glass + live blur, see Helpers/OverlayBars on ContentHost below) the
+             tab pages scroll beneath it and it blurs what passes underneath. -->
+        <Grid x:Name="HeaderHost" Grid.Row="0">
+        <local:LiveBlurLayer Style="{StaticResource HeaderBlurLayer}" Source="{Binding ElementName=MainScroll}"/>
+        <Border Padding="15,10" Style="{StaticResource ViewHeaderBar}">
+        <StackPanel>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Path Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.68 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"
                       Fill="{DynamicResource PrimaryBrush}" Stretch="Uniform" Width="24" Height="24" Margin="0,0,12,0" VerticalAlignment="Center"/>
@@ -61,10 +66,9 @@
                     <TextBlock Text="Anwendungseinstellungen und Farbschema anpassen" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
             </StackPanel>
-        </Border>
 
         <!-- Segmented Tab Palette (Sliding Segmented Slider matching AbsenceView design) -->
-        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassWrapTrackRadius}" Grid.Row="1" x:Name="BorderSettingsPillTrack" Padding="3" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,12" HorizontalAlignment="Left">
+        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassWrapTrackRadius}" x:Name="BorderSettingsPillTrack" Padding="3" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,12,0,0" HorizontalAlignment="Left">
             <Grid x:Name="GridSettingsTabContainer">
                 <!-- Sliding Indicator Pill -->
                 <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="SlidingIndicator" 
@@ -150,9 +154,17 @@
                 </local:FlexWrapPanel>
             </Grid>
         </Border>
+        </StackPanel>
+        </Border>
+        </Grid>
 
-        <!-- Main Content: Tab Pages -->
-        <TabControl x:Name="TabControlSettings" Grid.Row="2" Style="{StaticResource HeaderlessTabControlStyle}">
+        <!-- Main Content: Tab Pages. ONE ScrollViewer carries all pages (so the bar above can lie over it
+             and the pages scroll underneath, like AbsenceView); ContentHost is a plain wrapper for
+             Helpers/OverlayBars. The view's content margin is the TabControl's Padding (layout key
+             SettingsViewMargin) - OverlayBars adds the bar's height to the content element's Margin. -->
+        <Border x:Name="ContentHost" Grid.Row="1" helpers:OverlayBars.HeaderName="HeaderHost">
+        <ScrollViewer x:Name="MainScroll" VerticalScrollBarVisibility="Auto">
+        <TabControl x:Name="TabControlSettings" Style="{StaticResource HeaderlessTabControlStyle}" Padding="{DynamicResource SettingsViewMargin}">
             <TabControl.ItemContainerStyle>
                 <Style TargetType="TabItem">
                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -164,7 +176,6 @@
             <!-- ══════════════════════════════════════════════════════════════════════ -->
             <TabItem>
 
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
                     <StackPanel HorizontalAlignment="Stretch">
                         <!-- Section: Arbeitszeit-Datenbank -->
                         <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
@@ -240,7 +251,6 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                </ScrollViewer>
             </TabItem>
 
             <!-- ══════════════════════════════════════════════════════════════════════ -->
@@ -248,7 +258,6 @@
             <!-- ══════════════════════════════════════════════════════════════════════ -->
             <TabItem>
 
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
                     <StackPanel HorizontalAlignment="Stretch">
                         <!-- Material: Solid / Liquid Glass -->
                         <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
@@ -566,7 +575,6 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                </ScrollViewer>
             </TabItem>
 
             <!-- ══════════════════════════════════════════════════════════════════════ -->
@@ -574,7 +582,6 @@
             <!-- ══════════════════════════════════════════════════════════════════════ -->
             <TabItem>
 
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
                     <StackPanel HorizontalAlignment="Stretch">
                         <!-- Arbeitszeit- & Überstunden-Regeln (ArbZG §4) -->
                         <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
@@ -639,7 +646,6 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                </ScrollViewer>
             </TabItem>
 
             <!-- ══════════════════════════════════════════════════════════════════════ -->
@@ -647,7 +653,6 @@
             <!-- ══════════════════════════════════════════════════════════════════════ -->
             <TabItem>
 
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
                     <StackPanel HorizontalAlignment="Stretch">
                         <!-- TFS & Issue-Tracker Link-Integration -->
                         <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
@@ -716,7 +721,6 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                </ScrollViewer>
             </TabItem>
 
             <!-- ══════════════════════════════════════════════════════════════════════ -->
@@ -724,7 +728,6 @@
             <!-- ══════════════════════════════════════════════════════════════════════ -->
             <TabItem>
 
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
                     <StackPanel HorizontalAlignment="Stretch">
                         <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
                             <StackPanel>
@@ -769,7 +772,6 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                </ScrollViewer>
             </TabItem>
 
             <!-- ══════════════════════════════════════════════════════════════════════ -->
@@ -777,7 +779,6 @@
             <!-- ══════════════════════════════════════════════════════════════════════ -->
             <TabItem>
 
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
                     <StackPanel HorizontalAlignment="Stretch">
                         <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
                             <StackPanel>
@@ -872,8 +873,9 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                </ScrollViewer>
             </TabItem>
         </TabControl>
+        </ScrollViewer>
+        </Border>
     </Grid>
 </UserControl>

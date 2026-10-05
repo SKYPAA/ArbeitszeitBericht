@@ -351,7 +351,7 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 | 4 | **Live blur + Glas-Effekte slider** (done) | `PerformanceStages.Glass`, live `VisualBrush` blur, position tracker, resize pause; **plus** the `BackdropHost`/`ChromeLayer` split and converting the header/footer bars to overlays that blur the content beneath them (moved here from Phase 3, see 5.3) | M |
 | 5 | **Control restyle** (done) | §10.1 incl. morphing pills and press squish | L |
 | 6 | **Liquid shader** (done) | `.fx`, compile script, `LiquidGlassEffect`, capability fallback, lens pills/thumbs | M |
-| 7 | **View pass + hardening** | §10.2, converter audit, accessibility rules, DPI/multi-monitor, RDP, perf measurement, AGENTS.md rewrite of the chrome section, version `1.9.0.0` verified | L |
+| 7 | **View pass + hardening** (done, lean) | §10.2, converter audit, accessibility rules, DPI/multi-monitor, RDP, perf measurement, AGENTS.md rewrite of the chrome section, version `1.9.0.0` verified | L |
 
 ### Phase 2 results (2026-10-02)
 
@@ -391,7 +391,7 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 
 **Decisions / deviations:**
 - **Two stages, not three.** The slider is Aus / Voll. "Reduziert" (planned: snapshot blur) no longer exists as a separate idea since the DWM pivot, and the shader stage does not exist yet; rather than show a stage that does nothing, the list has the two real ones. The refraction shader becomes the third stage in phase 6 (add one entry to the list). Setting default is 2 and clamped to the current maximum, so users who never touched it get the top stage automatically when it is added.
-- **Only views that have a page scroller get overlay bars:** Abwesenheiten (narrow mode scrolls the whole page; wide mode scrolls the right panel inside its own area, so nothing passes under the bars there) and Soll-Zeiten. The dashboard, Projekte (DataGrid scrolls internally), the editor (own scroll machinery) and Einstellungen (per-tab scrollers, header is a card) are left docked. The engine is ready for them; each needs its own look at how its content scrolls.
+- **Only views that have a page scroller get overlay bars:** Abwesenheiten (both modes, see the Phase 7 follow-up), Soll-Zeiten and Einstellungen (since Phase 7). The dashboard, Projekte (DataGrid scrolls internally) and the editor (own scroll machinery) are left docked. The engine is ready for them; each needs its own look at how its content scrolls.
 - The planned `BackdropHost` / `ChromeLayer` split was **not needed**: live blur only requires that the source is not an ancestor of the layer, which sibling placement already guarantees.
 
 **Findings that shaped the implementation (each cost a dead end first):**
@@ -442,6 +442,23 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 **Found in review right after (all fixed):** the lens layer used a capsule radius while the Abwesenheiten tiles have 14, so lens and pill did not match - the layer now binds to its pill's own `CornerRadius`. Controls that had been missed because they use their own templates or token-less brushes: the editor's duration badge and the + / x buttons, the dashboard toolbar buttons (period arrows, Heute, database chip, refresh; new `ToolbarFaceBrush`, Solid = window color), and the calendar popup of the DatePickers (circular day cells, round glass navigation buttons via `CalendarNavFaceBrush` / `GlassRimThickness`, rim, rounder and roomier container via `CalendarPadding`). Solid re-compared (dashboard, Abwesenheiten, editor): unchanged.
 
 **Not verified:** the unsupported-GPU path (no way to force software rendering here; `IsSupported` is the guard), other themes with the lens, other DPI scales.
+
+### Phase 7 results (2026-10-05)
+
+**Scope, deliberately lean:** the full pixel-comparison harness was dropped for this phase (it only pays off when shared templates change, and it cost most of the time); what remained was hardening plus a look at the screens not yet seen.
+
+**Done:**
+- **Remote Desktop:** live blur and the lens are off in a remote session (`SystemParameters.IsRemoteSession`: WPF renders in software there; the ps_3_0 shader does not run, blur is slow). `LiquidGlassEffect.IsSupported` includes it, so Settings shows the hint.
+- **Windows animation effects off** (`SystemParameters.ClientAreaAnimation`): press squish and droplet motion stay off; the `UserPreferenceChanged` handler re-applies when the Windows switch flips. High Contrast and "Transparenzeffekte" off already rendered Solid (Phase 1).
+- **Idle cost:** a lens layer used to hold a permanent `CompositionTarget.Rendering` subscription (60 UI-thread wake-ups per second at idle). It now follows its pill per frame only while `IndicatorMotion.SlideStarted` reports a slide, then unhooks. Verified with a frame capture of a slide (labels refracted inside the pill throughout, droplet stretch intact, settles on the target). The idle CPU measurement could not resolve the difference: 2-8 % of one core with large run-to-run noise in every configuration including Solid, GPU about 0 %.
+- **Converter audit:** `NavItemHoverBackgroundConverter` and `DayColorConverter` resolve theme resources by key at evaluation time and use keys Glass redefines (or opaque heat-map colors); nothing to change. The 34 code-created brushes are therefore fine.
+- **Views looked at in Glass:** dashboard "Visuell" (project distribution), plus everything from Phases 3-6. `AGENTS.md`: stale future-tense statements removed, hardening rules added; version `1.9.0.0` and the settings migration confirmed (the 1.9.0.0 `user.config` carries the upgraded user settings).
+
+**Follow-up - content scrolls under the top section everywhere (user request):**
+- **Absence wide mode:** the summary panel keeps its own scroller; while the overlay is on its viewport is stretched under the header and footer (negative margin = the inset `OverlayBars` puts on the layout grid) and its content is pushed back by the same amount, so at the top nothing moves and while scrolling it slides under the bars; the calendar stays put. `OverlayBars` got an `IsActive` flag and an `InsetsChanged` routed event for this - hooking the layout grid's `SizeChanged` instead did not work, because toggling the overlay moves the content without resizing it (found by comparing scroller bounds after a live toggle).
+- **Settings, all six tabs:** rebuilt like `AbsenceView`: one `ViewHeaderBar` (title + tab pills) over ONE `ScrollViewer` around the whole `TabControl` (content margin = the TabControl's `Padding`, a tab switch scrolls to the top). **Visible change in Klassisch/Solid:** the Settings header is now a docked bar like on every other view instead of a card inside a 20 px margin, and the scroll bar sits at the view's edge.
+
+**Not verified (no way to do it on this machine, or too disruptive to the user's session):** other DPI scales and a second monitor with a different DPI (the code uses device-independent units throughout and `TransformToVisual`, but it was never run at 150/200 %); a real Remote Desktop session; `ProjectSearchView` in Floating; the dialogs other than `PerformanceInfoDialog` (they use the shared styles); the other themes in the newest controls; a long-running check for memory growth after many editor tabs.
 
 ### Verification checklist (each phase, `dotnet build` / `dotnet run` on this machine)
 

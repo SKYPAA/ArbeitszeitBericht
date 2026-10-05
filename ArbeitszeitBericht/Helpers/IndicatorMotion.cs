@@ -31,6 +31,11 @@ namespace ArbeitszeitBericht.Helpers
         // Below this travel distance (px) there is nothing to stretch.
         private const double MinTravel = 6;
 
+        // Raised when a pill starts to slide, with the length of the slide. A lens layer inside the pill
+        // (Views/LiveBlurLayer, Lens gate) follows the pill frame by frame only for that time instead of
+        // waking the UI thread 60 times a second for as long as it exists.
+        public static event Action<TimeSpan>? SlideStarted;
+
         public static void Slide(TranslateTransform transform, FrameworkElement indicator,
             double x, double y, double width, double height,
             TimeSpan duration, IEasingFunction easing, Action? completed = null)
@@ -62,6 +67,8 @@ namespace ArbeitszeitBericht.Helpers
 
             // Any one of the four finishing means the slide is done: they share one duration.
             if (completed != null) animX.Completed += (s, e) => completed();
+
+            SlideStarted?.Invoke(duration);
 
             transform.BeginAnimation(TranslateTransform.XProperty, animX);
             transform.BeginAnimation(TranslateTransform.YProperty, animY);

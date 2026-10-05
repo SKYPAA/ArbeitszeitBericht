@@ -808,7 +808,7 @@
                             </Grid>
 
                             <!-- Summaries / Dashboard -->
-                            <Grid Grid.Row="0" Margin="0,0,0,15">
+                            <Grid x:Name="GridDashboardSummaries" Grid.Row="0" Margin="0,0,0,15">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
@@ -843,7 +843,7 @@
                             </Grid>
 
                             <!-- Overviews & Analytics Tabs -->
-                            <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0" Effect="{DynamicResource GroupBoxShadowEffect}">
+                            <TabControl x:Name="TabsDashboardOverviews" Grid.Row="1" Background="Transparent" BorderThickness="0" Effect="{DynamicResource GroupBoxShadowEffect}">
                                 <TabControl.Style>
                                     <Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
                                         <Style.Triggers>

@@ -168,7 +168,8 @@
         <!-- ContentHost is a plain wrapper (no visuals of its own): in overlay mode Helpers/OverlayBars
              moves it under the bars and punches the bars' shapes out of it. -->
         <Border x:Name="ContentHost" Grid.Row="1"
-                helpers:OverlayBars.HeaderName="HeaderHost" helpers:OverlayBars.FooterName="SaveBar">
+                helpers:OverlayBars.HeaderName="HeaderHost" helpers:OverlayBars.FooterName="SaveBar"
+                helpers:OverlayBars.InsetsChanged="ContentHost_InsetsChanged">
         <ScrollViewer x:Name="MainScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <Grid x:Name="GridMainLayout" Margin="15,15,0,0">
                 <Grid.ColumnDefinitions>

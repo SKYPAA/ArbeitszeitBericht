@@ -4,6 +4,7 @@
              xmlns:converters="clr-namespace:ArbeitszeitBericht.Converters"
              xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
              xmlns:views="clr-namespace:ArbeitszeitBericht.Views"
+             xmlns:effects="clr-namespace:ArbeitszeitBericht.Effects"
              StartupUri="Views/MainWindow.xaml">
     <Application.Resources>
         <ResourceDictionary>
@@ -1280,7 +1281,7 @@
             </Style>
 
             <Style x:Key="CaptionButtonStyle" TargetType="Button">
-                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Background" Value="{DynamicResource CalendarNavFaceBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource CaptionForegroundBrush}"/>
                 <Setter Property="Width" Value="24"/>
                 <Setter Property="Height" Value="24"/>
@@ -1291,7 +1292,9 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border Background="{TemplateBinding Background}" CornerRadius="24">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="{DynamicResource GlassRimThickness}" CornerRadius="24" helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                    helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}"
+                                    helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                         </ControlTemplate>
@@ -1300,7 +1303,7 @@
             </Style>
 
             <Style x:Key="CaptionToggleButtonStyle" TargetType="ToggleButton">
-                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Background" Value="{DynamicResource CalendarNavFaceBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource CaptionForegroundBrush}"/>
                 <Setter Property="Width" Value="24"/>
                 <Setter Property="Height" Value="24"/>
@@ -1311,7 +1314,9 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ToggleButton">
-                            <Border Background="{TemplateBinding Background}" CornerRadius="24">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="{DynamicResource GlassRimThickness}" CornerRadius="24" helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                    helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}"
+                                    helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <ControlTemplate.Triggers>
@@ -1697,14 +1702,16 @@
                                         <Thumb x:Name="thumb" Focusable="false" Margin="1,0,1,0">
                                             <Thumb.Template>
                                                 <ControlTemplate TargetType="{x:Type Thumb}">
-                                                    <Border x:Name="thumbBorder" Background="{DynamicResource SecondaryTextBrush}" Opacity="0.4" CornerRadius="4"/>
+                                                    <Border x:Name="thumbBorder" Background="{DynamicResource ScrollThumbBrush}" Opacity="{DynamicResource ScrollThumbOpacity}" BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="{DynamicResource GlassRimThickness}" CornerRadius="4"
+                                                            helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                                            effects:LensEffect.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseLiquidLens}"/>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="true">
-                                                            <Setter TargetName="thumbBorder" Property="Background" Value="{DynamicResource PrimaryBrush}"/>
-                                                            <Setter TargetName="thumbBorder" Property="Opacity" Value="0.9"/>
+                                                            <Setter TargetName="thumbBorder" Property="Background" Value="{DynamicResource ScrollThumbHoverBrush}"/>
+                                                            <Setter TargetName="thumbBorder" Property="Opacity" Value="{DynamicResource ScrollThumbHoverOpacity}"/>
                                                         </Trigger>
                                                         <Trigger Property="IsDragging" Value="true">
-                                                            <Setter TargetName="thumbBorder" Property="Background" Value="{DynamicResource PrimaryHoverBrush}"/>
+                                                            <Setter TargetName="thumbBorder" Property="Background" Value="{DynamicResource ScrollThumbDragBrush}"/>
                                                             <Setter TargetName="thumbBorder" Property="Opacity" Value="1.0"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>

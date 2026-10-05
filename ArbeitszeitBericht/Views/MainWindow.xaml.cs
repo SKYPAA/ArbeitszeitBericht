@@ -1978,6 +1978,8 @@ namespace ArbeitszeitBericht.Views
       if (!hasValidDb)
       {
         if (BannerNoEntries != null) BannerNoEntries.Visibility = Visibility.Collapsed;
+        GridDashboardSummaries.Visibility = Visibility.Visible;
+        TabsDashboardOverviews.Visibility = Visibility.Visible;
         _refreshCts?.Cancel();
         if (OverviewLoadingOverlay != null) OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
         UpdateDbChipVisuals(path);
@@ -2070,6 +2072,10 @@ namespace ArbeitszeitBericht.Views
         if (BannerNoEntries != null)
         {
           BannerNoEntries.Visibility = hasEntries ? Visibility.Collapsed : Visibility.Visible;
+          // Hide the content under the placeholder so nothing shows through it (Glass translucency).
+          Visibility contentVisibility = hasEntries ? Visibility.Visible : Visibility.Hidden;
+          GridDashboardSummaries.Visibility = contentVisibility;
+          TabsDashboardOverviews.Visibility = contentVisibility;
           if (!hasEntries && TextNoEntriesSubtitle != null)
           {
             TextNoEntriesSubtitle.Text = $"Für den Zeitraum '{TextPeriodTitle.Text.Replace("\n", " – ")}' wurden keine Arbeitszeiteinträge in der Datenbank gefunden.";

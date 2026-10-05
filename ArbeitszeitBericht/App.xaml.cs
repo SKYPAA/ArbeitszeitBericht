@@ -59,6 +59,7 @@ namespace ArbeitszeitBericht
             && !SystemParameters.HighContrast;
 
         private static bool _lastGlassActive;
+        private static bool _lastOsAnimations = true;
 
         // Performance mode: two independent graduated sliders (Schatteneffekte, Animationen)
         // plus one independent on/off toggle for the timeline gradient - see
@@ -127,7 +128,10 @@ namespace ArbeitszeitBericht
             {
                 // Also re-evaluated when the glass state itself flips (Windows transparency
                 // effects or High Contrast toggled), not only for the System theme mode.
-                if (CurrentThemeMode == AppThemeMode.System || IsGlassActive != _lastGlassActive)
+                // The Windows "Animationseffekte" switch decides whether glass motion (press squish,
+                // droplet pills) may play, so a change of it is re-evaluated too.
+                if (CurrentThemeMode == AppThemeMode.System || IsGlassActive != _lastGlassActive
+                    || SystemParameters.ClientAreaAnimation != _lastOsAnimations)
                 {
                     Current?.Dispatcher.Invoke(ApplyTheme);
                 }
@@ -426,7 +430,12 @@ namespace ArbeitszeitBericht
                 // Live blur of app content needs real Liquid Glass (a solid window has nothing
                 // translucent to show it through) and the "Glas-Effekte" slider switched on;
                 // the overlay bars additionally need the floating layout.
-                bool glassLive = _lastGlassActive && GlassLevel >= Helpers.PerformanceStages.GlassLiveStage;
+                // Accessibility / hardening: over Remote Desktop WPF renders in software (blur is slow,
+                // the lens shader does not run at all), so the heavy stages stay off there; and when
+                // Windows animation effects are switched off, glass motion stays off too.
+                bool remote = SystemParameters.IsRemoteSession;
+                _lastOsAnimations = SystemParameters.ClientAreaAnimation;
+                bool glassLive = _lastGlassActive && !remote && GlassLevel >= Helpers.PerformanceStages.GlassLiveStage;
                 PerformanceState.Instance.UseGlassLive = glassLive;
                 PerformanceState.Instance.UseOverlayBars = glassLive && floating;
 
@@ -434,9 +443,9 @@ namespace ArbeitszeitBericht
                 // material alone; the press squish needs animations on at all, the droplet
                 // motion of the selection pills only at the top animation stage.
                 PerformanceState.Instance.UseGlassControls = _lastGlassActive;
-                PerformanceState.Instance.UseGlassPress = _lastGlassActive && AnimationLevel > 0;
-                PerformanceState.Instance.UseLiquidMotion = _lastGlassActive && AnimationLevel >= MaxAnimationLevel;
-                PerformanceState.Instance.UseLiquidLens = _lastGlassActive
+                PerformanceState.Instance.UseGlassPress = _lastGlassActive && _lastOsAnimations && AnimationLevel > 0;
+                PerformanceState.Instance.UseLiquidMotion = _lastGlassActive && _lastOsAnimations && AnimationLevel >= MaxAnimationLevel;
+                PerformanceState.Instance.UseLiquidLens = _lastGlassActive && !remote
                     && GlassLevel >= Helpers.PerformanceStages.GlassLensStage
                     && Effects.LiquidGlassEffect.IsSupported;
                 string layoutXamlPath = floating

@@ -41,6 +41,10 @@ namespace ArbeitszeitBericht.Helpers
     //
     // The bars' own Margin/CornerRadius come from the layout resources (ViewHeaderBar /
     // ViewFooterBar styles), so they float in the overlay just as they do docked.
+    //
+    // Views with a second scroller inside the content (AbsenceView in wide mode) listen to the
+    // InsetsChanged event and read IsActive; they have to stretch that scroller under the bars
+    // themselves, see AbsenceView.UpdateRightPanelOverlay.
     public static class OverlayBars
     {
         public static readonly DependencyProperty HeaderNameProperty =
@@ -53,6 +57,29 @@ namespace ArbeitszeitBericht.Helpers
 
         private static readonly DependencyProperty ControllerProperty =
             DependencyProperty.RegisterAttached("Controller", typeof(Controller), typeof(OverlayBars));
+
+        private static readonly DependencyPropertyKey IsActivePropertyKey =
+            DependencyProperty.RegisterAttachedReadOnly("IsActive", typeof(bool), typeof(OverlayBars),
+                new PropertyMetadata(false));
+
+        // True while the bars actually lie over the content (not merely while the setting asks for it).
+        public static readonly DependencyProperty IsActiveProperty = IsActivePropertyKey.DependencyProperty;
+
+        // Raised on the wrapper whenever the overlay turns on or off or the inset it puts on the
+        // ScrollViewer's content changes. Views with a SECOND scroller inside the content (the wide
+        // AbsenceView: calendar fixed, summary panel scrolling) react to it, since they have to
+        // stretch that scroller under the bars themselves. The wrapper's content margin is already
+        // up to date when the event is raised. A property-changed event on the margin would not do:
+        // toggling the overlay moves the content but need not change its size.
+        public static readonly RoutedEvent InsetsChangedEvent =
+            EventManager.RegisterRoutedEvent("InsetsChanged", RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(OverlayBars));
+
+        public static void AddInsetsChangedHandler(DependencyObject d, RoutedEventHandler handler) =>
+            (d as UIElement)?.AddHandler(InsetsChangedEvent, handler);
+        public static void RemoveInsetsChangedHandler(DependencyObject d, RoutedEventHandler handler) =>
+            (d as UIElement)?.RemoveHandler(InsetsChangedEvent, handler);
+
+        public static bool GetIsActive(DependencyObject d) => (bool)d.GetValue(IsActiveProperty);
 
         public static string? GetHeaderName(DependencyObject d) => (string?)d.GetValue(HeaderNameProperty);
         public static void SetHeaderName(DependencyObject d, string? value) => d.SetValue(HeaderNameProperty, value);
@@ -172,7 +199,9 @@ namespace ArbeitszeitBericht.Helpers
                 if (_header != null) Panel.SetZIndex(_header, 1);
                 if (_footer != null) Panel.SetZIndex(_footer, 1);
                 _active = true;
+                _wrapper.SetValue(IsActivePropertyKey, true);
                 UpdateOverlay();
+                RaiseInsetsChanged();
             }
 
             private void Deactivate()
@@ -186,7 +215,12 @@ namespace ArbeitszeitBericht.Helpers
                 if (_header != null) Panel.SetZIndex(_header, 0);
                 if (_footer != null) Panel.SetZIndex(_footer, 0);
                 _active = false;
+                _wrapper.SetValue(IsActivePropertyKey, false);
+                RaiseInsetsChanged();
             }
+
+            private void RaiseInsetsChanged() =>
+                _wrapper.RaiseEvent(new RoutedEventArgs(InsetsChangedEvent, _wrapper));
 
             private void UpdateOverlay()
             {
@@ -203,11 +237,15 @@ namespace ArbeitszeitBericht.Helpers
                 double top = _header?.ActualHeight ?? 0;
                 double bottom = _footer?.ActualHeight ?? 0;
                 _scroll.Padding = new Thickness(0);
-                _target.Margin = new Thickness(
+                var margin = new Thickness(
                     _origTargetMargin.Left + _origPadding.Left,
                     _origTargetMargin.Top + _origPadding.Top + top,
                     _origTargetMargin.Right + _origPadding.Right,
                     _origTargetMargin.Bottom + _origPadding.Bottom + bottom);
+                if (_target.Margin == margin) return;
+
+                _target.Margin = margin;
+                RaiseInsetsChanged();
             }
 
             // Punches a rounded hole into the wrapper exactly where each bar's capsule is. The

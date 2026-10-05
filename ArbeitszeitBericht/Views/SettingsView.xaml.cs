@@ -160,6 +160,9 @@ namespace ArbeitszeitBericht.Views
                 else if (radio == RadioTabPerformance) TabControlSettings.SelectedIndex = 5;
             }
 
+            // One ScrollViewer carries every page: a new page starts at the top.
+            MainScroll?.ScrollToTop();
+
             UpdateSlidingIndicator(radio, animate: true);
         }
 
