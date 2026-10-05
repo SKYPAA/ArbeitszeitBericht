@@ -185,15 +185,8 @@ namespace ArbeitszeitBericht.Views
                     var duration = TimeSpan.FromMilliseconds(220);
                     var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-                    var animX = new DoubleAnimation(IndicatorTransform.X, pos.X, duration) { EasingFunction = easing };
-                    var animY = new DoubleAnimation(IndicatorTransform.Y, pos.Y, duration) { EasingFunction = easing };
-                    var animWidth = new DoubleAnimation(SlidingIndicator.Width, width, duration) { EasingFunction = easing };
-                    var animHeight = new DoubleAnimation(SlidingIndicator.Height, height, duration) { EasingFunction = easing };
-
-                    IndicatorTransform.BeginAnimation(TranslateTransform.XProperty, animX);
-                    IndicatorTransform.BeginAnimation(TranslateTransform.YProperty, animY);
-                    SlidingIndicator.BeginAnimation(WidthProperty, animWidth);
-                    SlidingIndicator.BeginAnimation(HeightProperty, animHeight);
+                    Helpers.IndicatorMotion.Slide(IndicatorTransform, SlidingIndicator,
+                        pos.X, pos.Y, width, height, duration, easing);
                 }
                 else
                 {

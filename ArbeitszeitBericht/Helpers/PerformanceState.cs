@@ -86,6 +86,49 @@ namespace ArbeitszeitBericht.Helpers
             }
         }
 
+        // Liquid Glass is the material actually in use (App.IsGlassActive), regardless of the
+        // "Glas-Effekte" level. Control templates in App.xaml use it to switch the few things a
+        // token cannot express (press squish, glass-only extra layers). Set by App.ApplyTheme.
+        private bool _useGlassControls;
+        public bool UseGlassControls
+        {
+            get => _useGlassControls;
+            set
+            {
+                if (_useGlassControls == value) return;
+                _useGlassControls = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UseGlassControls)));
+            }
+        }
+
+        // UseGlassControls AND animations are on (any stage above Aus): short one-shot press
+        // feedback on buttons (a small squish that springs back).
+        private bool _useGlassPress;
+        public bool UseGlassPress
+        {
+            get => _useGlassPress;
+            set
+            {
+                if (_useGlassPress == value) return;
+                _useGlassPress = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UseGlassPress)));
+            }
+        }
+
+        // UseGlassControls AND the top animation stage: the sliding selection pills stretch like a
+        // droplet while they glide (Helpers/IndicatorMotion). Read from code, not bound.
+        private bool _useLiquidMotion;
+        public bool UseLiquidMotion
+        {
+            get => _useLiquidMotion;
+            set
+            {
+                if (_useLiquidMotion == value) return;
+                _useLiquidMotion = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UseLiquidMotion)));
+            }
+        }
+
         // True while the user drags the window frame (WM_ENTERSIZEMOVE .. WM_EXITSIZEMOVE).
         // Live blur re-renders its source on every layout pass, which a resize triggers dozens
         // of times per second, so LiveBlurLayer steps aside for the duration of the drag.

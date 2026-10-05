@@ -535,22 +535,10 @@ namespace ArbeitszeitBericht.Views
           var duration = TimeSpan.FromMilliseconds(220);
           var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-          var animX = new DoubleAnimation(PresetIndicatorTransform.X, pos.X, duration) { EasingFunction = easing };
-          var animY = new DoubleAnimation(PresetIndicatorTransform.Y, pos.Y, duration) { EasingFunction = easing };
-          var animWidth = new DoubleAnimation(PresetSlidingIndicator.Width, width, duration) { EasingFunction = easing };
-          var animHeight = new DoubleAnimation(PresetSlidingIndicator.Height, height, duration) { EasingFunction = easing };
-
-          if (onSlideCompleted != null)
-          {
-            // Any one of the four animations finishing tells us the slide is done - they all
-            // share the same duration, so just hook the first one.
-            animX.Completed += (s, e) => onSlideCompleted();
-          }
-
-          PresetIndicatorTransform.BeginAnimation(TranslateTransform.XProperty, animX);
-          PresetIndicatorTransform.BeginAnimation(TranslateTransform.YProperty, animY);
-          PresetSlidingIndicator.BeginAnimation(WidthProperty, animWidth);
-          PresetSlidingIndicator.BeginAnimation(HeightProperty, animHeight);
+          // Ordinary glide, or the droplet stretch in Liquid Glass at the top animation stage
+          // (see Helpers/IndicatorMotion). onSlideCompleted fires when the slide is done.
+          Helpers.IndicatorMotion.Slide(PresetIndicatorTransform, PresetSlidingIndicator,
+            pos.X, pos.Y, width, height, duration, easing, onSlideCompleted);
         }
         else
         {
@@ -1225,16 +1213,10 @@ namespace ArbeitszeitBericht.Views
           var duration = TimeSpan.FromMilliseconds(220);
           var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-          var animX = new DoubleAnimation(NavIndicatorTransform.X, pos.X, duration) { EasingFunction = easing };
-          var animY = new DoubleAnimation(NavIndicatorTransform.Y, pos.Y, duration) { EasingFunction = easing };
-          var animWidth = new DoubleAnimation(NavSlidingIndicator.Width, width, duration) { EasingFunction = easing };
-          var animHeight = new DoubleAnimation(NavSlidingIndicator.Height, height, duration) { EasingFunction = easing };
           var animOpacity = new DoubleAnimation(NavSlidingIndicator.Opacity, 1.0, duration) { EasingFunction = easing };
 
-          NavIndicatorTransform.BeginAnimation(TranslateTransform.XProperty, animX);
-          NavIndicatorTransform.BeginAnimation(TranslateTransform.YProperty, animY);
-          NavSlidingIndicator.BeginAnimation(WidthProperty, animWidth);
-          NavSlidingIndicator.BeginAnimation(HeightProperty, animHeight);
+          Helpers.IndicatorMotion.Slide(NavIndicatorTransform, NavSlidingIndicator,
+            pos.X, pos.Y, width, height, duration, easing);
           NavSlidingIndicator.BeginAnimation(OpacityProperty, animOpacity);
         }
         else

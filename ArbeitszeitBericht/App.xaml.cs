@@ -162,7 +162,8 @@ namespace ArbeitszeitBericht
             // Debug builds only: override material/theme/opacity for this run without touching
             // the saved user settings (used to check the app visually in each combination).
             // AZB_MATERIAL=Glass|Solid, AZB_THEME=<AppThemeMode>, AZB_BACKDROP=Acrylic|Mica,
-            // AZB_OPACITY=0..0.95 (invariant culture), AZB_LAYOUT=Classic|Floating, AZB_GLASSLEVEL=0|1.
+            // AZB_OPACITY=0..0.95 (invariant culture), AZB_LAYOUT=Classic|Floating, AZB_GLASSLEVEL=0|1,
+            // AZB_DB=<database file>.
             if (Enum.TryParse<AppMaterialMode>(Environment.GetEnvironmentVariable("AZB_MATERIAL"), true, out var envMaterial))
             {
                 CurrentMaterialMode = envMaterial;
@@ -182,6 +183,13 @@ namespace ArbeitszeitBericht
             if (double.TryParse(Environment.GetEnvironmentVariable("AZB_OPACITY"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var envOpacity))
             {
                 GlassTintOpacity = Math.Clamp(envOpacity, 0.0, GlassResourceBuilder.MaxOpacity);
+            }
+            // AZB_DB=<file> points this run at another database file (a synthetic one for
+            // visual checks, so the real data is never opened). Held in memory only.
+            string? envDb = Environment.GetEnvironmentVariable("AZB_DB");
+            if (!string.IsNullOrEmpty(envDb))
+            {
+                ArbeitszeitBericht.Properties.Settings.Default.FolderPath = envDb;
             }
 #endif
 
@@ -421,6 +429,13 @@ namespace ArbeitszeitBericht
                 bool glassLive = _lastGlassActive && GlassLevel >= Helpers.PerformanceStages.GlassLiveStage;
                 PerformanceState.Instance.UseGlassLive = glassLive;
                 PerformanceState.Instance.UseOverlayBars = glassLive && floating;
+
+                // Control restyle (Phase 5): the glass look of buttons/fields/pills follows the
+                // material alone; the press squish needs animations on at all, the droplet
+                // motion of the selection pills only at the top animation stage.
+                PerformanceState.Instance.UseGlassControls = _lastGlassActive;
+                PerformanceState.Instance.UseGlassPress = _lastGlassActive && AnimationLevel > 0;
+                PerformanceState.Instance.UseLiquidMotion = _lastGlassActive && AnimationLevel >= MaxAnimationLevel;
                 string layoutXamlPath = floating
                     ? "pack://application:,,,/Themes/Layout/Floating.xaml"
                     : "pack://application:,,,/Themes/Layout/Classic.xaml";

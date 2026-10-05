@@ -49,6 +49,7 @@
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="4"
+                                helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
                                 CacheMode="BitmapCache"
                                 Effect="{DynamicResource InputShadowEffect}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -121,7 +122,7 @@
         <Style x:Key="AddEntryButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}"/>
 
         <Style x:Key="EditableComboBoxStyle" TargetType="{x:Type ComboBox}">
-            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource FieldBackgroundBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -151,9 +152,10 @@
                                                 BorderBrush="{TemplateBinding BorderBrush}" 
                                                 BorderThickness="{TemplateBinding BorderThickness}"
                                                 CornerRadius="4"
+                                                helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}"
                                                 CacheMode="BitmapCache"
                                                 Effect="{DynamicResource InputShadowEffect}">
-                                            <Path x:Name="arrow" 
+                                            <Path x:Name="arrow"
                                                   VerticalAlignment="Center" 
                                                   Margin="0,0,8,0"
                                                   Fill="{DynamicResource SecondaryTextBrush}" 
@@ -196,6 +198,8 @@
                                         BorderBrush="{DynamicResource BorderBrush}"
                                         BorderThickness="1"
                                         CornerRadius="4"
+                                        helpers:SoftCorners.GlassMax="{DynamicResource GlassPopupRadius}"
+                                        Padding="{DynamicResource GlassPopupPadding}"
                                         MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                         MinWidth="{TemplateBinding ActualWidth}">
                                     <ScrollViewer x:Name="DropDownScrollViewer">

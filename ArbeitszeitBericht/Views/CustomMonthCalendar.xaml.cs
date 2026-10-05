@@ -144,6 +144,8 @@ namespace ArbeitszeitBericht.Views
                         Opacity = isCurrentMonth ? 1.0 : 0.4,
                         Tag = cellDate
                     };
+                    // Softer cells in the Liquid Glass material (0 = off in Solid, see Helpers/SoftCorners)
+                    cellBorder.SetResourceReference(Helpers.SoftCorners.GlassMaxProperty, "GlassFieldRadius");
 
                     Grid cellGrid = new Grid();
 
@@ -201,6 +203,7 @@ namespace ArbeitszeitBericht.Views
                             Opacity = isSelected ? 0.85 : 0.65,
                             CornerRadius = new CornerRadius(5)
                         };
+                        fillOverlay.SetResourceReference(Helpers.SoftCorners.GlassMaxProperty, "GlassFieldRadius");
                         cellGrid.Children.Add(fillOverlay);
                     }
 

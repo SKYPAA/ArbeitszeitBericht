@@ -385,24 +385,35 @@
             <Style TargetType="Window">
                 <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                <Setter Property="FontFamily" Value="Segoe UI"/>
+                <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}"/>
             </Style>
 
-            <!-- Modern Button Style -->
+            <!-- Modern Button Style (press squish: see Helpers/GlassPress - attached to each root Border
+                 below; it exists only while Liquid Glass + animations are on, so Solid carries no
+                 transform at all) -->
             <Style TargetType="Button">
-                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource ButtonFaceBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource GlassRimBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="Padding" Value="10,5"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border Background="{TemplateBinding Background}"
+                            <!-- Glass: a capsule (SoftCorners), the glossy ButtonFaceBrush and a squish on
+                                 press (GlassPress). Solid: GlassMax is 0, the face is the card color and
+                                 GlassPress adds nothing, so it is the plain 4 px rounded button. Keep the
+                                 content directly inside this Border (no extra Grid): an extra layout
+                                 level moves the text by a sub-pixel in Solid. -->
+                            <Border x:Name="border"
+                                    Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     Padding="{TemplateBinding Padding}"
                                     CornerRadius="4"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                    helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}"
+                                    helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}"
                                     TextElement.Foreground="{TemplateBinding Foreground}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
@@ -422,23 +433,32 @@
             <DropShadowEffect x:Key="WarningShadowEffect" x:Shared="False" BlurRadius="20" ShadowDepth="5" Direction="270" Color="{DynamicResource WarningColor}" Opacity="0.9" RenderingBias="Performance"/>
 
             <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
-                <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/>
-                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource GlassSurfaceBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryButtonForegroundBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryButtonBorderBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="Padding" Value="12,6"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
+                            <!-- Solid: outlined (accent tint, accent text). Glass: the PrimaryButton* tokens
+                                 turn it into a filled accent capsule with light text. -->
                             <Border x:Name="b" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                    helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}"
+                                    helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}"
                                     CacheMode="BitmapCache"
                                     Effect="{DynamicResource PrimaryShadowEffect}">
                                 <Grid>
-                                    <Border x:Name="tint" Background="{DynamicResource PrimaryTintBrush}" CornerRadius="5"/>
+                                    <Border x:Name="tint" Background="{DynamicResource PrimaryButtonTintBrush}" CornerRadius="5"
+                                            helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"/>
+                                    <Border x:Name="sheen" CornerRadius="5" IsHitTestVisible="False"
+                                            Background="{DynamicResource GlassSheenBrush}"
+                                            helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"/>
                                     <ContentPresenter x:Name="content" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                       Margin="{TemplateBinding Padding}"
                                                       TextElement.Foreground="{TemplateBinding Foreground}"/>
@@ -446,10 +466,10 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="tint" Property="Background" Value="{DynamicResource PrimaryTintHoverBrush}"/>
-                                    <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource PrimaryHoverBrush}"/>
-                                    <Setter TargetName="content" Property="TextElement.Foreground" Value="{DynamicResource PrimaryHoverBrush}"/>
-                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryHoverBrush}"/>
+                                    <Setter TargetName="tint" Property="Background" Value="{DynamicResource PrimaryButtonTintHoverBrush}"/>
+                                    <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource PrimaryButtonHoverBorderBrush}"/>
+                                    <Setter TargetName="content" Property="TextElement.Foreground" Value="{DynamicResource PrimaryButtonHoverForegroundBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryButtonHoverForegroundBrush}"/>
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter TargetName="b" Property="Opacity" Value="0.5"/>
@@ -467,9 +487,9 @@
             </Style>
 
             <Style x:Key="SecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource ButtonFaceBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource GlassRimBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="Padding" Value="12,6"/>
                 <Setter Property="Template">
@@ -479,6 +499,9 @@
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6" Padding="{TemplateBinding Padding}"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                    helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}"
+                                    helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}"
                                     CacheMode="BitmapCache"
                                     Effect="{DynamicResource InputShadowEffect}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -595,12 +618,13 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
-                                <Border Grid.Row="0" 
-                                        Background="{DynamicResource ControlBackgroundBrush}" 
-                                        BorderBrush="{DynamicResource BorderBrush}" 
-                                        BorderThickness="1" 
-                                        CornerRadius="8" 
-                                        Padding="4" 
+                                <Border Grid.Row="0"
+                                        Background="{DynamicResource ControlBackgroundBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                        Padding="4"
                                         Margin="0,0,0,10" 
                                         HorizontalAlignment="Left">
                                     <ItemsPresenter KeyboardNavigation.TabIndex="1"/>
@@ -631,10 +655,12 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="TabItem">
-                            <Border x:Name="Border" 
-                                    Background="{TemplateBinding Background}" 
-                                    CornerRadius="6" 
-                                    Padding="{TemplateBinding Padding}" 
+                            <Border x:Name="Border"
+                                    Background="{TemplateBinding Background}"
+                                    BorderThickness="{DynamicResource SelectedPillRimThickness}"
+                                    CornerRadius="6"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                    Padding="{TemplateBinding Padding}"
                                     Cursor="Hand"
                                     SnapsToDevicePixels="True"
                                     TextElement.Foreground="{TemplateBinding Foreground}">
@@ -651,7 +677,8 @@
                                     <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                 </Trigger>
                                 <Trigger Property="IsSelected" Value="True">
-                                    <Setter TargetName="Border" Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+                                    <Setter TargetName="Border" Property="Background" Value="{DynamicResource SelectedPillBrush}"/>
+                                    <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource SelectedPillRimBrush}"/>
                                     <Setter TargetName="Border" Property="TextElement.Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
                                     <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
                                 </Trigger>
@@ -663,7 +690,7 @@
 
             <!-- Modern TextBox Style -->
             <Style TargetType="TextBox">
-                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource FieldBackgroundBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                 <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
@@ -678,6 +705,7 @@
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="4"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}"
                                     CacheMode="BitmapCache"
                                     Effect="{DynamicResource InputShadowEffect}">
                                 <ScrollViewer x:Name="PART_ContentHost"/>
@@ -686,8 +714,11 @@
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
                                 </Trigger>
+                                <!-- Focus: accent border; in Glass additionally a soft accent glow
+                                     (FieldFocusEffect is the ordinary shadow in Solid). -->
                                 <Trigger Property="IsFocused" Value="True">
                                     <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                    <Setter TargetName="border" Property="Effect" Value="{DynamicResource FieldFocusEffect}"/>
                                 </Trigger>
                                 <!-- Performance mode: shadows off - see PerformanceState.cs -->
                                 <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
@@ -778,13 +809,13 @@
                                     <Setter TargetName="checkBoxBorder" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
                                 </Trigger>
                                 <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="checkBoxBorder" Property="Background" Value="{DynamicResource PrimaryBrush}"/>
-                                    <Setter TargetName="checkBoxBorder" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                    <Setter TargetName="checkBoxBorder" Property="Background" Value="{DynamicResource SelectedPillBrush}"/>
+                                    <Setter TargetName="checkBoxBorder" Property="BorderBrush" Value="{DynamicResource SelectedPillRimBrush}"/>
                                     <Setter TargetName="checkGlyph" Property="Visibility" Value="Visible"/>
                                 </Trigger>
                                 <Trigger Property="IsChecked" Value="{x:Null}">
-                                    <Setter TargetName="checkBoxBorder" Property="Background" Value="{DynamicResource PrimaryBrush}"/>
-                                    <Setter TargetName="checkBoxBorder" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                    <Setter TargetName="checkBoxBorder" Property="Background" Value="{DynamicResource SelectedPillBrush}"/>
+                                    <Setter TargetName="checkBoxBorder" Property="BorderBrush" Value="{DynamicResource SelectedPillRimBrush}"/>
                                     <Setter TargetName="indeterminateMark" Property="Visibility" Value="Visible"/>
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
@@ -858,8 +889,8 @@
                                     <Setter TargetName="radioButtonBorder" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
                                 </Trigger>
                                 <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="radioButtonBorder" Property="Background" Value="{DynamicResource PrimaryBrush}"/>
-                                    <Setter TargetName="radioButtonBorder" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                    <Setter TargetName="radioButtonBorder" Property="Background" Value="{DynamicResource SelectedPillBrush}"/>
+                                    <Setter TargetName="radioButtonBorder" Property="BorderBrush" Value="{DynamicResource SelectedPillRimBrush}"/>
                                     <Setter TargetName="checkGlyph" Property="Visibility" Value="Visible"/>
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
@@ -895,11 +926,12 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="{x:Type MenuItem}">
-                            <Border x:Name="templateRoot" 
-                                    Background="{TemplateBinding Background}" 
-                                    BorderBrush="{TemplateBinding BorderBrush}" 
-                                    BorderThickness="{TemplateBinding BorderThickness}" 
+                            <Border x:Name="templateRoot"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="4"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
                                     SnapsToDevicePixels="True">
                                 <Grid VerticalAlignment="Center">
                                     <Grid.ColumnDefinitions>
@@ -918,11 +950,12 @@
                                     <Path x:Name="RightArrow" Grid.Column="2" Margin="6,0,6,0" VerticalAlignment="Center" HorizontalAlignment="Right" Data="M0,0 L4,4 L0,8 Z" Fill="{TemplateBinding Foreground}" Visibility="Collapsed"/>
 
                                     <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}" PopupAnimation="Fade" Placement="Bottom">
-                                        <Border x:Name="SubMenuBorder" 
-                                                Background="{DynamicResource PopupBackgroundBrush}" 
-                                                BorderBrush="{DynamicResource BorderBrush}" 
-                                                BorderThickness="1" 
+                                        <Border x:Name="SubMenuBorder"
+                                                Background="{DynamicResource PopupBackgroundBrush}"
+                                                BorderBrush="{DynamicResource BorderBrush}"
+                                                BorderThickness="1"
                                                 CornerRadius="6"
+                                                helpers:SoftCorners.GlassMax="{DynamicResource GlassPopupRadius}"
                                                 Padding="2"
                                                 CacheMode="BitmapCache"
                                                 Effect="{DynamicResource GroupBoxShadowEffect}">
@@ -967,7 +1000,7 @@
                     <Setter.Value>
                         <ControlTemplate TargetType="GroupBox">
                             <Border x:Name="groupBoxBorder" Background="{TemplateBinding Background}"
-                                    CornerRadius="8"
+                                    CornerRadius="{DynamicResource CardCornerRadius}"
                                     Padding="{TemplateBinding Padding}"
                                     CacheMode="BitmapCache"
                                     Effect="{DynamicResource GroupBoxShadowEffect}">
@@ -1004,9 +1037,10 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="{x:Type ToggleButton}">
-                            <Border x:Name="templateRoot" 
+                            <Border x:Name="templateRoot"
                                     CornerRadius="4"
-                                    Background="{DynamicResource ControlBackgroundBrush}"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}"
+                                    Background="{DynamicResource FieldBackgroundBrush}"
                                     BorderBrush="Transparent"
                                     BorderThickness="1"
                                     CacheMode="BitmapCache"
@@ -1030,6 +1064,7 @@
                                 <Trigger Property="IsChecked" Value="true">
                                     <Setter TargetName="templateRoot" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
                                     <Setter TargetName="templateRoot" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                                    <Setter TargetName="templateRoot" Property="Effect" Value="{DynamicResource FieldFocusEffect}"/>
                                 </Trigger>
                                 <!-- Performance mode: shadows off - see PerformanceState.cs -->
                                 <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
@@ -1043,7 +1078,7 @@
 
             <!-- ComboBox Style -->
             <Style TargetType="{x:Type ComboBox}">
-                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource FieldBackgroundBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                 <Setter Property="BorderThickness" Value="0"/>
                 <Setter Property="Padding" Value="8,5,25,5"/>
@@ -1077,12 +1112,14 @@
                                        Margin="1" 
                                        PopupAnimation="{DynamicResource {x:Static SystemParameters.ComboBoxPopupAnimationKey}}" 
                                        Placement="Bottom">
-                                    <Border x:Name="dropDownBorder" 
-                                            Background="{DynamicResource PopupBackgroundBrush}" 
-                                            BorderBrush="{DynamicResource BorderBrush}" 
-                                            BorderThickness="1" 
-                                            CornerRadius="4" 
-                                            MaxHeight="{TemplateBinding MaxDropDownHeight}" 
+                                    <Border x:Name="dropDownBorder"
+                                            Background="{DynamicResource PopupBackgroundBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            helpers:SoftCorners.GlassMax="{DynamicResource GlassPopupRadius}"
+                                            Padding="{DynamicResource GlassPopupPadding}"
+                                            MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                             MinWidth="{TemplateBinding ActualWidth}">
                                         <ScrollViewer x:Name="DropDownScrollViewer">
                                             <Grid x:Name="grid" RenderOptions.ClearTypeHint="Enabled">
@@ -1159,6 +1196,7 @@
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}"
                                     Padding="{TemplateBinding Padding}">
                                 <Grid x:Name="PART_Root">
                                     <Grid.ColumnDefinitions>
@@ -1348,7 +1386,8 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="4"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <ControlTemplate.Triggers>
@@ -1433,7 +1472,7 @@
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="8"
+                                    CornerRadius="{DynamicResource CardCornerRadius}"
                                     Padding="{TemplateBinding Padding}"
                                     SnapsToDevicePixels="True"
                                     ClipToBounds="True">
@@ -1441,6 +1480,7 @@
                                     <MultiBinding Converter="{StaticResource RoundedClipConverter}" ConverterParameter="8">
                                         <Binding ElementName="border" Path="ActualWidth"/>
                                         <Binding ElementName="border" Path="ActualHeight"/>
+                                        <Binding ElementName="border" Path="CornerRadius.TopLeft"/>
                                     </MultiBinding>
                                 </Border.Clip>
                                 <ScrollViewer x:Name="DG_ScrollViewer" Focusable="false">
@@ -1566,6 +1606,7 @@
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     Padding="{TemplateBinding Padding}"
                                     CornerRadius="4"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
                                     SnapsToDevicePixels="true">
                                 <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -1612,7 +1653,7 @@
                                                 <ControlTemplate TargetType="{x:Type RepeatButton}">
                                                     <Grid Background="Transparent">
                                                         <Border x:Name="repeatRail" Width="6" Height="Auto" HorizontalAlignment="Center" VerticalAlignment="Stretch"
-                                                                Background="{DynamicResource BorderBrush}" Opacity="0.45" CornerRadius="3,3,0,0"/>
+                                                                Background="{DynamicResource BorderBrush}" Opacity="{DynamicResource ScrollRailOpacity}" CornerRadius="3,3,0,0"/>
                                                     </Grid>
                                                     <ControlTemplate.Triggers>
                                                         <DataTrigger Binding="{Binding Orientation, RelativeSource={RelativeSource AncestorType={x:Type ScrollBar}}}" Value="Horizontal">
@@ -1652,7 +1693,7 @@
                                                 <ControlTemplate TargetType="{x:Type RepeatButton}">
                                                     <Grid Background="Transparent">
                                                         <Border x:Name="repeatRail" Width="6" Height="Auto" HorizontalAlignment="Center" VerticalAlignment="Stretch"
-                                                                Background="{DynamicResource BorderBrush}" Opacity="0.45" CornerRadius="0,0,3,3"/>
+                                                                Background="{DynamicResource BorderBrush}" Opacity="{DynamicResource ScrollRailOpacity}" CornerRadius="0,0,3,3"/>
                                                     </Grid>
                                                     <ControlTemplate.Triggers>
                                                         <DataTrigger Binding="{Binding Orientation, RelativeSource={RelativeSource AncestorType={x:Type ScrollBar}}}" Value="Horizontal">
@@ -1701,6 +1742,7 @@
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassPopupRadius}"
                                     Padding="{TemplateBinding Padding}"
                                     CacheMode="BitmapCache"
                                     Effect="{DynamicResource InputShadowEffect}">
@@ -1734,6 +1776,7 @@
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassPopupRadius}"
                                     Padding="{TemplateBinding Padding}"
                                     CacheMode="BitmapCache"
                                     Effect="{DynamicResource GroupBoxShadowEffect}">
@@ -1756,7 +1799,7 @@
 
             <!-- Modern DataGrid Header Style (Implicit) -->
             <Style TargetType="{x:Type DataGridColumnHeader}">
-                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource GridHeaderBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
                 <Setter Property="FontSize" Value="12"/>
@@ -1860,7 +1903,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="RadioButton">
-                            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="5" Padding="{TemplateBinding Padding}" TextElement.Foreground="{TemplateBinding Foreground}">
+                            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="5" helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" Padding="{TemplateBinding Padding}" TextElement.Foreground="{TemplateBinding Foreground}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <ControlTemplate.Triggers>
@@ -1885,7 +1928,11 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="{x:Type Thumb}">
-                            <Grid x:Name="thumbGrid" HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="{x:Static helpers:CustomCursors.Grab}">
+                            <!-- Glass: the thumb grows to 125 % while it is held (helpers:GlassPress, nothing in Solid) -->
+                            <Grid x:Name="thumbGrid" HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="{x:Static helpers:CustomCursors.Grab}"
+                                  helpers:GlassPress.Scale="1.25"
+                                  helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}"
+                                  helpers:GlassPress.Pressed="{Binding IsDragging, RelativeSource={RelativeSource TemplatedParent}}">
                                 <Ellipse x:Name="thumbBorder" 
                                          Width="20" Height="20" 
                                          Fill="{DynamicResource WindowBackgroundBrush}" 

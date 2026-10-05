@@ -85,7 +85,7 @@
                                     ToolTip="Tag öffnen...">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
-                                        <Border x:Name="border" Background="Transparent" CornerRadius="6" Padding="6,6,4,6">
+                                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" Background="Transparent" CornerRadius="6" Padding="6,6,4,6">
                                             <Grid x:Name="contentGrid">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto"/>
@@ -195,7 +195,7 @@
                             <StackPanel>
                                 <Grid x:Name="GridNavContainer" Margin="0,0,0,4">
                                         <!-- Sliding Indicator Pill -->
-                                        <Border x:Name="NavSlidingIndicator"
+                                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="NavSlidingIndicator"
                                                 HorizontalAlignment="Left" VerticalAlignment="Top"
                                                 CornerRadius="8"
                                                 Background="{DynamicResource ControlHoverBrush}"
@@ -214,7 +214,7 @@
                                                 <Button x:Name="NavButtonDashboard" Click="NavButtonDashboard_Click" Margin="0,0,0,2" Cursor="Hand" ToolTip="Hauptübersicht">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
-                                                            <Border x:Name="border" CornerRadius="8" Padding="8,8,4,8">
+                                                            <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" CornerRadius="8" Padding="8,8,4,8">
                                                             <Border.Background>
                                                                 <MultiBinding Converter="{StaticResource NavItemHoverBackgroundConverter}" ConverterParameter="Dashboard">
                                                                     <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="IsMouseOver"/>
@@ -253,7 +253,7 @@
                                                 <Button x:Name="NavButtonAbsence" Click="NavButtonAbsence_Click" Margin="0,0,0,2" Cursor="Hand" ToolTip="Abwesenheiten">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
-                                                            <Border x:Name="border" CornerRadius="8" Padding="8,8,4,8">
+                                                            <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" CornerRadius="8" Padding="8,8,4,8">
                                                             <Border.Background>
                                                                 <MultiBinding Converter="{StaticResource NavItemHoverBackgroundConverter}" ConverterParameter="Absence">
                                                                     <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="IsMouseOver"/>
@@ -292,7 +292,7 @@
                                                 <Button x:Name="NavButtonProjects" Click="NavButtonProjects_Click" Margin="0,0,0,2" Cursor="Hand" ToolTip="Projekte verwalten">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
-                                                            <Border x:Name="border" CornerRadius="8" Padding="8,8,4,8">
+                                                            <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" CornerRadius="8" Padding="8,8,4,8">
                                                             <Border.Background>
                                                                 <MultiBinding Converter="{StaticResource NavItemHoverBackgroundConverter}" ConverterParameter="Projects">
                                                                     <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="IsMouseOver"/>
@@ -331,7 +331,7 @@
                                                 <Button x:Name="NavButtonTargetHours" Click="NavButtonTargetHours_Click" Cursor="Hand" ToolTip="Soll-Zeiten &amp; Überstunden">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
-                                                            <Border x:Name="border" CornerRadius="8" Padding="8,8,4,8">
+                                                            <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" CornerRadius="8" Padding="8,8,4,8">
                                                             <Border.Background>
                                                                 <MultiBinding Converter="{StaticResource NavItemHoverBackgroundConverter}" ConverterParameter="TargetHours">
                                                                     <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="IsMouseOver"/>
@@ -380,7 +380,7 @@
                                                         <Button Click="ButtonSelectProjectSearchTab_Click" Tag="{Binding}" Margin="0,0,0,2" Cursor="Hand" ToolTip="{Binding Title}">
                                                             <Button.Template>
                                                                 <ControlTemplate TargetType="Button">
-                                                                <Border x:Name="TabItemBorder" Height="34" CornerRadius="8" Padding="4,6">
+                                                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="TabItemBorder" Height="34" CornerRadius="8" Padding="4,6">
                                                                     <Border.Background>
                                                                         <MultiBinding Converter="{StaticResource NavItemHoverBackgroundConverter}">
                                                                             <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="IsMouseOver"/>
@@ -435,7 +435,7 @@
                                                         <Button Click="ButtonSelectTab_Click" Tag="{Binding}" Margin="0,0,0,2" Cursor="Hand" ToolTip="{Binding Title}">
                                                             <Button.Template>
                                                                 <ControlTemplate TargetType="Button">
-                                                                    <Border x:Name="TabItemBorder" Height="34" CornerRadius="8" Padding="4,6">
+                                                                    <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="TabItemBorder" Height="34" CornerRadius="8" Padding="4,6">
                                                                     <Border.Background>
                                                                         <MultiBinding Converter="{StaticResource NavItemHoverBackgroundConverter}">
                                                                             <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="IsMouseOver"/>
@@ -527,7 +527,7 @@
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Grid>
-                                        <Border x:Name="border" Background="Transparent" CornerRadius="6" Padding="8,8,4,8">
+                                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" Background="Transparent" CornerRadius="6" Padding="8,8,4,8">
                                             <StackPanel x:Name="navContent" Orientation="Horizontal" HorizontalAlignment="Left">
                                                 <Path x:Name="navIcon" Width="18" Height="18" Stretch="Uniform" Fill="{DynamicResource PrimaryBrush}"
                                                       Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.68 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/>
@@ -546,7 +546,7 @@
                                             </StackPanel>
                                         </Border>
                                         <!-- Selection indicator overlay: does not participate in content layout, so toggling it never shifts the icon -->
-                                        <Border x:Name="selectionBorder" IsHitTestVisible="False" CornerRadius="6" BorderThickness="1.5" BorderBrush="Transparent"/>
+                                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="selectionBorder" IsHitTestVisible="False" CornerRadius="6" BorderThickness="1.5" BorderBrush="Transparent"/>
                                     </Grid>
                                     <ControlTemplate.Triggers>
                                         <DataTrigger Binding="{Binding ActiveNavView, RelativeSource={RelativeSource AncestorType=Window}}" Value="Settings">
@@ -591,13 +591,13 @@
 
                                 <!-- Group 1: Segmented Period Selector -->
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,15,4">
-                                    <Border Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="3">
+                                    <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="3">
                                         <Grid x:Name="GridPresetContainer">
                                             <!-- Hover Indicator: sits behind the selection pill, so hovering an already-
                                                  selected preset still shows the selection on top rather than being
                                                  covered by the hover highlight. Shown/positioned from code-behind via
                                                  each RadioButton's MouseEnter and the row's MouseLeave. -->
-                                            <Border x:Name="PresetHoverIndicator"
+                                            <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="PresetHoverIndicator"
                                                     HorizontalAlignment="Left" VerticalAlignment="Top"
                                                     CornerRadius="5"
                                                     Background="{DynamicResource ControlHoverBrush}"
@@ -611,10 +611,12 @@
                                             <!-- Sliding Indicator Pill: mirrors the left nav's sliding indicator behavior
                                                  (a single element animated to the selected button's position/size)
                                                  while keeping the preset selector's own pill look (PrimaryBrush, CornerRadius 5). -->
-                                            <Border x:Name="PresetSlidingIndicator"
+                                            <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="PresetSlidingIndicator"
                                                     HorizontalAlignment="Left" VerticalAlignment="Top"
                                                     CornerRadius="5"
-                                                    Background="{DynamicResource PrimaryBrush}"
+                                                    Background="{DynamicResource SelectedPillBrush}"
+                                                    BorderBrush="{DynamicResource SelectedPillRimBrush}"
+                                                    BorderThickness="{DynamicResource SelectedPillRimThickness}"
                                                     IsHitTestVisible="False">
                                                 <Border.RenderTransform>
                                                     <TranslateTransform x:Name="PresetIndicatorTransform" X="0" Y="0"/>
@@ -641,7 +643,7 @@
                                     <Button x:Name="ButtonPreviousPeriod" Width="30" Height="30" Margin="0,0,6,0" Click="ButtonPreviousPeriod_Click" ToolTip="Vorheriger Zeitraum" Cursor="Hand">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
-                                                <Border x:Name="b" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                                     <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z" Fill="{DynamicResource TextBrush}" Stretch="Uniform" Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
                                                 <ControlTemplate.Triggers>
@@ -658,7 +660,7 @@
                                     <Button x:Name="ButtonNextPeriod" Width="30" Height="30" Margin="0,0,8,0" Click="ButtonNextPeriod_Click" ToolTip="Nächster Zeitraum" Cursor="Hand">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
-                                                <Border x:Name="b" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                                     <Path Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" Fill="{DynamicResource TextBrush}" Stretch="Uniform" Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
                                                 <ControlTemplate.Triggers>
@@ -673,7 +675,7 @@
                                     <Button x:Name="ButtonTodayPeriod" Content="Heute" Padding="10,5" FontSize="11" FontWeight="SemiBold" Click="ButtonTodayPeriod_Click" ToolTip="Springt zum aktuellen Zeitraum" Cursor="Hand">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
-                                                <Border x:Name="b" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,5">
+                                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,5">
                                                     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
                                                 <ControlTemplate.Triggers>
@@ -697,7 +699,7 @@
                                     <Button x:Name="ButtonDbChip" Click="NavButtonSettings_Click" Margin="0,0,6,0" Cursor="Hand" ToolTip="Datenbank in den Einstellungen verwalten">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
-                                                <Border x:Name="b" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,5">
+                                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,5">
                                                     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
                                                 <ControlTemplate.Triggers>
@@ -717,7 +719,7 @@
                                     <Button x:Name="ButtonRefresh" Width="30" Height="30" Click="ButtonRefresh_Click" ToolTip="Daten neu laden" Cursor="Hand">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
-                                                <Border x:Name="b" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                                     <Path Data="M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z"
                                                           Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="13" Height="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>

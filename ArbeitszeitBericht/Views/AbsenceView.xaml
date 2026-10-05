@@ -29,10 +29,10 @@
                            FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
 
                 <!-- Category Action Palette (Sliding Segmented Slider) -->
-                <Border x:Name="BorderCategoryPillTrack" Padding="3" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,10,0,0" HorizontalAlignment="Left">
+                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileTrackRadius}" x:Name="BorderCategoryPillTrack" Padding="3" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,10,0,0" HorizontalAlignment="Left">
                     <Grid x:Name="GridCategoryContainer">
                         <!-- Sliding Indicator Pill -->
-                        <Border x:Name="SlidingIndicator" 
+                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="SlidingIndicator" 
                                 HorizontalAlignment="Left" VerticalAlignment="Top" 
                                 CornerRadius="5" 
                                 Background="{DynamicResource ControlHoverBrush}"
@@ -50,7 +50,7 @@
                             <RadioButton x:Name="RadioUrlaub" GroupName="AbsenceType" IsChecked="True" Checked="AbsenceType_CheckedChanged"  Cursor="Hand" ToolTip="Erholungsurlaub – neutral für Überstundenkonto (0h Delta)">
                                 <RadioButton.Template>
                                     <ControlTemplate TargetType="RadioButton">
-                                        <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
+                                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
                                                 <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource AbsenceUrlaubBrush}" Margin="0,0,0,3"
                                                       Data="M17,18A1,1 0 0,1 16,17A1,1 0 0,1 17,16A1,1 0 0,1 18,17A1,1 0 0,1 17,18M17,14A3,3 0 0,0 14,17A3,3 0 0,0 17,20A3,3 0 0,0 20,17A3,3 0 0,0 17,14M13.5,6.5L12,5L10.5,6.5L9,5L7.5,6.5L6,5V19H12V17.5L13.5,19H19V11.5L17.5,10L19,8.5L17.5,7L19,5.5L17.5,4L16,5.5L14.5,4L13.5,6.5Z"/>
@@ -65,7 +65,7 @@
                             <RadioButton x:Name="RadioSchule" GroupName="AbsenceType" Checked="AbsenceType_CheckedChanged"  Cursor="Hand" ToolTip="Berufsschule / Fortbildung – neutral für Überstundenkonto (0h Delta)">
                                 <RadioButton.Template>
                                     <ControlTemplate TargetType="RadioButton">
-                                        <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
+                                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
                                                 <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource AbsenceSchuleBrush}" Margin="0,0,0,3"
                                                       Data="M12,3L1,9L12,15L21,10.09V17H23V9M5,13.18V17.18L12,21L19,17.18V13.18L12,17L5,13.18Z"/>
@@ -80,7 +80,7 @@
                             <RadioButton x:Name="RadioKrankheit" GroupName="AbsenceType" Checked="AbsenceType_CheckedChanged"  Cursor="Hand" ToolTip="Krankheit – neutral für Überstundenkonto (0h Delta)">
                                 <RadioButton.Template>
                                     <ControlTemplate TargetType="RadioButton">
-                                        <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
+                                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
                                                 <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource AbsenceKrankheitBrush}" Margin="0,0,0,3"
                                                       Data="M19,10.5H13.5V5H10.5V10.5H5V13.5H10.5V19H13.5V13.5H19V10.5Z"/>
@@ -95,7 +95,7 @@
                             <RadioButton x:Name="RadioFreizeit" GroupName="AbsenceType" Checked="AbsenceType_CheckedChanged"  Cursor="Hand" ToolTip="Freizeitausgleich / Überstundenabbau – verringert das Überstundenkonto (-8h)">
                                 <RadioButton.Template>
                                     <ControlTemplate TargetType="RadioButton">
-                                        <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
+                                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
                                                 <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource AbsenceFreizeitBrush}" Margin="0,0,0,3"
                                                       Data="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/>
@@ -110,7 +110,7 @@
                             <RadioButton x:Name="RadioFeiertag" GroupName="AbsenceType" Checked="AbsenceType_CheckedChanged"  Cursor="Hand" ToolTip="Gesetzlicher Feiertag – neutral für Überstundenkonto (0h Delta)">
                                 <RadioButton.Template>
                                     <ControlTemplate TargetType="RadioButton">
-                                        <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
+                                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
                                                 <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource AbsenceFeiertagBrush}" Margin="0,0,0,3"
                                                       Data="M14.4,6L14,4H5V21H7V14H12.6L13,16H20V6H14.4Z"/>
@@ -125,7 +125,7 @@
                             <RadioButton x:Name="RadioCustom" GroupName="AbsenceType" Checked="AbsenceType_CheckedChanged"  Cursor="Hand" ToolTip="Sonstige Abwesenheit – neutral für Überstundenkonto (0h Delta)">
                                 <RadioButton.Template>
                                     <ControlTemplate TargetType="RadioButton">
-                                        <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
+                                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
                                                 <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource PrimaryBrush}" Margin="0,0,0,3"
                                                       Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"/>
@@ -140,7 +140,7 @@
                             <RadioButton x:Name="RadioRemove" GroupName="AbsenceType" Checked="AbsenceType_CheckedChanged"  Cursor="Hand" ToolTip="Abwesenheit für ausgewählte Tage löschen">
                                 <RadioButton.Template>
                                     <ControlTemplate TargetType="RadioButton">
-                                        <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
+                                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
                                                 <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource ErrorBrush}" Margin="0,0,0,3"
                                                       Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"/>
@@ -237,7 +237,7 @@
                         <!-- Range & Options Card -->
                         <Border Style="{StaticResource CardBorderShadowStyle}" Padding="15" Margin="0,0,0,15">
                             <StackPanel>
-                                <Border Padding="10,8" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="1" CornerRadius="6" Margin="0,0,0,12">
+                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}" Padding="10,8" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="1" CornerRadius="6" Margin="0,0,0,12">
                                     <StackPanel>
                                         <TextBlock Text="Ausgewählter Zeitraum:" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                         <TextBlock x:Name="TextSelectedRangeDisplay" Text="Heute" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource PrimaryBrush}"/>
@@ -267,7 +267,7 @@
                                     </Grid.ColumnDefinitions>
 
                                     <!-- Vertical Pill Track (Outer Capsule) -->
-                                    <Border Grid.Column="0" Width="18" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                                    <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" Grid.Column="0" Width="18" HorizontalAlignment="Center" VerticalAlignment="Stretch"
                                             Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" 
                                             BorderThickness="1.5" CornerRadius="9" Margin="0,0,0,0"/>
 
@@ -327,21 +327,21 @@
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
 
-                                    <Border Grid.Column="0" Margin="2" Padding="6,4" Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="4">
+                                    <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}" Grid.Column="0" Margin="2" Padding="6,4" Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="4">
                                         <StackPanel HorizontalAlignment="Center">
                                             <TextBlock Text="Tage" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
                                             <TextBlock x:Name="TextWorkDays" Text="0 Tage" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource PrimaryBrush}" HorizontalAlignment="Center"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border Grid.Column="1" Margin="2" Padding="6,4" Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="4">
+                                    <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}" Grid.Column="1" Margin="2" Padding="6,4" Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="4">
                                         <StackPanel HorizontalAlignment="Center">
                                             <TextBlock Text="Sa/So" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
                                             <TextBlock x:Name="TextWeekendDays" Text="0 Tage" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border Grid.Column="2" Margin="2" Padding="6,4" Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="4">
+                                    <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}" Grid.Column="2" Margin="2" Padding="6,4" Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="4">
                                         <StackPanel HorizontalAlignment="Center">
                                             <TextBlock Text="Stunden" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
                                             <TextBlock x:Name="TextTotalHours" Text="0,0 h" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource SuccessBrush}" HorizontalAlignment="Center"/>

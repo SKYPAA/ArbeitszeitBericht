@@ -94,6 +94,12 @@ namespace ArbeitszeitBericht.Helpers
             // Popups: separate top-level windows, no DWM backdrop behind them.
             dict["PopupBackgroundBrush"] = Frozen(glass ? WithAlpha(menu, 0.97) : menu);
 
+            AddControlTokens(dict, glass, isDark, primary,
+                GetColor(app, "PrimaryHoverColor", primary),
+                GetColor(app, "PrimaryForegroundColor", Colors.White),
+                window, control, Math.Min(s + 0.08, 0.97),
+                app?.TryFindResource("InputShadowEffect") as Effect);
+
             if (!glass)
             {
                 dict["GlassSurfaceBrush"] = Frozen(control);
@@ -164,6 +170,113 @@ namespace ArbeitszeitBericht.Helpers
                 windowBrush: (Brush)dict["WindowBackgroundBrush"],
                 surface: (Brush)dict["GlassSurfaceBrush"]);
             return dict;
+        }
+
+        // Tokens for the shared control styles in App.xaml (Phase 5). The rule is the same as for
+        // the surface tokens: Solid maps every one of them to exactly what the control looked
+        // like before, so a control template can use them unconditionally and Solid stays
+        // pixel-identical.
+        private static void AddControlTokens(ResourceDictionary dict, bool glass, bool isDark,
+            Color primary, Color primaryHover, Color primaryForeground,
+            Color window, Color control, double surfaceAlpha, Effect? themeInputShadow)
+        {
+            // Upper bounds for Helpers/SoftCorners.GlassMax. 0 = the behavior is off and the
+            // control keeps the CornerRadius written in its template (Solid). A huge bound
+            // gives a capsule at any size; the finite ones give soft corners that stop growing
+            // on big boxes.
+            dict["GlassCapsuleRadius"] = glass ? 1000.0 : 0.0;
+            dict["GlassFieldRadius"] = glass ? 12.0 : 0.0;
+            dict["GlassPopupRadius"] = glass ? 12.0 : 0.0;
+            // Tall icon-over-label tiles (Abwesenheiten category palette) are not capsules, they
+            // get big soft corners; their track is concentric with them (tile radius + padding).
+            dict["GlassTileRadius"] = glass ? 14.0 : 0.0;
+            dict["GlassTileTrackRadius"] = glass ? 17.0 : 0.0;
+            // The Settings tab strip wraps onto several lines in a narrow window: a capsule would
+            // swell into a huge stadium, so its track is a capsule only while it is one row high.
+            dict["GlassWrapTrackRadius"] = glass ? 21.0 : 0.0;
+
+            // Segoe UI Variable is the Windows 11 text face (optical sizes, crisper at small
+            // sizes) and the closest counterpart to the system font of Apple's glass design.
+            dict["AppFontFamily"] = new FontFamily(glass ? "Segoe UI Variable Text, Segoe UI" : "Segoe UI");
+
+            // Save / OK / Yes button. Solid: the outlined look (12 % accent tint, accent border and
+            // text). Glass: a filled accent glass capsule with light text and a lit rim.
+            //
+            // Shared by every "selected / on" accent element: SelectedPill* (the preset pill,
+            // selected tab, checked check box / radio button), FieldBackgroundBrush (text boxes,
+            // combo boxes: Solid = the card color as before, Glass = recessed, in the window
+            // color), FieldFocusEffect (what a focused field glows with: Solid = its ordinary
+            // shadow, so nothing changes; Glass = a soft accent glow), ScrollRailOpacity (the
+            // scroll bar track is drawn in Solid and invisible in Glass) and GlassPopupPadding
+            // (inset of popup content, so item highlights stay inside the rounded corners).
+            if (!glass)
+            {
+                dict["FieldBackgroundBrush"] = Frozen(control);
+                dict["ButtonFaceBrush"] = Frozen(control);
+                dict["GridHeaderBrush"] = Frozen(control);
+                dict["SelectedPillBrush"] = Frozen(primary);
+                dict["SelectedPillRimBrush"] = Frozen(primary);      // only visible where a border exists (check box / radio button): Solid keeps the accent border
+                dict["SelectedPillRimThickness"] = new Thickness(0);
+                dict["FieldFocusEffect"] = themeInputShadow;
+                dict["ScrollRailOpacity"] = 0.45;
+                dict["GlassPopupPadding"] = new Thickness(0);
+
+                dict["PrimaryButtonTintBrush"] = Frozen(new SolidColorBrush(primary) { Opacity = 0.12 });
+                dict["PrimaryButtonTintHoverBrush"] = Frozen(new SolidColorBrush(primary) { Opacity = 0.22 });
+                dict["PrimaryButtonForegroundBrush"] = Frozen(primary);
+                dict["PrimaryButtonHoverForegroundBrush"] = Frozen(primaryHover);
+                dict["PrimaryButtonBorderBrush"] = Frozen(primary);
+                dict["PrimaryButtonHoverBorderBrush"] = Frozen(primaryHover);
+                return;
+            }
+
+            dict["FieldBackgroundBrush"] = Frozen(WithAlpha(window, surfaceAlpha));
+            // DataGrid column header: the grid already has the card tint behind it, so a second
+            // full tint on the header would stack to an opaque strip. A faint shade is enough.
+            dict["GridHeaderBrush"] = Frozen(WithAlpha(isDark ? Colors.White : Colors.Black, 0.05));
+            // Button face: the card tint with a glossy upper half (the top-lit look of the
+            // surface tokens, a little stronger), flat again below the middle.
+            Color faceTop = isDark ? Lerp(control, Colors.White, 0.22) : Colors.White;
+            Color faceMid = isDark ? Lerp(control, Colors.White, 0.07) : Lerp(control, Colors.White, 0.5);
+            dict["ButtonFaceBrush"] = Frozen(new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new GradientStop(WithAlpha(faceTop, Math.Min(surfaceAlpha + 0.08, 0.98)), 0),
+                    new GradientStop(WithAlpha(faceMid, surfaceAlpha), 0.5),
+                    new GradientStop(WithAlpha(control, surfaceAlpha), 1)
+                },
+                new Point(0, 0), new Point(0, 1)));
+            dict["SelectedPillBrush"] = Frozen(Vertical(
+                WithAlpha(Lerp(primary, Colors.White, 0.18), 0.96), WithAlpha(primary, 0.92)));
+            dict["SelectedPillRimBrush"] = Frozen(Diagonal(
+                Color.FromArgb(0xB4, 0xFF, 0xFF, 0xFF),
+                WithAlpha(primary, 0.85),
+                WithAlpha(Lerp(primary, Colors.Black, 0.25), 0.95)));
+            dict["SelectedPillRimThickness"] = new Thickness(1);
+            dict["FieldFocusEffect"] = new DropShadowEffect
+            {
+                Color = primary,
+                BlurRadius = 14,
+                ShadowDepth = 0,
+                Opacity = 0.55,
+                RenderingBias = RenderingBias.Performance
+            };
+            ((Freezable)dict["FieldFocusEffect"]!).Freeze();
+            dict["ScrollRailOpacity"] = 0.0;
+            dict["GlassPopupPadding"] = new Thickness(4);
+
+            dict["PrimaryButtonTintBrush"] = Frozen(Vertical(
+                WithAlpha(Lerp(primary, Colors.White, 0.20), 0.97), WithAlpha(primary, 0.93)));
+            dict["PrimaryButtonTintHoverBrush"] = Frozen(Vertical(
+                WithAlpha(Lerp(primaryHover, Colors.White, 0.28), 1.0), WithAlpha(primaryHover, 0.96)));
+            dict["PrimaryButtonForegroundBrush"] = Frozen(primaryForeground);
+            dict["PrimaryButtonHoverForegroundBrush"] = Frozen(primaryForeground);
+            Brush accentRim = Diagonal(
+                Color.FromArgb(0xB4, 0xFF, 0xFF, 0xFF),
+                WithAlpha(primary, 0.85),
+                WithAlpha(Lerp(primary, Colors.Black, 0.25), 0.95));
+            dict["PrimaryButtonBorderBrush"] = Frozen(accentRim);
+            dict["PrimaryButtonHoverBorderBrush"] = Frozen(accentRim);
         }
 
         // The tokens that differ between the two layouts (see Themes/Layout/*.xaml for the

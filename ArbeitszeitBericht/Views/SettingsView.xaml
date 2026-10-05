@@ -64,10 +64,10 @@
         </Border>
 
         <!-- Segmented Tab Palette (Sliding Segmented Slider matching AbsenceView design) -->
-        <Border Grid.Row="1" x:Name="BorderSettingsPillTrack" Padding="3" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,12" HorizontalAlignment="Left">
+        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassWrapTrackRadius}" Grid.Row="1" x:Name="BorderSettingsPillTrack" Padding="3" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,12" HorizontalAlignment="Left">
             <Grid x:Name="GridSettingsTabContainer">
                 <!-- Sliding Indicator Pill -->
-                <Border x:Name="SlidingIndicator" 
+                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="SlidingIndicator" 
                         HorizontalAlignment="Left" VerticalAlignment="Top" 
                         CornerRadius="8" 
                         Background="{DynamicResource ControlHoverBrush}"
@@ -85,7 +85,7 @@
                     <RadioButton x:Name="RadioTabDb" GroupName="SettingsSection" IsChecked="True" Checked="SettingsTab_CheckedChanged" Cursor="Hand">
                         <RadioButton.Template>
                             <ControlTemplate TargetType="RadioButton">
-                                <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
+                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
                                     <TextBlock Text="Datenbank &amp; Sicherung" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                 </Border>
                             </ControlTemplate>
@@ -96,7 +96,7 @@
                     <RadioButton x:Name="RadioTabAppearance" GroupName="SettingsSection" Checked="SettingsTab_CheckedChanged" Cursor="Hand">
                         <RadioButton.Template>
                             <ControlTemplate TargetType="RadioButton">
-                                <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
+                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
                                     <TextBlock Text="Erscheinungsbild" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                 </Border>
                             </ControlTemplate>
@@ -107,7 +107,7 @@
                     <RadioButton x:Name="RadioTabRules" GroupName="SettingsSection" Checked="SettingsTab_CheckedChanged" Cursor="Hand">
                         <RadioButton.Template>
                             <ControlTemplate TargetType="RadioButton">
-                                <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
+                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
                                     <TextBlock Text="Regeln &amp; Schwellenwerte" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                 </Border>
                             </ControlTemplate>
@@ -118,7 +118,7 @@
                     <RadioButton x:Name="RadioTabGeneral" GroupName="SettingsSection" Checked="SettingsTab_CheckedChanged" Cursor="Hand">
                         <RadioButton.Template>
                             <ControlTemplate TargetType="RadioButton">
-                                <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
+                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
                                     <TextBlock Text="Allgemein &amp; Integration" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                 </Border>
                             </ControlTemplate>
@@ -129,7 +129,7 @@
                     <RadioButton x:Name="RadioTabInfo" GroupName="SettingsSection" Checked="SettingsTab_CheckedChanged" Cursor="Hand">
                         <RadioButton.Template>
                             <ControlTemplate TargetType="RadioButton">
-                                <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
+                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
                                     <TextBlock Text="Info &amp; System" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                 </Border>
                             </ControlTemplate>
@@ -140,7 +140,7 @@
                     <RadioButton x:Name="RadioTabPerformance" GroupName="SettingsSection" Checked="SettingsTab_CheckedChanged" Cursor="Hand">
                         <RadioButton.Template>
                             <ControlTemplate TargetType="RadioButton">
-                                <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
+                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="14,9">
                                     <TextBlock Text="Leistung" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                 </Border>
                             </ControlTemplate>
@@ -190,7 +190,7 @@
                                 </Grid>
 
                                 <!-- Status Badge Container -->
-                                <Border x:Name="BorderDbStatus" Padding="10,6" CornerRadius="6" HorizontalAlignment="Left" Background="{DynamicResource ControlHoverBrush}">
+                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="BorderDbStatus" Padding="10,6" CornerRadius="6" HorizontalAlignment="Left" Background="{DynamicResource ControlHoverBrush}">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Ellipse x:Name="EllipseStatusDot" Width="8" Height="8" Margin="0,0,8,0" Fill="{DynamicResource PrimaryBrush}"/>
                                         <TextBlock x:Name="TextDbStatus" Text="Status der Datenbank wird geladen..." FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
