@@ -322,7 +322,7 @@ namespace ArbeitszeitBericht.Helpers
             // only along its EDGES: a faint milky veil, soft light hugging the two long edges and
             // nothing in between (no gradient across the body - that is the Windows 7 gel look), plus
             // a thin specular rim that is brightest at the top-left and bottom-right. The glass is
-            // laid over the body (Helpers/GlassBars); the light runs ACROSS a bar's short side, so
+            // laid over the body (the stacked bar); the light runs ACROSS a bar's short side, so
             // a horizontal bar gets the vertical variant and a column the horizontal one.
             dict["BarBodyMaskVerticalBrush"] = Frozen(BarBodyMask(isDark, new Point(0, 0), new Point(0, 1)));
             dict["BarBodyMaskHorizontalBrush"] = Frozen(BarBodyMask(isDark, new Point(0, 0), new Point(1, 0)));

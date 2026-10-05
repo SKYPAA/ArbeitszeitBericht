@@ -22,11 +22,28 @@ namespace ArbeitszeitBericht.Views
     public GridLength RemainingGridLength { get; set; }
   }
 
-  public class DailyChartLegendItem
+  public class DailyChartLegendItem : System.ComponentModel.INotifyPropertyChanged
   {
     public string Label { get; set; } = string.Empty;
     public Brush ColorBrush { get; set; } = Brushes.Gray;
     public bool IsDashedLine { get; set; } = false;
+
+    // The Soll-Zeit entry switches the target line on and off; IsActive dims it while off.
+    public bool IsToggle { get; set; } = false;
+
+    private bool _isActive = true;
+    public bool IsActive
+    {
+      get => _isActive;
+      set
+      {
+        if (_isActive == value) return;
+        _isActive = value;
+        PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsActive)));
+      }
+    }
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
   }
 
   public partial class AnalyticsControl : UserControl
@@ -363,7 +380,14 @@ namespace ArbeitszeitBericht.Views
       }
 
       // Always include Target Line legend item
-      legendList.Add(new DailyChartLegendItem { Label = "Soll-Zeit", ColorBrush = accentLineBrush, IsDashedLine = true });
+      legendList.Add(new DailyChartLegendItem
+      {
+        Label = "Soll-Zeit",
+        ColorBrush = accentLineBrush,
+        IsDashedLine = true,
+        IsToggle = true,
+        IsActive = Properties.Settings.Default.ShowTargetLine
+      });
 
       ItemsDailyChartLegend.ItemsSource = legendList;
     }
@@ -393,33 +417,99 @@ namespace ArbeitszeitBericht.Views
       Brush primaryBrush = (Brush)FindResource("PrimaryBrush");
       Brush accentLineBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EF4444")); // Target hours line color (Red/Orange)
 
-      // Draw Grid Lines (0h, half, maxHours)
-      int gridSteps = 4;
-      for (int i = 0; i <= gridSteps; i++)
+      // Vertical hour axis on the left: a small tick for every hour, a longer tick (and a faint
+      // grid line across the chart) for every second hour, labels next to the ticks. When the
+      // chart is too short for a label per hour, only the even hours are labeled.
+      const double chartLeft = 38;
+      int maxHourInt = (int)Math.Floor(maxHours + 0.0001);
+      bool labelEveryHour = chartHeight / maxHours >= 13;
+      for (int h = 0; h <= maxHourInt; h++)
       {
-        double val = maxHours * (i / (double)gridSteps);
-        double y = chartTopMargin + chartHeight - (val / maxHours * chartHeight);
+        bool even = h % 2 == 0;
+        double y = chartTopMargin + chartHeight - (h / maxHours * chartHeight);
 
-        var line = new Line
+        if (even)
         {
-          X1 = 0,
-          X2 = width,
-          Y1 = y,
-          Y2 = y,
-          Stroke = borderBrush,
-          StrokeThickness = 1,
-          StrokeDashArray = i > 0 && i < gridSteps ? new DoubleCollection { 3, 3 } : null,
-          Opacity = 0.5
-        };
-        canvas.Children.Add(line);
+          canvas.Children.Add(new Line
+          {
+            X1 = chartLeft, X2 = width, Y1 = y, Y2 = y,
+            Stroke = borderBrush,
+            StrokeThickness = 1,
+            StrokeDashArray = h > 0 ? new DoubleCollection { 3, 3 } : null,
+            Opacity = 0.5
+          });
+        }
+
+        double tickLength = even ? 8 : 4;
+        canvas.Children.Add(new Line
+        {
+          X1 = chartLeft - tickLength, X2 = chartLeft, Y1 = y, Y2 = y,
+          Stroke = textBrush,
+          StrokeThickness = even ? 1.5 : 1,
+          Opacity = even ? 0.9 : 0.55
+        });
+
+        if (even || labelEveryHour)
+        {
+          var label = new TextBlock
+          {
+            Text = $"{h} h",
+            FontSize = 10,
+            FontWeight = even ? FontWeights.SemiBold : FontWeights.Normal,
+            Foreground = textBrush,
+            Opacity = even ? 1.0 : 0.65,
+            Width = chartLeft - 12,
+            TextAlignment = TextAlignment.Right
+          };
+          Canvas.SetLeft(label, 0);
+          Canvas.SetTop(label, y - 7);
+          canvas.Children.Add(label);
+        }
       }
+      // The axis itself
+      canvas.Children.Add(new Line
+      {
+        X1 = chartLeft, X2 = chartLeft, Y1 = chartTopMargin, Y2 = chartTopMargin + chartHeight,
+        Stroke = borderBrush, StrokeThickness = 1, Opacity = 0.8
+      });
 
       int daysCount = validDays.Count;
-      double slotWidth = width / daysCount;
-      double barWidth = Math.Max(4, Math.Min(30, slotWidth * 0.6));
+      double slotWidth = (width - chartLeft) / daysCount;
+      double markerSize = slotWidth >= 16 ? 9 : slotWidth >= 8 ? 6 : 0;
+
+      // Work line: one segment per pair of consecutive days with entries, colored by the two
+      // days' categories (a gradient where they differ, so work -> Urlaub blends).
+      var markers = new List<Ellipse>();
+      var currentRun = new List<(Point Pos, Brush Color)>();
+      void FlushRun()
+      {
+        for (int k = 1; k < currentRun.Count; k++)
+        {
+          var (from, fromBrush) = currentRun[k - 1];
+          var (to, toBrush) = currentRun[k];
+
+          Brush stroke = fromBrush;
+          if (fromBrush is SolidColorBrush f && toBrush is SolidColorBrush t && f.Color != t.Color)
+          {
+            stroke = new LinearGradientBrush(f.Color, t.Color, from, to) { MappingMode = BrushMappingMode.Absolute };
+          }
+
+          canvas.Children.Add(new Line
+          {
+            X1 = from.X, Y1 = from.Y, X2 = to.X, Y2 = to.Y,
+            Stroke = stroke,
+            StrokeThickness = 2.5,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            IsHitTestVisible = false
+          });
+        }
+        currentRun.Clear();
+      }
 
       Polyline targetLine = new Polyline
       {
+        Visibility = Properties.Settings.Default.ShowTargetLine ? Visibility.Visible : Visibility.Collapsed,
         Stroke = accentLineBrush,
         StrokeThickness = 2,
         StrokeDashArray = new DoubleCollection { 4, 2 }
@@ -428,20 +518,23 @@ namespace ArbeitszeitBericht.Views
       for (int idx = 0; idx < validDays.Count; idx++)
       {
         DateTime dt = validDays[idx];
-        double xCenter = (idx + 0.5) * slotWidth;
+        double xCenter = chartLeft + (idx + 0.5) * slotWidth;
         double targetVal = targetConfig.GetTargetHoursForDay(dt.DayOfWeek);
         double targetY = chartTopMargin + chartHeight - (targetVal / maxHours * chartHeight);
 
         targetLine.Points.Add(new Point(xCenter, targetY));
 
-        // Draw Bar for logged time
-        if (dailyMap.TryGetValue(dt, out SummaryObject? summaryObj) && summaryObj.Duration > TimeSpan.Zero)
+        // Logged time: one point per day with entries, joined to the previous/next day by the
+        // work line. A day without entries ends the current line (no drop to 0 h for days that
+        // are simply not booked yet).
+        bool hasData = dailyMap.TryGetValue(dt, out SummaryObject? summaryObj) && summaryObj.Duration > TimeSpan.Zero;
+        string toolTipText = string.Empty;
+        if (hasData)
         {
-          TimeSpan loggedDur = summaryObj.Duration;
-          double barH = (loggedDur.TotalHours / maxHours) * chartHeight;
-          double barY = chartTopMargin + chartHeight - barH;
+          TimeSpan loggedDur = summaryObj!.Duration;
+          double pointY = chartTopMargin + chartHeight - (loggedDur.TotalHours / maxHours) * chartHeight;
 
-          Brush barBrush = workBrush;
+          Brush pointBrush = workBrush;
           string projName = summaryObj.PrimaryProject ?? string.Empty;
           if (!string.IsNullOrEmpty(projName))
           {
@@ -458,61 +551,35 @@ namespace ArbeitszeitBericht.Views
 
             if (!string.IsNullOrEmpty(resourceKey) && Application.Current?.TryFindResource(resourceKey) is Brush absenceBrush)
             {
-              barBrush = absenceBrush;
+              pointBrush = absenceBrush;
             }
           }
 
-          string toolTipText = !string.IsNullOrEmpty(projName)
+          toolTipText = !string.IsNullOrEmpty(projName)
             ? $"{dt:ddd dd.MM.yyyy}\nIst: {MainViewModel.FormatTimeSpan(loggedDur)} h ({projName})\nSoll: {targetVal:F1} h"
             : $"{dt:ddd dd.MM.yyyy}\nIst: {MainViewModel.FormatTimeSpan(loggedDur)} h\nSoll: {targetVal:F1} h";
 
-          var rect = GlassBars.Create(barBrush, barWidth, barH, new CornerRadius(3, 3, 0, 0), vertical: true, lens: true);
-          rect.ToolTip = toolTipText;
-          rect.RenderTransformOrigin = new Point(0.5, 1.0);
+          currentRun.Add((new Point(xCenter, pointY), pointBrush));
 
-          var scaleTransform = new ScaleTransform(1.0, 0.0);
-          rect.RenderTransform = scaleTransform;
-
-          // Grow-up animation for bar - was never gated by AnimationLevel (unlike every
-          // other animation in this file), which is why it kept playing with animations
-          // set to Off. Skip straight to the final ScaleY=1 in that case, same pattern
-          // as MiniBar_Loaded/LegendItem_MouseEnter below.
-          if (AnimationsAllowed)
+          // A dot per day (colored by category) while the days are wide enough to tell apart.
+          if (markerSize > 0)
           {
-            var growAnimation = new System.Windows.Media.Animation.DoubleAnimation
-            {
-              From = 0.0,
-              To = 1.0,
-              Duration = TimeSpan.FromMilliseconds(450 + (idx * 25)),
-              EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
-            };
-            scaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, growAnimation);
-          }
-          else
-          {
-            scaleTransform.ScaleY = 1.0;
+            var marker = new Ellipse { Width = markerSize, Height = markerSize, Fill = pointBrush, StrokeThickness = 1.5, IsHitTestVisible = false };
+            marker.SetResourceReference(Shape.StrokeProperty, "GlassSurfaceStrongBrush");
+            Canvas.SetLeft(marker, xCenter - markerSize / 2);
+            Canvas.SetTop(marker, pointY - markerSize / 2);
+            markers.Add(marker);
           }
 
-          // Hover zoom animation
-          rect.MouseEnter += (s, e) =>
-          {
-            if (!AnimationsAllowed) return;
-            scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(1.15, TimeSpan.FromMilliseconds(120)));
-          };
-          rect.MouseLeave += (s, e) =>
-          {
-            if (!AnimationsAllowed)
-            {
-              scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-              scaleTransform.ScaleX = 1.0;
-              return;
-            }
-            scaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(1.0, TimeSpan.FromMilliseconds(120)));
-          };
-
-          Canvas.SetLeft(rect, xCenter - (barWidth / 2));
-          Canvas.SetTop(rect, barY);
-          canvas.Children.Add(rect);
+          // The whole day's column is the hover target, so the tooltip is easy to hit even for a thin line.
+          var hit = new Rectangle { Width = slotWidth, Height = chartHeight, Fill = Brushes.Transparent, ToolTip = toolTipText };
+          Canvas.SetLeft(hit, chartLeft + idx * slotWidth);
+          Canvas.SetTop(hit, chartTopMargin);
+          canvas.Children.Add(hit);
+        }
+        else
+        {
+          FlushRun();
         }
 
         // Draw Day label if there's enough space
@@ -546,7 +613,26 @@ namespace ArbeitszeitBericht.Views
         }
       }
 
+      FlushRun();
+      _targetLine = targetLine;
       canvas.Children.Add(targetLine);
+      foreach (var marker in markers) canvas.Children.Add(marker);
+    }
+
+    // The dashed target line of the chart currently shown (see DailyLegendItem_MouseDown).
+    private Polyline? _targetLine;
+
+    // Click on the Soll-Zeit legend entry: show or hide the target line (saved, so it stays that way).
+    private void DailyLegendItem_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+      if (sender is not FrameworkElement element || element.DataContext is not DailyChartLegendItem item || !item.IsToggle) return;
+
+      bool show = !Properties.Settings.Default.ShowTargetLine;
+      Properties.Settings.Default.ShowTargetLine = show;
+      Properties.Settings.Default.Save();
+      item.IsActive = show;
+      if (_targetLine != null) _targetLine.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+      e.Handled = true;
     }
 
     private void LegendItem_MouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -560,8 +646,8 @@ namespace ArbeitszeitBericht.Views
       }
     }
 
-    // Performance mode: hover scale and entrance grow, both quick one-shot transitions (not
-    // continuous), so both run at any AnimationLevel above the bottom (Off) stage and skip
+    // Performance mode: hover scale, a quick one-shot transition (not continuous), runs at any
+    // AnimationLevel above the bottom (Off) stage and skips
     // entirely at Off - same bucket as the sidebar slide, distinct from the title bar's
     // continuous pulse which needs the top stage (see PERFORMANCE_SETTINGS_PLAN.md and
     // Helpers/PerformanceStages.cs). Moved from declarative Grid.Triggers/Border.Triggers
@@ -571,9 +657,7 @@ namespace ArbeitszeitBericht.Views
     // These animate the ScaleTransform directly via Freezable.BeginAnimation(), NOT a
     // Storyboard - a Storyboard targeting a bare Transform (not a FrameworkElement) via
     // Storyboard.SetTarget + a parameterless Begin() turned out unreliable here (hover never
-    // visibly enlarged the legend row, and the mini-bar's entrance grow could silently fail to
-    // apply, leaving it stuck at its XAML-authored ScaleX="0" - invisible - with nothing to
-    // ever retrigger it since Loaded only fires once). BeginAnimation is the same simple,
+    // visibly enlarged the legend row). BeginAnimation is the same simple,
     // direct mechanism MainWindow.AnimateSidebarWidth already uses successfully
     // (SidebarBorder.BeginAnimation(WidthProperty, anim)) - ScaleTransform, like any
     // Freezable/DependencyObject, supports it the same way, with no Storyboard/target
@@ -616,24 +700,6 @@ namespace ArbeitszeitBericht.Views
       var animY = new DoubleAnimation(1, TimeSpan.FromSeconds(0.15)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
       scale.BeginAnimation(ScaleTransform.ScaleXProperty, animX);
       scale.BeginAnimation(ScaleTransform.ScaleYProperty, animY);
-    }
-
-    private void MiniBar_Loaded(object sender, RoutedEventArgs e)
-    {
-      if (sender is not FrameworkElement element) return;
-      if (element.RenderTransform is not ScaleTransform scale) return;
-
-      if (!AnimationsAllowed)
-      {
-        // Skip the grow-in entirely, but still land on the correct final width - the bar
-        // starts at ScaleX="0" in XAML specifically so this animation can grow it in, so
-        // skipping without setting ScaleX=1 would leave it permanently invisible.
-        scale.ScaleX = 1;
-        return;
-      }
-
-      var anim = new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.6)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-      scale.BeginAnimation(ScaleTransform.ScaleXProperty, anim);
     }
 
     private void MenuItemOpenInProjectEditor_Click(object sender, RoutedEventArgs e)

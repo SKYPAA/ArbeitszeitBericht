@@ -352,7 +352,7 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 | 5 | **Control restyle** (done) | §10.1 incl. morphing pills and press squish | L |
 | 6 | **Liquid shader** (done) | `.fx`, compile script, `LiquidGlassEffect`, capability fallback, lens pills/thumbs | M |
 | 7 | **View pass + hardening** (done, lean) | §10.2, converter audit, accessibility rules, DPI/multi-monitor, RDP, perf measurement, AGENTS.md rewrite of the chrome section, version `1.9.0.0` verified | L |
-| 8 | **Chart bars** (done) | Visual analytics bars (stacked project bar, legend mini bars, daily columns) as glass: gloss layer, rim, translucent body, capsule shape, lens at the top stage | S |
+| 8 | **Chart bars** (done) | Visual analytics bars (stacked project bar, legend mini bars) as glass: edge light, rim, tinted body, capsule shape, glow, lens at the top stage; the daily chart became a line | S |
 
 ### Phase 2 results (2026-10-02)
 
@@ -473,6 +473,8 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 - **Debug override `AZB_PRESET`** (Tag/Woche/Monat/Jahr/Alle bis heute... = the saved preset names) starts the dashboard in a multi-day period, because the preset buttons cannot be clicked through UI Automation without activating the window.
 
 **Verification:** Glass Dark at "Reduziert" and "Voll", Glass Light and Nord, a dense year range (4 px columns), grow-in animation frames with the lens on; **Solid vs. the previous commit pixel-compared: the bars are identical** (Klassisch/Dark, Schwebend/Dark, Klassisch/Nord; the only differences left are text rows that another session's `Foreground` fix changed); Solid -> Glass -> Solid live round trip identical in the chart area.
+
+**Follow-ups (user feedback):** the grow-in animations of the mini bars and the daily columns were removed for performance (the hover zoom of the legend rows stays). The glowing glass columns of the daily chart were unreadable with many days, so that chart is now a plain line (points joined day to day, colored markers while the days are wide enough, hover tooltip per day column); `Helpers/GlassBars` was removed with it, the glass bar tokens now serve the stacked bar and the mini bars only.
 
 **Not done / known:** the small legend color swatches stay flat rounded squares; hover and the hover popup were not looked at in Glass (they are unchanged code). **Found on the way, not fixed (existing bug, also on master):** on the Visuell tab project names, durations and headings are white on white in the Light themes, because the selected tab pill's white `Foreground` is inherited by the tab's page (spawned as a separate task).
 

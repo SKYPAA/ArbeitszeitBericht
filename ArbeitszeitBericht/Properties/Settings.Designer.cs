@@ -61,6 +61,18 @@ namespace ArbeitszeitBericht.Properties {
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ShowTargetLine {
+            get {
+                return ((bool)(this["ShowTargetLine"]));
+            }
+            set {
+                this["ShowTargetLine"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
         public bool ShowStatTotal {
             get {
                 return ((bool)(this["ShowStatTotal"]));

@@ -116,7 +116,7 @@
                                         </Grid.ColumnDefinitions>
                                         <Rectangle Width="12" Height="12" RadiusX="3" RadiusY="3" Fill="{Binding ColorBrush}" VerticalAlignment="Center"/>
                                         <TextBlock Grid.Column="1" Text="{Binding ProjectName}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                        <!-- Mini bar preview with entrance grow animation -->
+                                        <!-- Mini bar preview (drawn at its final width, no entrance animation) -->
                                         <Grid Grid.Column="2" Height="10" Margin="0,0,10,0" VerticalAlignment="Center">
                                             <Border Height="10" CornerRadius="5" Background="{DynamicResource ControlHoverBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0.5"/>
                                             <Grid>
@@ -124,18 +124,11 @@
                                                     <ColumnDefinition Width="{Binding PercentageGridLength}"/>
                                                     <ColumnDefinition Width="{Binding RemainingGridLength}"/>
                                                 </Grid.ColumnDefinitions>
-                                                <!-- Performance mode: entrance grow, gated by AnimationLevel >= Reduced
-                                                     (code-behind Loaded handler below instead of a declarative
-                                                     EventTrigger, so the level can be checked before starting the
-                                                     Storyboard - when skipped, the handler sets ScaleX=1 directly so
-                                                     the bar still ends up at its correct final width). -->
+                                                <!-- No entrance animation (removed for performance): the bar is drawn at its final width. -->
                                                 <!-- Liquid Glass: the second Border is the light + rim layer over the colored body
                                                      (a sibling, so the body can be translucent without dimming the rim); it is
                                                      transparent in Solid. -->
-                                                <Grid Grid.Column="0" Height="10" RenderTransformOrigin="0,0.5" Loaded="MiniBar_Loaded">
-                                                    <Grid.RenderTransform>
-                                                        <ScaleTransform x:Name="MiniBarScale" ScaleX="0"/>
-                                                    </Grid.RenderTransform>
+                                                <Grid Grid.Column="0" Height="10">
                                                     <Border IsHitTestVisible="False" CornerRadius="5" Background="{Binding ColorBrush}" Margin="0,2,0,-2"
                                                             Opacity="{DynamicResource BarGlowOpacity}" Effect="{DynamicResource BarGlowSmallEffect}"
                                                             helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"/>
@@ -170,7 +163,22 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="10,3" VerticalAlignment="Center">
+                                    <!-- The Soll-Zeit entry (IsToggle) is a switch for the target line: a click shows/hides it,
+                                         dimmed while hidden (code-behind DailyLegendItem_MouseDown). -->
+                                    <StackPanel Orientation="Horizontal" Margin="10,3" VerticalAlignment="Center" Background="Transparent" MouseLeftButtonDown="DailyLegendItem_MouseDown">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsToggle}" Value="True">
+                                                        <Setter Property="Cursor" Value="Hand"/>
+                                                        <Setter Property="ToolTip" Value="Soll-Zeit-Linie ein- oder ausblenden"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsActive}" Value="False">
+                                                        <Setter Property="Opacity" Value="0.4"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
                                         <Grid Width="16" Height="12" Margin="0,0,6,0" VerticalAlignment="Center">
                                             <Rectangle Width="12" Height="12" RadiusX="3" RadiusY="3" Fill="{Binding ColorBrush}">
                                                 <Rectangle.Style>
