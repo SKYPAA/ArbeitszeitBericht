@@ -60,6 +60,30 @@ namespace ArbeitszeitBericht.Views
     // gets re-snapped to exactly 0, the latter is left exactly where the user left it.
     private double _lastKnownVerticalOffset;
 
+    // Space the dashboard's floating top block takes over this page (0 when docked): the page's own
+    // scroller then reaches up under the block and its content starts below it (see MainWindow).
+    public static readonly DependencyProperty TopInsetProperty =
+      DependencyProperty.Register(nameof(TopInset), typeof(double), typeof(AnalyticsControl),
+        new PropertyMetadata(0.0, (d, e) => ((AnalyticsControl)d).ApplyTopInset((double)e.NewValue)));
+
+    // The content starts below the floating block, and so does the scroll bar: it must not slide behind the block.
+    private void ApplyTopInset(double inset)
+    {
+      AnalyticsStack.Margin = new Thickness(2, 2 + inset, 2, 10);
+      ResizePlaceholder.Margin = new Thickness(0, inset, 0, 0);
+      AnalyticsContent.ApplyTemplate();
+      if (AnalyticsContent.Template.FindName("PART_VerticalScrollBar", AnalyticsContent) is ScrollBar bar)
+      {
+        bar.Margin = new Thickness(0, inset, 0, 0);
+      }
+    }
+
+    public double TopInset
+    {
+      get => (double)GetValue(TopInsetProperty);
+      set => SetValue(TopInsetProperty, value);
+    }
+
     public AnalyticsControl()
     {
       InitializeComponent();
@@ -295,33 +319,25 @@ namespace ArbeitszeitBericht.Views
     }
 
     /// <summary>
-    /// Called by MainWindow when the user starts dragging a window edge/corner
-    /// (WM_ENTERSIZEMOVE). GridDailyChartContainer's Canvas rebuilds itself from scratch
-    /// (DrawChartCanvas) on every SizeChanged, so a live resize means a full chart redraw on
-    /// every WM_SIZE message - the same class of lag TextEditorControl.BeginResizeSuspend
-    /// fixes for the timeline. Swapping the scroll viewer for a static placeholder here means
-    /// those WM_SIZE messages have no chart to rebuild, so the drag itself stays smooth. Only
-    /// the chart area is hidden, not the whole Visuell tab - the project legend and mini-bars
-    /// above have nothing expensive to redraw on resize, so they're left alone.
-    /// No-op when there's no chart currently shown (GroupDailyChart collapsed - e.g. a
-    /// single-day or no-target period), since there's nothing to hide in that case.
+    /// Called by MainWindow when the user starts dragging a window edge/corner (WM_ENTERSIZEMOVE).
+    /// The chart canvas rebuilds itself from scratch (DrawChartCanvas) on every SizeChanged and the
+    /// cards carry blur/lens effects, so a live resize would redraw all of it on every WM_SIZE message.
+    /// The whole analytics page is therefore swapped for a static placeholder until the drag ends.
+    /// No-op while there is no page shown (no data placeholder).
     /// </summary>
     public void BeginResizeSuspend()
     {
-      if (GroupDailyChart.Visibility != Visibility.Visible) return;
-      DailyChartScrollViewer.Visibility = Visibility.Collapsed;
-      DailyChartResizePlaceholder.Visibility = Visibility.Visible;
+      if (AnalyticsContent.Visibility != Visibility.Visible) return;
+      AnalyticsContent.Visibility = Visibility.Collapsed;
+      ResizePlaceholder.Visibility = Visibility.Visible;
     }
 
-    /// <summary>
-    /// Called by MainWindow when the drag ends (WM_EXITSIZEMOVE). Restoring visibility lets
-    /// the chart's Canvas lay out and draw once, at the final size, instead of on every
-    /// intermediate size during the drag.
-    /// </summary>
+    /// <summary>Called by MainWindow when the drag ends (WM_EXITSIZEMOVE): the page is laid out and drawn once, at the final size.</summary>
     public void EndResizeSuspend()
     {
-      DailyChartResizePlaceholder.Visibility = Visibility.Collapsed;
-      DailyChartScrollViewer.Visibility = Visibility.Visible;
+      if (ResizePlaceholder.Visibility != Visibility.Visible) return;
+      ResizePlaceholder.Visibility = Visibility.Collapsed;
+      AnalyticsContent.Visibility = Visibility.Visible;
     }
 
     private void BuildDailyChartLegend(List<DateTime> validDays, Dictionary<DateTime, SummaryObject> dailyMap)

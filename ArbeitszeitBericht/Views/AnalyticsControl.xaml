@@ -30,7 +30,7 @@
 
         <!-- Analytics Content Area -->
         <ScrollViewer x:Name="AnalyticsContent" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Padding="6,6,6,10" ClipToBounds="False">
-            <StackPanel Margin="2,2,2,10">
+            <StackPanel x:Name="AnalyticsStack" Margin="2,2,2,10">
 
                 <!-- Section 1: Project Distribution -->
                 <!-- CacheMode: the card holds a lens effect, several blurred glow plates, opacity masks and the card
@@ -222,33 +222,21 @@
                                 </Grid>
                             </ScrollViewer>
 
-                            <!-- Resize placeholder: same idea as TextEditorControl's
-                                 TimelineResizePlaceholder/BeginResizeSuspend/EndResizeSuspend -
-                                 GridDailyChartContainer is redrawn from scratch by
-                                 DrawChartCanvas on every Canvas.SizeChanged (see
-                                 AnalyticsControl.xaml.cs), so a live window drag-resize means
-                                 that full chart rebuild runs on every WM_SIZE message, which is
-                                 the same kind of per-message layout cost that caused the
-                                 timeline lag. Collapsing just this chart area for the duration
-                                 of the drag avoids that, without hiding the rest of the
-                                 Visuell tab (the project legend/mini-bars above are cheap and
-                                 stay visible and live throughout the resize). Starts Collapsed;
-                                 the code-behind flips the two elements' visibility together. -->
-                            <StackPanel x:Name="DailyChartResizePlaceholder" Visibility="Collapsed"
-                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                        MaxWidth="440" Height="220" IsHitTestVisible="False">
-                                <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,10" HorizontalAlignment="Center">
-                                    <Path Data="M22,3H14V5H18.59L13.76,9.83L15.17,11.24L20,6.41V11H22V3M11.24,15.17L9.83,13.76L5,18.59V14H3V22H11V20H6.41L11.24,15.17Z"
-                                          Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="Wird während der Größenänderung ausgeblendet" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                <TextBlock Text="Das Diagramm erscheint wieder, sobald das Fenster losgelassen wird." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15"/>
-                            </StackPanel>
                         </Grid>
                     </StackPanel>
                 </Border>
 
             </StackPanel>
         </ScrollViewer>
+    <!-- Resize placeholder: while the window is being dragged/resized the whole analytics page is swapped for this, 
+         because the chart canvas is rebuilt on every size message and the blurred/effect-heavy cards are expensive to re-render. -->
+    <StackPanel x:Name="ResizePlaceholder" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" IsHitTestVisible="False">
+                                <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,10" HorizontalAlignment="Center">
+                                    <Path Data="M22,3H14V5H18.59L13.76,9.83L15.17,11.24L20,6.41V11H22V3M11.24,15.17L9.83,13.76L5,18.59V14H3V22H11V20H6.41L11.24,15.17Z"
+                                          Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="Wird während der Größenänderung ausgeblendet" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                <TextBlock Text="Das Diagramm erscheint wieder, sobald das Fenster losgelassen wird." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15"/>
+    </StackPanel>
     </Grid>
 </UserControl>

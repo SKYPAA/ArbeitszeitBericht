@@ -711,6 +711,80 @@
                 </Setter>
             </Style>
 
+            <!-- Dashboard: the Listen/Visuell strip is its own control (headers only, stretched over the full
+                 width, shadow as the old TabControl had) and the pages sit in a headerless TabControl, so that
+                 the strip can float over the scrolling Visuell page (Helpers/OverlayBars). Both are bound by
+                 SelectedIndex (MainWindow.xaml). The ItemsPresenter of the pages control must stay in the template
+                 (it generates the TabItem containers) but is squashed to zero size - see SettingsView. -->
+            <Style x:Key="DashboardStripTabControlStyle" TargetType="TabControl">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="Effect" Value="{DynamicResource GroupBoxShadowEffect}"/>
+                <Setter Property="ItemsPanel">
+                    <Setter.Value>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1"/>
+                        </ItemsPanelTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TabControl">
+                            <Border Background="{DynamicResource ControlBackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                    Padding="4"
+                                    KeyboardNavigation.TabNavigation="Local">
+                                <ItemsPresenter KeyboardNavigation.TabIndex="1"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                    <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                        <Setter Property="Effect" Value="{x:Null}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
+            <Style x:Key="DashboardPagesTabControlStyle" TargetType="TabControl">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="Effect" Value="{DynamicResource GroupBoxShadowEffect}"/>
+                <Setter Property="ItemContainerStyle">
+                    <Setter.Value>
+                        <!-- BasedOn the default TabItem style: its FontSize/Foreground are inherited by the page. -->
+                        <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </Style>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TabControl">
+                            <Grid KeyboardNavigation.TabNavigation="Local">
+                                <Border Height="0" ClipToBounds="True" IsHitTestVisible="False" VerticalAlignment="Top">
+                                    <ItemsPresenter KeyboardNavigation.TabIndex="1" Focusable="False" KeyboardNavigation.IsTabStop="False"/>
+                                </Border>
+                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
+                                                  KeyboardNavigation.DirectionalNavigation="Contained" KeyboardNavigation.TabIndex="2"/>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                    <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                        <Setter Property="Effect" Value="{x:Null}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
             <!-- Modern TextBox Style -->
             <Style TargetType="TextBox">
                 <Setter Property="Background" Value="{DynamicResource FieldBackgroundBrush}"/>

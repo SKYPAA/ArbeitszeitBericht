@@ -1734,6 +1734,100 @@ namespace ArbeitszeitBericht.Views
       }
     }
 
+    // The stat cards, the Listen/Visuell strip and the pages are hidden while a banner ("no database",
+    // "no entries") covers the dashboard, so nothing shows through it (Glass translucency). Collapsed, not
+    // Hidden: the top block shrinks to the toolbar and the banner gets the whole area below it.
+    private void SetDashboardContentShown(bool shown)
+    {
+      Visibility v = shown ? Visibility.Visible : Visibility.Collapsed;
+      DashboardStatsHost.Visibility = v;
+      DashboardTabStrip.Visibility = v;
+      DashboardContentHost.Visibility = v;
+    }
+
+    // --- Dashboard overlay: the top block (toolbar, stat cards, tab strip) floats over the Visuell page ---
+
+    private bool _dashboardOverlay;
+
+    // Only the Visuell page scrolls under the block; Listen (DataGrids that scroll inside themselves) stays docked.
+    private void TabsDashboardOverviews_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+      if (e.OriginalSource != TabsDashboardOverviews) return;
+      Helpers.OverlayBars.SetEnabled(DashboardContentHost, TabsDashboardOverviews.SelectedIndex == 1);
+      if (TabsDashboardOverviews.SelectedIndex == 1 && IsLoaded) ShowAnalyticsSwitchSpinner();
+    }
+
+    // Showing the Visuell page freezes the window for a moment (layout of the cards plus the graphics card drawing
+    // blur, lens, glow and shadows). Doing it right inside the click means the spinner never gets drawn before the
+    // freeze, so the page is first kept hidden, the spinner is rendered, and only then is the page revealed.
+    private DispatcherTimer? _analyticsSpinnerTimer;
+
+    // The freeze starts inside the click itself, before any selection handler could draw anything. The mouse
+    // button going DOWN comes earlier than the click (the release), so the spinner is shown and rendered then.
+    private void DashboardTabStrip_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+      DependencyObject? d = e.OriginalSource as DependencyObject;
+      while (d != null && d is not TabItem) d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+      if (d is not TabItem item || item.IsSelected || !Equals(item.Header, "Visuell")) return;
+      if (OverviewLoadingOverlay == null || DashboardStatsHost.Visibility != Visibility.Visible) return;
+
+      OverviewLoadingOverlay.Visibility = Visibility.Visible;
+      Dispatcher.Invoke(DispatcherPriority.Render, new Action(() => { }));
+
+      // Safety net: if the click never turns into a selection (mouse moved away), do not leave the spinner up.
+      _analyticsSpinnerTimer?.Stop();
+      _analyticsSpinnerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+      _analyticsSpinnerTimer.Tick += (s, a) =>
+      {
+        _analyticsSpinnerTimer?.Stop();
+        OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
+      };
+      _analyticsSpinnerTimer.Start();
+    }
+
+    private void ShowAnalyticsSwitchSpinner()
+    {
+      if (OverviewLoadingOverlay == null || DashboardStatsHost.Visibility != Visibility.Visible) return;
+
+      DashboardContentHost.Visibility = Visibility.Collapsed;
+      OverviewLoadingOverlay.Visibility = Visibility.Visible;
+
+      // ContextIdle runs after the render pass that draws the spinner.
+      Dispatcher.BeginInvoke(new Action(() =>
+      {
+        if (DashboardStatsHost.Visibility == Visibility.Visible) DashboardContentHost.Visibility = Visibility.Visible;
+
+        _analyticsSpinnerTimer?.Stop();
+        _analyticsSpinnerTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _analyticsSpinnerTimer.Tick += (s, e) =>
+        {
+          _analyticsSpinnerTimer?.Stop();
+          OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
+        };
+        _analyticsSpinnerTimer.Start();
+      }), DispatcherPriority.ContextIdle);
+    }
+
+    private void DashboardContentHost_InsetsChanged(object sender, RoutedEventArgs e)
+    {
+      bool on = Helpers.OverlayBars.GetIsActive(DashboardContentHost);
+      if (on != _dashboardOverlay)
+      {
+        _dashboardOverlay = on;
+        ApplyDashboardOverlayLayout(on);
+      }
+      AnalyticsCtrl.TopInset = on ? Helpers.OverlayBars.GetTopInset(DashboardContentHost) : 0;
+    }
+
+    // The block is always ONE island (DashboardSlab carries it; the toolbar, stat cards and strip sit inside, see the
+    // Dashboard* keys of the layout dictionaries), so the top looks the same on Listen and Visuell. Overlay on only adds
+    // the live blur behind the slab and lets the Visuell page start under it.
+    private void ApplyDashboardOverlayLayout(bool on)
+    {
+      DashboardBlurLayer.Source = on ? TabsDashboardOverviews : null;
+      AnalyticsCtrl.Margin = on ? new Thickness(0) : new Thickness(0, 10, 0, 0);
+    }
+
     private void ComboBoxPresets_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
       if (_isUpdatingDates) return;
@@ -1978,8 +2072,7 @@ namespace ArbeitszeitBericht.Views
       if (!hasValidDb)
       {
         if (BannerNoEntries != null) BannerNoEntries.Visibility = Visibility.Collapsed;
-        GridDashboardSummaries.Visibility = Visibility.Visible;
-        TabsDashboardOverviews.Visibility = Visibility.Visible;
+        SetDashboardContentShown(false);
         _refreshCts?.Cancel();
         if (OverviewLoadingOverlay != null) OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
         UpdateDbChipVisuals(path);
@@ -2073,9 +2166,7 @@ namespace ArbeitszeitBericht.Views
         {
           BannerNoEntries.Visibility = hasEntries ? Visibility.Collapsed : Visibility.Visible;
           // Hide the content under the placeholder so nothing shows through it (Glass translucency).
-          Visibility contentVisibility = hasEntries ? Visibility.Visible : Visibility.Hidden;
-          GridDashboardSummaries.Visibility = contentVisibility;
-          TabsDashboardOverviews.Visibility = contentVisibility;
+          SetDashboardContentShown(hasEntries);
           if (!hasEntries && TextNoEntriesSubtitle != null)
           {
             TextNoEntriesSubtitle.Text = $"Für den Zeitraum '{TextPeriodTitle.Text.Replace("\n", " – ")}' wurden keine Arbeitszeiteinträge in der Datenbank gefunden.";

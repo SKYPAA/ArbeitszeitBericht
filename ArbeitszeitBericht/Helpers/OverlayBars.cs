@@ -81,6 +81,23 @@ namespace ArbeitszeitBericht.Helpers
 
         public static bool GetIsActive(DependencyObject d) => (bool)d.GetValue(IsActiveProperty);
 
+        // A view can veto the overlay (default true): the dashboard overlays only while its scrolling
+        // page (Visuell) is shown, the other page (Listen) stays docked.
+        public static readonly DependencyProperty EnabledProperty =
+            DependencyProperty.RegisterAttached("Enabled", typeof(bool), typeof(OverlayBars),
+                new PropertyMetadata(true, (d, e) => { if (d.GetValue(ControllerProperty) is Controller c) c.Reevaluate(); }));
+
+        public static bool GetEnabled(DependencyObject d) => (bool)d.GetValue(EnabledProperty);
+        public static void SetEnabled(DependencyObject d, bool value) => d.SetValue(EnabledProperty, value);
+
+        // The space the bars take (the header host's height / the footer host's height) while the
+        // overlay is on, 0 otherwise. For a wrapper whose child is NOT a ScrollViewer (the dashboard:
+        // a TabControl whose page scrolls itself) the view applies the inset to its content.
+        private static readonly DependencyPropertyKey TopInsetPropertyKey =
+            DependencyProperty.RegisterAttachedReadOnly("TopInset", typeof(double), typeof(OverlayBars), new PropertyMetadata(0.0));
+        public static readonly DependencyProperty TopInsetProperty = TopInsetPropertyKey.DependencyProperty;
+        public static double GetTopInset(DependencyObject d) => (double)d.GetValue(TopInsetProperty);
+
         public static string? GetHeaderName(DependencyObject d) => (string?)d.GetValue(HeaderNameProperty);
         public static void SetHeaderName(DependencyObject d, string? value) => d.SetValue(HeaderNameProperty, value);
         public static string? GetFooterName(DependencyObject d) => (string?)d.GetValue(FooterNameProperty);
@@ -126,6 +143,8 @@ namespace ArbeitszeitBericht.Helpers
                 if (wrapper.IsLoaded) OnLoaded(wrapper, new RoutedEventArgs());
             }
 
+            public void Reevaluate() { if (_wrapper.IsLoaded && _grid != null) Apply(); }
+
             public void Reconfigure()
             {
                 if (!_wrapper.IsLoaded) return;
@@ -142,7 +161,7 @@ namespace ArbeitszeitBericht.Helpers
                 _scroll = _wrapper.Child as ScrollViewer;
                 _header = Find(GetHeaderName(_wrapper));
                 _footer = Find(GetFooterName(_wrapper));
-                if (_grid == null || _scroll == null) return;
+                if (_grid == null) return;      // a child that is not a ScrollViewer is allowed (see TopInset)
 
                 PerformanceState.Instance.PropertyChanged += OnStateChanged;
                 _wrapper.SizeChanged += OnLayoutChanged;
@@ -177,22 +196,25 @@ namespace ArbeitszeitBericht.Helpers
 
             private void Apply()
             {
-                bool want = PerformanceState.Instance.UseOverlayBars && _grid != null && _scroll != null;
+                bool want = PerformanceState.Instance.UseOverlayBars && GetEnabled(_wrapper) && _grid != null;
                 if (want && !_active) Activate();
                 else if (!want && _active) Deactivate();
             }
 
             private void Activate()
             {
-                if (_grid == null || _scroll == null) return;
+                if (_grid == null) return;
 
-                _target = _scroll.Content as FrameworkElement;
-                if (_target == null) return;      // only a ScrollViewer with an element as content is supported
+                if (_scroll != null)
+                {
+                    _target = _scroll.Content as FrameworkElement;
+                    if (_target == null) return;      // only a ScrollViewer with an element as content is supported
+                    _origPadding = _scroll.Padding;
+                    _origTargetMargin = _target.Margin;
+                }
 
                 _origRow = Grid.GetRow(_wrapper);
                 _origRowSpan = Grid.GetRowSpan(_wrapper);
-                _origPadding = _scroll.Padding;
-                _origTargetMargin = _target.Margin;
 
                 Grid.SetRow(_wrapper, 0);
                 Grid.SetRowSpan(_wrapper, Math.Max(1, _grid.RowDefinitions.Count));
@@ -216,6 +238,7 @@ namespace ArbeitszeitBericht.Helpers
                 if (_footer != null) Panel.SetZIndex(_footer, 0);
                 _active = false;
                 _wrapper.SetValue(IsActivePropertyKey, false);
+                _wrapper.SetValue(TopInsetPropertyKey, 0.0);
                 RaiseInsetsChanged();
             }
 
@@ -233,9 +256,19 @@ namespace ArbeitszeitBericht.Helpers
             // margin, on top of the ScrollViewer's own padding (see the class comment).
             private void UpdateInsets()
             {
-                if (_scroll == null || _target == null) return;
                 double top = _header?.ActualHeight ?? 0;
                 double bottom = _footer?.ActualHeight ?? 0;
+                if (_scroll == null || _target == null)
+                {
+                    // No ScrollViewer to inset: just publish the inset for the view to apply.
+                    if (GetTopInset(_wrapper) != top)
+                    {
+                        _wrapper.SetValue(TopInsetPropertyKey, top);
+                        RaiseInsetsChanged();
+                    }
+                    return;
+                }
+                _wrapper.SetValue(TopInsetPropertyKey, top);
                 _scroll.Padding = new Thickness(0);
                 var margin = new Thickness(
                     _origTargetMargin.Left + _origPadding.Left,
