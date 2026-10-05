@@ -4,10 +4,15 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
+             xmlns:effects="clr-namespace:ArbeitszeitBericht.Effects"
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="650"
              UseLayoutRounding="True"
-             SnapsToDevicePixels="True">
+             SnapsToDevicePixels="True"
+             Foreground="{DynamicResource TextBrush}">
+    <!-- Own text color: this page is the content of a TabItem, and the default TabItem style (App.xaml)
+         sets the selected pill's foreground (PrimaryForegroundBrush: white in Light, dark in Nord/Midnight/Emerald)
+         on the TabItem itself, which the page would otherwise inherit for every TextBlock without a Foreground. -->
 
     <Grid>
         <Grid.RowDefinitions>
@@ -68,8 +73,15 @@
                             </Grid>
                         </Popup>
 
-                        <!-- Stacked Bar representation -->
-                        <Border Grid.Row="1" Height="24" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource ControlHoverBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,5,0,15">
+                        <!-- Stacked Bar representation. Liquid Glass: a capsule that clips its square segments
+                             (SoftCorners.ClipChild), segments + gloss/separators are added in code-behind,
+                             and the top "Glas-Effekte" stage refracts its rim (LensEffect). -->
+                        <!-- Colored glow under the glass tube: one blurred plate per segment (code-behind),
+                             nothing in Solid. Outside the tube's lens effect, which would cut it off. -->
+                        <Grid x:Name="GridDistributionGlow" Grid.Row="1" Height="24" Margin="0,5,0,15" IsHitTestVisible="False"/>
+                        <Border Grid.Row="1" Height="24" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource ControlHoverBrush}" BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="1" Margin="0,5,0,15"
+                                helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" helpers:SoftCorners.ClipChild="True"
+                                effects:LensEffect.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseLiquidLens}">
                             <Grid x:Name="GridDistributionBar"/>
                         </Border>
 
@@ -117,11 +129,22 @@
                                                      EventTrigger, so the level can be checked before starting the
                                                      Storyboard - when skipped, the handler sets ScaleX=1 directly so
                                                      the bar still ends up at its correct final width). -->
-                                                <Border Grid.Column="0" Height="10" CornerRadius="5" Background="{Binding ColorBrush}" RenderTransformOrigin="0,0.5" Loaded="MiniBar_Loaded">
-                                                    <Border.RenderTransform>
+                                                <!-- Liquid Glass: the second Border is the light + rim layer over the colored body
+                                                     (a sibling, so the body can be translucent without dimming the rim); it is
+                                                     transparent in Solid. -->
+                                                <Grid Grid.Column="0" Height="10" RenderTransformOrigin="0,0.5" Loaded="MiniBar_Loaded">
+                                                    <Grid.RenderTransform>
                                                         <ScaleTransform x:Name="MiniBarScale" ScaleX="0"/>
-                                                    </Border.RenderTransform>
-                                                </Border>
+                                                    </Grid.RenderTransform>
+                                                    <Border IsHitTestVisible="False" CornerRadius="5" Background="{Binding ColorBrush}" Margin="0,2,0,-2"
+                                                            Opacity="{DynamicResource BarGlowOpacity}" Effect="{DynamicResource BarGlowSmallEffect}"
+                                                            helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"/>
+                                                    <Border CornerRadius="5" Background="{Binding ColorBrush}"
+                                                            OpacityMask="{DynamicResource BarBodyMaskVerticalBrush}" helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"/>
+                                                    <Border IsHitTestVisible="False" Background="{DynamicResource BarGlossVerticalBrush}"
+                                                            BorderBrush="{DynamicResource BarRimBrush}" BorderThickness="{DynamicResource BarRimThickness}"
+                                                            helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"/>
+                                                </Grid>
                                             </Grid>
                                         </Grid>
                                         <TextBlock Grid.Column="3" Text="{Binding FormattedDuration}" TextAlignment="Right" VerticalAlignment="Center"/>

@@ -352,6 +352,7 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 | 5 | **Control restyle** (done) | §10.1 incl. morphing pills and press squish | L |
 | 6 | **Liquid shader** (done) | `.fx`, compile script, `LiquidGlassEffect`, capability fallback, lens pills/thumbs | M |
 | 7 | **View pass + hardening** (done, lean) | §10.2, converter audit, accessibility rules, DPI/multi-monitor, RDP, perf measurement, AGENTS.md rewrite of the chrome section, version `1.9.0.0` verified | L |
+| 8 | **Chart bars** (done) | Visual analytics bars (stacked project bar, legend mini bars, daily columns) as glass: gloss layer, rim, translucent body, capsule shape, lens at the top stage | S |
 
 ### Phase 2 results (2026-10-02)
 
@@ -459,6 +460,21 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 - **Settings, all six tabs:** rebuilt like `AbsenceView`: one `ViewHeaderBar` (title + tab pills) over ONE `ScrollViewer` around the whole `TabControl` (content margin = the TabControl's `Padding`, a tab switch scrolls to the top). **Visible change in Klassisch/Solid:** the Settings header is now a docked bar like on every other view instead of a card inside a 20 px margin, and the scroll bar sits at the view's edge.
 
 **Not verified (no way to do it on this machine, or too disruptive to the user's session):** other DPI scales and a second monitor with a different DPI (the code uses device-independent units throughout and `TransformToVisual`, but it was never run at 150/200 %); a real Remote Desktop session; `ProjectSearchView` in Floating; the dialogs other than `PerformanceInfoDialog` (they use the shared styles); the other themes in the newest controls; a long-running check for memory growth after many editor tabs.
+
+### Phase 8 results (2026-10-05)
+
+**Scope:** the bar charts of the dashboard's "Visuell" tab (`Views/AnalyticsControl`): the stacked project bar, the legend mini bars and the daily-hours columns.
+
+**Done:**
+- **Look (second attempt):** the first version (gloss gradient over the top half, dark body, caustic along the far edge, hard rim) looked like Windows 7 Aero, not like Apple's glass. Now: every bar keeps its own color but is a clear tinted tube - full color at both edges, more translucent in the middle (`BarBodyMask*Brush`, an opacity mask on the colored body), light only along the two long edges (`BarGloss*Brush`, no gradient across the body), a thin specular rim brightest at the top-left and bottom-right (`BarRimBrush`; in light themes a faint dark outline between the lit corners so the edge stays crisp), a lit hairline between stacked segments (`BarSeparatorBrush`), capsule ends (`SoftCorners.GlassMax`) and a soft colored glow beneath (`BarGlowOpacity` / `BarGlowEffect`: a blurred copy of the bar a few px lower, outside the lens-effected element). Solid maps every token to "nothing drawn".
+- **Code-built bars:** `Helpers/GlassBars.Create(fill, width, height, solidRadius, vertical, lens)` builds glow + colored body + glass layer (a sibling over the body) and binds everything as resource references, so a live material switch re-skins bars that are already drawn (checked: Solid -> Glass -> Solid, the round trip is pixel-identical).
+- **Stacked bar:** the container is a capsule; `SoftCorners.ClipChild` (new, follows `GlassMax`) clips its square segments to the rounded outline - Solid sets no clip, so its square-ended segments stay exactly as before. One gloss layer spans all segments, so it reads as one glass tube.
+- **Lens:** at "Voll" the stacked bar and the daily columns refract their rim (`LensEffect`, Phase 6/7); the 10 px mini bars do not (too small to show it).
+- **Debug override `AZB_PRESET`** (Tag/Woche/Monat/Jahr/Alle bis heute... = the saved preset names) starts the dashboard in a multi-day period, because the preset buttons cannot be clicked through UI Automation without activating the window.
+
+**Verification:** Glass Dark at "Reduziert" and "Voll", Glass Light and Nord, a dense year range (4 px columns), grow-in animation frames with the lens on; **Solid vs. the previous commit pixel-compared: the bars are identical** (Klassisch/Dark, Schwebend/Dark, Klassisch/Nord; the only differences left are text rows that another session's `Foreground` fix changed); Solid -> Glass -> Solid live round trip identical in the chart area.
+
+**Not done / known:** the small legend color swatches stay flat rounded squares; hover and the hover popup were not looked at in Glass (they are unchanged code). **Found on the way, not fixed (existing bug, also on master):** on the Visuell tab project names, durations and headings are white on white in the Light themes, because the selected tab pill's white `Foreground` is inherited by the tab's page (spawned as a separate task).
 
 ### Verification checklist (each phase, `dotnet build` / `dotnet run` on this machine)
 

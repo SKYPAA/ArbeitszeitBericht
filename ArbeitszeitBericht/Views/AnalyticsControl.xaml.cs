@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using ArbeitszeitBericht.Helpers;
 using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
 using ArbeitszeitBericht.ViewModels;
@@ -103,6 +104,8 @@ namespace ArbeitszeitBericht.Views
       double maxTicks = validProjects.Count > 0 ? validProjects.Max(p => p.Duration.Ticks) : 0;
       GridDistributionBar.ColumnDefinitions.Clear();
       GridDistributionBar.Children.Clear();
+      GridDistributionGlow.ColumnDefinitions.Clear();
+      GridDistributionGlow.Children.Clear();
 
       var legendItems = new List<ProjectLegendItem>();
 
@@ -116,6 +119,14 @@ namespace ArbeitszeitBericht.Views
         var colorBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hexColor));
 
         GridDistributionBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(pct, GridUnitType.Star) });
+        GridDistributionGlow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(pct, GridUnitType.Star) });
+
+        // Liquid Glass: the light this segment gives off (invisible in Solid, see BarGlow* tokens).
+        var segmentGlow = new Border { Background = colorBrush, Margin = new Thickness(0, 5, 0, -5) };
+        segmentGlow.SetResourceReference(UIElement.OpacityProperty, "BarGlowOpacity");
+        segmentGlow.SetResourceReference(UIElement.EffectProperty, "BarGlowEffect");
+        Grid.SetColumn(segmentGlow, i);
+        GridDistributionGlow.Children.Add(segmentGlow);
 
         string currentProjName = proj.Name;
         string projDurationStr = MainViewModel.FormatTimeSpan(proj.Duration);
@@ -124,9 +135,10 @@ namespace ArbeitszeitBericht.Views
         var rect = new Rectangle
         {
           Fill = colorBrush,
-          Cursor = System.Windows.Input.Cursors.Hand,
-          Opacity = 1.0
+          Cursor = System.Windows.Input.Cursors.Hand
         };
+        // Liquid Glass: a segment is clearer in the middle than at its edges (no mask in Solid).
+        rect.SetResourceReference(UIElement.OpacityMaskProperty, "BarBodyMaskVerticalBrush");
 
         // Hover animation for bar segment: display Popup tooltip precisely centered over active segment
         rect.MouseEnter += (s, e) =>
@@ -163,6 +175,15 @@ namespace ArbeitszeitBericht.Views
         Grid.SetColumn(rect, i);
         GridDistributionBar.Children.Add(rect);
 
+        // Liquid Glass: a lit hairline between two segments (transparent in Solid).
+        if (i < validProjects.Count - 1)
+        {
+          var divider = new Rectangle { Width = 1, HorizontalAlignment = HorizontalAlignment.Right, IsHitTestVisible = false };
+          divider.SetResourceReference(Shape.FillProperty, "BarSeparatorBrush");
+          Grid.SetColumn(divider, i);
+          GridDistributionBar.Children.Add(divider);
+        }
+
         // Legend Item
         legendItems.Add(new ProjectLegendItem
         {
@@ -174,6 +195,14 @@ namespace ArbeitszeitBericht.Views
           RemainingGridLength = new GridLength(remaining, GridUnitType.Star)
         });
       }
+
+      // Liquid Glass: one gloss layer over the whole bar, so it reads as a single glass tube
+      // (transparent in Solid).
+      var barGloss = new Rectangle { IsHitTestVisible = false };
+      barGloss.SetResourceReference(Shape.FillProperty, "BarGlossVerticalBrush");
+      Grid.SetColumn(barGloss, 0);
+      Grid.SetColumnSpan(barGloss, validProjects.Count);
+      GridDistributionBar.Children.Add(barGloss);
 
       ItemsProjectLegend.ItemsSource = legendItems;
 
@@ -437,15 +466,9 @@ namespace ArbeitszeitBericht.Views
             ? $"{dt:ddd dd.MM.yyyy}\nIst: {MainViewModel.FormatTimeSpan(loggedDur)} h ({projName})\nSoll: {targetVal:F1} h"
             : $"{dt:ddd dd.MM.yyyy}\nIst: {MainViewModel.FormatTimeSpan(loggedDur)} h\nSoll: {targetVal:F1} h";
 
-          var rect = new Border
-          {
-            Width = barWidth,
-            Height = barH,
-            Background = barBrush,
-            CornerRadius = new CornerRadius(3, 3, 0, 0),
-            ToolTip = toolTipText,
-            RenderTransformOrigin = new Point(0.5, 1.0)
-          };
+          var rect = GlassBars.Create(barBrush, barWidth, barH, new CornerRadius(3, 3, 0, 0), vertical: true, lens: true);
+          rect.ToolTip = toolTipText;
+          rect.RenderTransformOrigin = new Point(0.5, 1.0);
 
           var scaleTransform = new ScaleTransform(1.0, 0.0);
           rect.RenderTransform = scaleTransform;

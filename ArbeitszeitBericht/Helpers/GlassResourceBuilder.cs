@@ -238,6 +238,18 @@ namespace ArbeitszeitBericht.Helpers
                 dict["PrimaryButtonHoverForegroundBrush"] = Frozen(primaryHover);
                 dict["PrimaryButtonBorderBrush"] = Frozen(primary);
                 dict["PrimaryButtonHoverBorderBrush"] = Frozen(primaryHover);
+
+                // Chart bars (Views/AnalyticsControl): nothing is drawn over the plain colored bar.
+                dict["BarBodyMaskVerticalBrush"] = null;
+                dict["BarBodyMaskHorizontalBrush"] = null;
+                dict["BarGlowOpacity"] = 0.0;
+                dict["BarGlowEffect"] = null;
+                dict["BarGlowSmallEffect"] = null;
+                dict["BarGlossVerticalBrush"] = Frozen(Colors.Transparent);
+                dict["BarGlossHorizontalBrush"] = Frozen(Colors.Transparent);
+                dict["BarRimBrush"] = Frozen(Colors.Transparent);
+                dict["BarRimThickness"] = new Thickness(0);
+                dict["BarSeparatorBrush"] = Frozen(Colors.Transparent);
                 return;
             }
 
@@ -304,6 +316,78 @@ namespace ArbeitszeitBericht.Helpers
                 WithAlpha(Lerp(primary, Colors.Black, 0.25), 0.95));
             dict["PrimaryButtonBorderBrush"] = Frozen(accentRim);
             dict["PrimaryButtonHoverBorderBrush"] = Frozen(accentRim);
+
+            // Chart bars: Apple-style liquid glass - a clear, tinted body (the bar keeps its own
+            // color, a code-built or data-bound brush, but lets the card show through) that is lit
+            // only along its EDGES: a faint milky veil, soft light hugging the two long edges and
+            // nothing in between (no gradient across the body - that is the Windows 7 gel look), plus
+            // a thin specular rim that is brightest at the top-left and bottom-right. The glass is
+            // laid over the body (Helpers/GlassBars); the light runs ACROSS a bar's short side, so
+            // a horizontal bar gets the vertical variant and a column the horizontal one.
+            dict["BarBodyMaskVerticalBrush"] = Frozen(BarBodyMask(isDark, new Point(0, 0), new Point(0, 1)));
+            dict["BarBodyMaskHorizontalBrush"] = Frozen(BarBodyMask(isDark, new Point(0, 0), new Point(1, 0)));
+            dict["BarGlossVerticalBrush"] = Frozen(BarGloss(isDark, new Point(0, 0), new Point(0, 1)));
+            dict["BarGlossHorizontalBrush"] = Frozen(BarGloss(isDark, new Point(0, 0), new Point(1, 0)));
+            // On a dark card the rim is light all round; on a light card white alone would vanish, so
+            // between the two lit corners it turns into a faint dark outline that keeps the edge crisp.
+            Color rimMid = isDark ? Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x30, 0x00, 0x00, 0x00);
+            dict["BarRimBrush"] = Frozen(new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(0xF2, 0xFF, 0xFF, 0xFF), 0),
+                    new GradientStop(rimMid, 0.3),
+                    new GradientStop(rimMid, 0.7),
+                    new GradientStop(Color.FromArgb(0xB4, 0xFF, 0xFF, 0xFF), 1)
+                },
+                new Point(0, 0), new Point(1, 1)));
+            dict["BarRimThickness"] = new Thickness(1);
+            dict["BarSeparatorBrush"] = Frozen(Color.FromArgb(0x4D, 0xFF, 0xFF, 0xFF));
+            // Light the glass casts: a blurred copy of the bar in its own color, a little below it
+            // (a soft colored glow instead of a hard shadow, as glass picks up and gives back light).
+            dict["BarGlowOpacity"] = isDark ? 0.45 : 0.16;
+            dict["BarGlowEffect"] = FrozenBlur(9);
+            dict["BarGlowSmallEffect"] = FrozenBlur(4);
+        }
+
+        private static BlurEffect FrozenBlur(double radius)
+        {
+            var e = new BlurEffect { Radius = radius, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
+            e.Freeze();
+            return e;
+        }
+
+        // How much of the bar's own color the body shows across its short side: full at both edges
+        // (glass is thickest there and takes up the most tint), a clearer, more translucent middle.
+        private static LinearGradientBrush BarBodyMask(bool isDark, Point start, Point end)
+        {
+            byte middle = isDark ? (byte)0xB8 : (byte)0xD0;
+            return new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 0),
+                    new GradientStop(Color.FromArgb((byte)((0xFF + middle) / 2), 0, 0, 0), 0.2),
+                    new GradientStop(Color.FromArgb(middle, 0, 0, 0), 0.5),
+                    new GradientStop(Color.FromArgb((byte)((0xFF + middle) / 2), 0, 0, 0), 0.8),
+                    new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 1)
+                },
+                start, end);
+        }
+
+        // Edge lighting across the short side: light along both edges, clear in the middle.
+        private static LinearGradientBrush BarGloss(bool isDark, Point start, Point end)
+        {
+            byte edge = isDark ? (byte)0x5C : (byte)0x70;
+            return new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(edge, 0xFF, 0xFF, 0xFF), 0),
+                    new GradientStop(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF), 0.16),
+                    new GradientStop(Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF), 0.34),
+                    new GradientStop(Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF), 0.66),
+                    new GradientStop(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF), 0.86),
+                    new GradientStop(Color.FromArgb((byte)(edge * 0.7), 0xFF, 0xFF, 0xFF), 1)
+                },
+                start, end);
         }
 
         // The tokens that differ between the two layouts (see Themes/Layout/*.xaml for the

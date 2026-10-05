@@ -167,7 +167,7 @@ namespace ArbeitszeitBericht
             // the saved user settings (used to check the app visually in each combination).
             // AZB_MATERIAL=Glass|Solid, AZB_THEME=<AppThemeMode>, AZB_BACKDROP=Acrylic|Mica,
             // AZB_OPACITY=0..0.95 (invariant culture), AZB_LAYOUT=Classic|Floating, AZB_GLASSLEVEL=0|1,
-            // AZB_DB=<database file>.
+            // AZB_DB=<database file>, AZB_PRESET=Tag|Woche|Monat|Jahr|Alle (start timeframe).
             if (Enum.TryParse<AppMaterialMode>(Environment.GetEnvironmentVariable("AZB_MATERIAL"), true, out var envMaterial))
             {
                 CurrentMaterialMode = envMaterial;
@@ -194,6 +194,11 @@ namespace ArbeitszeitBericht
             if (!string.IsNullOrEmpty(envDb))
             {
                 ArbeitszeitBericht.Properties.Settings.Default.FolderPath = envDb;
+            }
+            string? envPreset = Environment.GetEnvironmentVariable("AZB_PRESET");
+            if (!string.IsNullOrEmpty(envPreset))
+            {
+                ArbeitszeitBericht.Properties.Settings.Default.DefaultTimeframePreset = envPreset;
             }
 #endif
 

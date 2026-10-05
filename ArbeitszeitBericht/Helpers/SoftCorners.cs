@@ -102,6 +102,37 @@ namespace ArbeitszeitBericht.Helpers
             if (fe.Height != side) fe.Height = side;
         }
 
+        // Glass only (follows GlassMax): clips the Border's child to the Border's rounded inner
+        // outline. A Border does not clip its child, so a bar made of square-cornered pieces (the
+        // stacked project bar) would poke out of a capsule. In Solid (GlassMax = 0) no clip is set,
+        // so the child draws exactly as before.
+        public static readonly DependencyProperty ClipChildProperty =
+            DependencyProperty.RegisterAttached("ClipChild", typeof(bool), typeof(SoftCorners),
+                new PropertyMetadata(false, (d, e) => { if (d is Border b) UpdateClip(b); }));
+
+        public static bool GetClipChild(DependencyObject d) => (bool)d.GetValue(ClipChildProperty);
+        public static void SetClipChild(DependencyObject d, bool value) => d.SetValue(ClipChildProperty, value);
+
+        private static void UpdateClip(Border border)
+        {
+            if (border.Child is not FrameworkElement child) return;
+
+            if (!GetClipChild(border) || GetGlassMax(border) <= 0)
+            {
+                child.ClearValue(UIElement.ClipProperty);
+                return;
+            }
+
+            double w = border.ActualWidth - border.BorderThickness.Left - border.BorderThickness.Right;
+            double h = border.ActualHeight - border.BorderThickness.Top - border.BorderThickness.Bottom;
+            if (w <= 0 || h <= 0) return;      // not laid out yet; SizeChanged follows
+
+            double inner = Math.Max(0, border.CornerRadius.TopLeft - Math.Max(border.BorderThickness.Left, border.BorderThickness.Top));
+            var clip = new RectangleGeometry(new Rect(0, 0, w, h), inner, inner);
+            clip.Freeze();
+            child.Clip = clip;
+        }
+
         public static double GetGlassMax(DependencyObject d) => (double)d.GetValue(GlassMaxProperty);
         public static void SetGlassMax(DependencyObject d, double value) => d.SetValue(GlassMaxProperty, value);
 
@@ -120,9 +151,14 @@ namespace ArbeitszeitBericht.Helpers
             {
                 Restore(border);
             }
+            UpdateClip(border);
         }
 
-        private static void OnSizeChanged(object sender, SizeChangedEventArgs e) => Apply((Border)sender);
+        private static void OnSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            Apply((Border)sender);
+            UpdateClip((Border)sender);
+        }
 
         private static void Apply(Border border)
         {
