@@ -1824,7 +1824,7 @@ namespace ArbeitszeitBericht.Views
     // the live blur behind the slab and lets the Visuell page start under it.
     private void ApplyDashboardOverlayLayout(bool on)
     {
-      DashboardBlurLayer.Source = on ? TabsDashboardOverviews : null;
+      DashboardBlurLayer.Source = on ? DashboardMirrorSource : null;
       AnalyticsCtrl.Margin = on ? new Thickness(0) : new Thickness(0, 10, 0, 0);
     }
 

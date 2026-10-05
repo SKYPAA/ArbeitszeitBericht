@@ -806,16 +806,22 @@
                         <Border x:Name="DashboardContentHost" Grid.Row="1"
                                 helpers:OverlayBars.HeaderName="DashboardTopHost" helpers:OverlayBars.Enabled="False"
                                 helpers:OverlayBars.InsetsChanged="DashboardContentHost_InsetsChanged">
-                            <!-- Overviews & Analytics pages (the Listen/Visuell strip is DashboardTabStrip in the top block) -->
-                            <TabControl x:Name="TabsDashboardOverviews" Margin="15,0,15,15" Style="{StaticResource DashboardPagesTabControlStyle}"
-                                        SelectionChanged="TabsDashboardOverviews_SelectionChanged">
-                                <TabItem Header="Listen" Padding="12,6" FontWeight="SemiBold">
-                                    <local:OverviewsControl x:Name="OverviewsCtrl" Margin="0,10,0,0"/>
-                                </TabItem>
-                                <TabItem Header="Visuell" Padding="12,6" FontWeight="SemiBold">
-                                    <local:AnalyticsControl x:Name="AnalyticsCtrl" Margin="0,10,0,0"/>
-                                </TabItem>
-                            </TabControl>
+                            <!-- Source of the blurred copy under the top box (DashboardBlurLayer). A VisualBrush maps the viewbox against the 
+                                 visual's CONTENT bounds, so a source whose content is narrower/wider than its layout box (the page
+                                 sticks out 14 px on the right, the cards do not fill it) is scaled and the copy slides sideways. A transparent
+                                 background + ClipToBounds make the content bounds equal to the layout box. -->
+                            <Grid x:Name="DashboardMirrorSource" Background="Transparent" ClipToBounds="True">
+                                <!-- Overviews & Analytics pages (the Listen/Visuell strip is DashboardTabStrip in the top block) -->
+                                <TabControl x:Name="TabsDashboardOverviews" Margin="15,0,15,15" Style="{StaticResource DashboardPagesTabControlStyle}"
+                                            SelectionChanged="TabsDashboardOverviews_SelectionChanged">
+                                    <TabItem Header="Listen" Padding="12,6" FontWeight="SemiBold">
+                                        <local:OverviewsControl x:Name="OverviewsCtrl" Margin="0,10,0,0"/>
+                                    </TabItem>
+                                    <TabItem Header="Visuell" Padding="12,6" FontWeight="SemiBold">
+                                        <local:AnalyticsControl x:Name="AnalyticsCtrl" Margin="0,10,0,0"/>
+                                    </TabItem>
+                                </TabControl>
+                            </Grid>
                         </Border>
 
                         <!-- Banners and the loading overlay cover the content area -->
