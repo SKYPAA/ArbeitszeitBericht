@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using ArbeitszeitBericht.Effects;
 using ArbeitszeitBericht.Helpers;
 
 namespace ArbeitszeitBericht.Views
@@ -14,7 +15,12 @@ namespace ArbeitszeitBericht.Views
         // scrolling content (Helpers/OverlayBars).
         OverlayBars,
         // Live blur is on, in any layout: e.g. the toast, which slides over whatever is showing.
-        GlassLive
+        GlassLive,
+        // The "Glas-Effekte" top stage (PerformanceState.UseLiquidLens): the layer is not a
+        // frosted patch but a LENS - the copy is not blurred but refracted at its rim by
+        // Effects/LiquidGlass.fx. Used inside the sliding selection pills, which then sit above
+        // the labels they select so the labels are what the lens bends.
+        Lens
     }
 
     // A rounded patch of live, blurred copy of another element ("frosted glass over app
@@ -42,7 +48,7 @@ namespace ArbeitszeitBericht.Views
 
         public static readonly DependencyProperty CornerRadiusProperty =
             DependencyProperty.Register(nameof(CornerRadius), typeof(CornerRadius), typeof(LiveBlurLayer),
-                new PropertyMetadata(new CornerRadius(0), (d, e) => ((LiveBlurLayer)d).UpdateClip()));
+                new PropertyMetadata(new CornerRadius(0), (d, e) => { ((LiveBlurLayer)d).UpdateClip(); ((LiveBlurLayer)d).UpdateLens(); }));
 
         public static readonly DependencyProperty BlurRadiusProperty =
             DependencyProperty.Register(nameof(BlurRadius), typeof(double), typeof(LiveBlurLayer),
@@ -55,6 +61,16 @@ namespace ArbeitszeitBericht.Views
         public static readonly DependencyProperty BaseFillProperty =
             DependencyProperty.Register(nameof(BaseFill), typeof(Brush), typeof(LiveBlurLayer),
                 new PropertyMetadata(null, (d, e) => ((LiveBlurLayer)d)._surface.BaseFill = (Brush?)e.NewValue));
+
+        // Lens gate only: width of the refracting band along the edge, and how far (px) the copy
+        // is pulled at the very rim.
+        public static readonly DependencyProperty LensBezelProperty =
+            DependencyProperty.Register(nameof(LensBezel), typeof(double), typeof(LiveBlurLayer),
+                new PropertyMetadata(10.0, (d, e) => ((LiveBlurLayer)d).UpdateLens()));
+
+        public static readonly DependencyProperty LensRefractionProperty =
+            DependencyProperty.Register(nameof(LensRefraction), typeof(double), typeof(LiveBlurLayer),
+                new PropertyMetadata(8.0, (d, e) => ((LiveBlurLayer)d).UpdateLens()));
 
         public static readonly DependencyProperty GateProperty =
             DependencyProperty.Register(nameof(Gate), typeof(LiveBlurGate), typeof(LiveBlurLayer),
@@ -83,6 +99,18 @@ namespace ArbeitszeitBericht.Views
         {
             get => (double)GetValue(BlurRadiusProperty);
             set => SetValue(BlurRadiusProperty, value);
+        }
+
+        public double LensBezel
+        {
+            get => (double)GetValue(LensBezelProperty);
+            set => SetValue(LensBezelProperty, value);
+        }
+
+        public double LensRefraction
+        {
+            get => (double)GetValue(LensRefractionProperty);
+            set => SetValue(LensRefractionProperty, value);
         }
 
         public Brush? BaseFill
@@ -143,7 +171,8 @@ namespace ArbeitszeitBericht.Views
         private void OnStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => Refresh();
 
 
-        private double Bleed => Math.Max(0, BlurRadius);
+        // A lens covers exactly its own bounds; a blur needs real content beyond the edge to sample.
+        private double Bleed => Gate == LiveBlurGate.Lens ? 0 : Math.Max(0, BlurRadius);
 
         private bool ComputeWanted()
         {
@@ -151,7 +180,13 @@ namespace ArbeitszeitBericht.Views
 
             var state = PerformanceState.Instance;
             if (state.IsResizing) return false;
-            if (!(Gate == LiveBlurGate.OverlayBars ? state.UseOverlayBars : state.UseGlassLive)) return false;
+            bool gateOn = Gate switch
+            {
+                LiveBlurGate.OverlayBars => state.UseOverlayBars,
+                LiveBlurGate.Lens => state.UseLiquidLens,
+                _ => state.UseGlassLive
+            };
+            if (!gateOn) return false;
 
             if (Source.IsAncestorOf(this))
             {
@@ -170,12 +205,20 @@ namespace ArbeitszeitBericht.Views
             if (_wanted)
             {
                 _brush.Visual = Source;
-                _surface.Effect = new BlurEffect
+                if (Gate == LiveBlurGate.Lens)
                 {
-                    Radius = BlurRadius,
-                    KernelType = KernelType.Gaussian,
-                    RenderingBias = RenderingBias.Performance
-                };
+                    _surface.Effect = new LiquidGlassEffect();
+                    UpdateLens();
+                }
+                else
+                {
+                    _surface.Effect = new BlurEffect
+                    {
+                        Radius = BlurRadius,
+                        KernelType = KernelType.Gaussian,
+                        RenderingBias = RenderingBias.Performance
+                    };
+                }
                 _surface.Bleed = Bleed;
                 _lastViewbox = Rect.Empty;
                 UpdateViewbox();
@@ -232,9 +275,23 @@ namespace ArbeitszeitBericht.Views
             _brush.Viewbox = r;
         }
 
+        // Keeps the shader's idea of the patch (size, corner radius, lens strength) in step with the layer.
+        private void UpdateLens()
+        {
+            if (_surface.Effect is not LiquidGlassEffect lens || ActualWidth <= 0 || ActualHeight <= 0) return;
+            lens.Size = new Point(ActualWidth, ActualHeight);
+            double shortSide = Math.Min(ActualWidth, ActualHeight);
+            lens.CornerRadius = Math.Min(CornerRadius.TopLeft, shortSide / 2);
+            // The lens has to stay in proportion to the patch: the same strength that suits a 34 px
+            // nav pill smears the letters of a 26 px preset pill.
+            lens.BezelWidth = Math.Min(LensBezel, shortSide * 0.3);
+            lens.Refraction = Math.Min(LensRefraction, shortSide * 0.13);
+        }
+
         protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
         {
             base.OnRenderSizeChanged(sizeInfo);
+            UpdateLens();
             UpdateClip();
             UpdateViewbox();
         }

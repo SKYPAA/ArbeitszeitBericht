@@ -38,9 +38,9 @@
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="ToolTip" Value="Klicken, um die Dauer zu kopieren"/>
-            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ButtonFaceBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GlassRimBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -82,9 +82,9 @@
         </Style>
 
         <Style x:Key="InsertEntryButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ButtonFaceBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GlassRimBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Template">
@@ -93,6 +93,9 @@
                         <Border x:Name="border" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="11"
+                                helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}"
+                                helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}"
                                 Effect="{DynamicResource InputShadowEffect}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>

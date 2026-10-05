@@ -436,6 +436,9 @@ namespace ArbeitszeitBericht
                 PerformanceState.Instance.UseGlassControls = _lastGlassActive;
                 PerformanceState.Instance.UseGlassPress = _lastGlassActive && AnimationLevel > 0;
                 PerformanceState.Instance.UseLiquidMotion = _lastGlassActive && AnimationLevel >= MaxAnimationLevel;
+                PerformanceState.Instance.UseLiquidLens = _lastGlassActive
+                    && GlassLevel >= Helpers.PerformanceStages.GlassLensStage
+                    && Effects.LiquidGlassEffect.IsSupported;
                 string layoutXamlPath = floating
                     ? "pack://application:,,,/Themes/Layout/Floating.xaml"
                     : "pack://application:,,,/Themes/Layout/Classic.xaml";

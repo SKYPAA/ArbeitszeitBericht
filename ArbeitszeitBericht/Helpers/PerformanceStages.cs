@@ -87,22 +87,28 @@ namespace ArbeitszeitBericht.Helpers
 
         // "Glas-Effekte" slider stages (only meaningful with the Liquid Glass material).
         //
-        // Stage 1 is the first stage with live blur - everything that costs graphics power
-        // beyond what Windows does for free lives at or above GlassLiveStage (see
-        // App.ApplyTheme, which derives PerformanceState.UseGlassLive from it). The planned
-        // refraction shader becomes a THIRD stage: add it to this list (and insert it above
-        // "Voll"'s wording) when it exists - nothing else needs to change.
+        // Stage 1 is the first stage with live blur and stage 2 adds the refraction shader -
+        // everything that costs graphics power beyond what Windows does for free lives at or
+        // above these (see App.ApplyTheme, which derives PerformanceState.UseGlassLive and
+        // UseLiquidLens from them). To add a stage, add one more entry to the list.
         public const int GlassLiveStage = 1;
+        public const int GlassLensStage = 2;
 
         public static readonly IReadOnlyList<PerformanceStage> Glass = new[]
         {
             new PerformanceStage(0, "Aus", OffColor,
                 new PerformanceStageEffect("Tönung, Glanzkante und der Windows-Hintergrund bleiben aktiv. Die Unschärfe hinter dem Fenster übernimmt Windows selbst und kostet praktisch nichts.", true),
-                new PerformanceStageEffect("Keine Live-Unschärfe: Kopf- und Fußleisten bleiben in ihrer eigenen Zeile und überdecken keinen Inhalt.", false)),
-            new PerformanceStage(1, "Voll", FullColor,
+                new PerformanceStageEffect("Keine Live-Unschärfe: Kopf- und Fußleisten bleiben in ihrer eigenen Zeile und überdecken keinen Inhalt.", false),
+                new PerformanceStageEffect("Keine Lichtbrechung an den Auswahl-Markierungen.", false)),
+            new PerformanceStage(1, "Reduziert", ReducedColor,
                 new PerformanceStageEffect("Im Layout Schwebend liegen Kopf- und Fußleisten über dem Inhalt und zeigen ihn live weichgezeichnet, z. B. beim Scrollen in Abwesenheiten oder Soll-Zeiten.", true),
                 new PerformanceStageEffect("Benachrichtigungen (Toasts) zeigen den Inhalt dahinter weichgezeichnet.", true),
+                new PerformanceStageEffect("Keine Lichtbrechung an den Auswahl-Markierungen.", false),
                 new PerformanceStageEffect("Kostet etwas Grafikleistung. Während Sie die Fenstergröße ändern, pausiert die Live-Unschärfe.", false)),
+            new PerformanceStage(2, "Voll", FullColor,
+                new PerformanceStageEffect("Wie „Reduziert“: Live-Unschärfe hinter Kopf-/Fußleisten und Benachrichtigungen.", true),
+                new PerformanceStageEffect("Die Auswahl-Markierungen (Seitenleiste, Zeitraum, Reiter) wirken wie eine Glaslinse: der Inhalt darunter wird am Rand gebrochen und vergrößert, mit feinem Farbsaum und Lichtkante. Setzt eine Grafikkarte voraus (nicht bei Remotedesktop).", true),
+                new PerformanceStageEffect("Kostet am meisten Grafikleistung, solange sich eine Markierung bewegt.", false)),
         };
 
         // The highest valid Value for a stage list - i.e. what the owning slider's Maximum

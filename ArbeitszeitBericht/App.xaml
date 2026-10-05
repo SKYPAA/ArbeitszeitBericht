@@ -39,6 +39,8 @@
                                     BorderBrush="Transparent" 
                                     BorderThickness="1" 
                                     CornerRadius="4" 
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                    helpers:SoftCorners.FitSquare="{DynamicResource GlassCircleCells}"
                                     Margin="1">
                                 <Grid>
                                     <ContentPresenter x:Name="NormalText"
@@ -46,8 +48,8 @@
                                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                       Margin="2"/>
                                     
-                                    <Border x:Name="SelectedBorder" BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="2" CornerRadius="4" Visibility="Collapsed"/>
-                                    <Border x:Name="HoverOverlay" Background="{DynamicResource CalendarDayHoverBrush}" CornerRadius="4" Visibility="Collapsed"/>
+                                    <Border x:Name="SelectedBorder" BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="2" CornerRadius="4" helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" Visibility="Collapsed"/>
+                                    <Border x:Name="HoverOverlay" Background="{DynamicResource CalendarDayHoverBrush}" CornerRadius="4" helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" Visibility="Collapsed"/>
                                 </Grid>
                             </Border>
                             <ControlTemplate.Triggers>
@@ -87,7 +89,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="btnBorder" Background="Transparent" CornerRadius="4" Padding="4">
+                            <Border x:Name="btnBorder" Background="{DynamicResource CalendarNavFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="{DynamicResource GlassRimThickness}" CornerRadius="4" helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" Padding="4">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <ControlTemplate.Triggers>
@@ -112,7 +114,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="btnBorder" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <Border x:Name="btnBorder" Background="Transparent" CornerRadius="4" helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" Padding="{TemplateBinding Padding}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <ControlTemplate.Triggers>
@@ -143,6 +145,7 @@
                                     BorderBrush="Transparent"
                                     BorderThickness="1"
                                     CornerRadius="4" 
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}"
                                     Padding="4">
                                 <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" 
                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -173,7 +176,7 @@
             <Style x:Key="CalendarItemStyle" TargetType="{x:Type CalendarItem}">
                 <Setter Property="Background" Value="{DynamicResource PopupBackgroundBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource GlassRimBrush}"/>
                 <Setter Property="MinWidth" Value="180"/>
                 <Setter Property="Template">
                     <Setter.Value>
@@ -262,7 +265,8 @@
                                         BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="{TemplateBinding BorderThickness}"
                                         CornerRadius="6"
-                                        Padding="4">
+                                        helpers:SoftCorners.GlassMax="{DynamicResource GlassPopupRadius}"
+                                        Padding="{DynamicResource CalendarPadding}">
                                     <Grid>
                                         <Grid.Resources>
                                             <SolidColorBrush x:Key="HeaderBrush" Color="Transparent" />
@@ -579,6 +583,24 @@
             <Style x:Key="FooterBlurLayer" TargetType="views:LiveBlurLayer">
                 <Setter Property="Margin" Value="{DynamicResource FooterBarMargin}"/>
                 <Setter Property="CornerRadius" Value="{DynamicResource IslandCornerRadius}"/>
+            </Style>
+
+            <!-- Sliding selection pills as liquid lenses ("Glas-Effekte" top stage, PerformanceState.
+                 UseLiquidLens). The pill carries a LiveBlurLayer in its Lens gate (PillLensLayer) that
+                 mirrors the sibling holding the labels; LensPillStyle then lifts the pill ABOVE those
+                 labels, so what the lens refracts is the label beneath it. Otherwise the pill stays
+                 behind the labels as before. -->
+            <Style x:Key="LensPillStyle" TargetType="Border">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseLiquidLens}" Value="True">
+                        <Setter Property="Panel.ZIndex" Value="10"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="PillLensLayer" TargetType="views:LiveBlurLayer">
+                <Setter Property="Gate" Value="Lens"/>
+                <Setter Property="TrackEveryFrame" Value="True"/>
+                <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource AncestorType=Border}}"/>
             </Style>
 
             <Style x:Key="CardBorderStyle" TargetType="Border">
@@ -1239,7 +1261,7 @@
                                          <Calendar x:Name="PART_Calendar"
                                                    Style="{TemplateBinding CalendarStyle}"
                                                    BorderThickness="1"
-                                                   BorderBrush="{DynamicResource BorderBrush}"
+                                                   BorderBrush="{DynamicResource GlassRimBrush}"
                                                    Background="{DynamicResource PopupBackgroundBrush}"/>
                                     </Popup>
                                 </Grid>
@@ -1416,9 +1438,9 @@
                  Project Management search-clear button) can share the exact same look
                  instead of re-implementing it. -->
             <Style x:Key="DeleteEntryButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource ButtonFaceBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
-                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource GlassRimBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="Focusable" Value="False"/>
                 <Setter Property="Template">
@@ -1427,6 +1449,9 @@
                             <Border x:Name="border" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="11"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                    helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}"
+                                    helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}"
                                     CacheMode="BitmapCache"
                                     Effect="{DynamicResource InputShadowEffect}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>

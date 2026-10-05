@@ -626,9 +626,16 @@ namespace ArbeitszeitBericht.Views
             // The "Glas-Effekte" slider (Leistung tab) only does something with Liquid Glass.
             PanelGlassLevel.IsEnabled = glassSelected;
             PanelGlassLevel.Opacity = glassSelected ? 1.0 : 0.5;
-            TextGlassLevelDescription.Text = glassSelected
-                ? "Live-Weichzeichnung von Inhalten hinter Leisten und Benachrichtigungen."
-                : "Live-Weichzeichnung von Inhalten hinter Leisten und Benachrichtigungen. Nur mit dem Material Liquid Glass wirksam (Einstellungen > Erscheinungsbild).";
+            string glassLevelText = "Live-Weichzeichnung hinter Leisten und Benachrichtigungen, auf der Stufe \"Voll\" zusätzlich Lichtbrechung an den Auswahl-Markierungen.";
+            if (!glassSelected)
+            {
+                glassLevelText += " Nur mit dem Material Liquid Glass wirksam (Einstellungen > Erscheinungsbild).";
+            }
+            else if (!Effects.LiquidGlassEffect.IsSupported)
+            {
+                glassLevelText += " Die Lichtbrechung ist auf diesem Rechner nicht verfügbar (sie braucht Grafikbeschleunigung, z. B. nicht bei Remotedesktop).";
+            }
+            TextGlassLevelDescription.Text = glassLevelText;
             PanelGlassOpacity.Visibility = glassSelected ? Visibility.Visible : Visibility.Collapsed;
 
             // The slider shows the opacity that is actually used, and its range starts at the

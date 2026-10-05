@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace ArbeitszeitBericht.Helpers
 {
@@ -36,6 +37,70 @@ namespace ArbeitszeitBericht.Helpers
             DependencyProperty.RegisterAttached("OriginalLocal", typeof(object), typeof(SoftCorners));
         private static readonly DependencyProperty LastAppliedProperty =
             DependencyProperty.RegisterAttached("LastApplied", typeof(object), typeof(SoftCorners));
+
+        // Glass only (token false in Solid): makes a template root square - the largest centred square
+        // that fits into the control it belongs to - so that a capsule radius on it is a true circle
+        // instead of an oval (calendar day cells stretch to their grid cell, which is wider than tall).
+        public static readonly DependencyProperty FitSquareProperty =
+            DependencyProperty.RegisterAttached("FitSquare", typeof(bool), typeof(SoftCorners),
+                new PropertyMetadata(false, OnFitSquareChanged));
+
+        public static bool GetFitSquare(DependencyObject d) => (bool)d.GetValue(FitSquareProperty);
+        public static void SetFitSquare(DependencyObject d, bool value) => d.SetValue(FitSquareProperty, value);
+
+        private static void OnFitSquareChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            if (d is not FrameworkElement fe) return;
+
+            fe.Loaded -= OnFitLoaded;
+            if ((bool)e.NewValue)
+            {
+                fe.Loaded += OnFitLoaded;
+                if (fe.IsLoaded) HookFit(fe);
+            }
+            else
+            {
+                if (FitHost(fe) is FrameworkElement host) host.SizeChanged -= OnHostSizeChanged;
+                fe.ClearValue(FrameworkElement.WidthProperty);
+                fe.ClearValue(FrameworkElement.HeightProperty);
+                fe.ClearValue(FrameworkElement.HorizontalAlignmentProperty);
+                fe.ClearValue(FrameworkElement.VerticalAlignmentProperty);
+            }
+        }
+
+        private static FrameworkElement? FitHost(FrameworkElement fe) =>
+            fe.TemplatedParent as FrameworkElement ?? fe.Parent as FrameworkElement;
+
+        private static void OnFitLoaded(object sender, RoutedEventArgs e) => HookFit((FrameworkElement)sender);
+
+        private static void HookFit(FrameworkElement fe)
+        {
+            if (FitHost(fe) is not FrameworkElement host) return;
+            host.SizeChanged -= OnHostSizeChanged;
+            host.SizeChanged += OnHostSizeChanged;
+            Fit(fe, host);
+        }
+
+        // The host raises SizeChanged; find the element(s) that asked to fit it via the tree below.
+        private static void OnHostSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            var host = (FrameworkElement)sender;
+            if (VisualTreeHelper.GetChildrenCount(host) > 0 && VisualTreeHelper.GetChild(host, 0) is FrameworkElement root && GetFitSquare(root))
+            {
+                Fit(root, host);
+            }
+        }
+
+        private static void Fit(FrameworkElement fe, FrameworkElement host)
+        {
+            Thickness m = fe.Margin;
+            double side = Math.Min(host.ActualWidth - m.Left - m.Right, host.ActualHeight - m.Top - m.Bottom);
+            if (side <= 0) return;
+            fe.HorizontalAlignment = HorizontalAlignment.Center;
+            fe.VerticalAlignment = VerticalAlignment.Center;
+            if (fe.Width != side) fe.Width = side;
+            if (fe.Height != side) fe.Height = side;
+        }
 
         public static double GetGlassMax(DependencyObject d) => (double)d.GetValue(GlassMaxProperty);
         public static void SetGlassMax(DependencyObject d, double value) => d.SetValue(GlassMaxProperty, value);

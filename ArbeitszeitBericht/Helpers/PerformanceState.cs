@@ -129,6 +129,21 @@ namespace ArbeitszeitBericht.Helpers
             }
         }
 
+        // UseGlassControls AND the "Glas-Effekte" slider at its top stage AND a GPU that can run the
+        // ps_3_0 shader: the selection pills show the content under them refracted like a lens
+        // (Effects/LiquidGlass.fx, Views/LiveBlurLayer's Lens gate). Set by App.ApplyTheme.
+        private bool _useLiquidLens;
+        public bool UseLiquidLens
+        {
+            get => _useLiquidLens;
+            set
+            {
+                if (_useLiquidLens == value) return;
+                _useLiquidLens = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UseLiquidLens)));
+            }
+        }
+
         // True while the user drags the window frame (WM_ENTERSIZEMOVE .. WM_EXITSIZEMOVE).
         // Live blur re-renders its source on every layout pass, which a resize triggers dozens
         // of times per second, so LiveBlurLayer steps aside for the duration of the drag.

@@ -350,7 +350,7 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 | 3 | **Floating layout** (done) | Layout toggle, geometry dictionaries, shared header/footer styles, islands (sidebar, bars, log), transparent title bar, both materials | L |
 | 4 | **Live blur + Glas-Effekte slider** (done) | `PerformanceStages.Glass`, live `VisualBrush` blur, position tracker, resize pause; **plus** the `BackdropHost`/`ChromeLayer` split and converting the header/footer bars to overlays that blur the content beneath them (moved here from Phase 3, see 5.3) | M |
 | 5 | **Control restyle** (done) | §10.1 incl. morphing pills and press squish | L |
-| 6 | **Liquid shader** | `.fx`, compile script, `LiquidGlassEffect`, capability fallback, lens pills/thumbs | M |
+| 6 | **Liquid shader** (done) | `.fx`, compile script, `LiquidGlassEffect`, capability fallback, lens pills/thumbs | M |
 | 7 | **View pass + hardening** | §10.2, converter audit, accessibility rules, DPI/multi-monitor, RDP, perf measurement, AGENTS.md rewrite of the chrome section, version `1.9.0.0` verified | L |
 
 ### Phase 2 results (2026-10-02)
@@ -425,6 +425,23 @@ Each phase builds, runs and is committed separately. Solid + Classic must look l
 **Test setup change:** a Visual Studio instance (or the user's own copy) may run from `bin\Debug`, which locks its exe and shares `obj\`. Test builds therefore go to a scratch output folder with a synthetic database (`AZB_DB`, new debug override) and the helper scripts only ever address the PID of the instance they launched; no real data is opened.
 
 **Not verified / known limits:** of the themes only Dark, Light, Nord, Midnight and Amethyst were looked at in Glass after the restyle (dashboard and Abwesenheiten; Emerald, Sunset and Crimson were not, they use the same token path); the press squish scales a `BitmapCache`d bitmap, so text is briefly soft while a Primary/Secondary button is held; no check at other DPI scales or on a second monitor (Phase 7).
+
+### Phase 6 results (2026-10-05)
+
+**Done:** `Effects/LiquidGlass.fx` (ps_3_0 lens: signed distance to the rounded rectangle, edge normal from its gradient, the content sampled from further in inside a bezel so the rim magnifies and bends while the centre stays untouched, a slight per-channel displacement, a specular rim light), `tools/CompileShaders.ps1` (P/Invokes `D3DCompile` from the `d3dcompiler_47.dll` that ships with Windows, no SDK; the compiled `LiquidGlass.ps` is committed and built in as a `Resource`), `Effects/LiquidGlassEffect` (WPF `ShaderEffect`, `IsSupported`), the third "Glas-Effekte" stage (Aus / Reduziert / Voll, `PerformanceStages.GlassLensStage = 2`), `PerformanceState.UseLiquidLens` (Glass AND stage Voll AND `LiquidGlassEffect.IsSupported`, derived in `App.ApplyTheme`), a `Lens` gate on `Views/LiveBlurLayer`, and the lens in the sliding pills (nav, presets, Absence palette, Settings tabs) and in the Settings nav button's selection border. Settings shows a hint where the shader cannot run.
+
+**How the lens gets something to refract:** a ShaderEffect only sees the element it sits on, and a pill is empty. So the pill carries a `LiveBlurLayer` in its Lens gate (a `VisualBrush` mirror of the sibling that holds the labels, tracked every frame while the pill moves) and `LensPillStyle` lifts the pill above the labels while the lens is on; the lens then bends the label that lies beneath it. Below the top stage the pill stays behind the labels exactly as in Phase 5.
+
+**Decisions / findings:**
+- The effect strength is proportional to the patch (`bezel <= 30 %`, `refraction <= 13 %` of the short side): the strength that suits a 34 px nav pill smeared the letters of the 26 px preset pill (coloured streaks, a bent descender). Chromatic fringe default 0.06.
+- WPF renders `RenderTargetBitmap` in software, which silently skips ps_3_0 effects, so the shader cannot be checked off-screen; it was verified in the real window (a CPU port of the shader on a mock pill was used to choose the starting strength while the screen was locked).
+- Not lensed: the overlay header/footer bars, the toast and the slider thumb (nothing sharp lies under them that would refract usefully; the bars and toast keep the live blur from Phase 4).
+
+**Verification:** nav pill, preset pill, Settings tab pill and the Settings nav button looked at in Glass Dark/Floating (lit rim, refracted icon at the rounded end); a 16-frame burst while the nav pill travels (droplet stretch plus refracted labels, settles correctly); stage Reduziert shows the flat Phase 5 pill; Solid Classic dashboard, Abwesenheiten and Einstellungen pixel-identical to the Phase 5 build. Debug build 0 errors.
+
+**Found in review right after (all fixed):** the lens layer used a capsule radius while the Abwesenheiten tiles have 14, so lens and pill did not match - the layer now binds to its pill's own `CornerRadius`. Controls that had been missed because they use their own templates or token-less brushes: the editor's duration badge and the + / x buttons, the dashboard toolbar buttons (period arrows, Heute, database chip, refresh; new `ToolbarFaceBrush`, Solid = window color), and the calendar popup of the DatePickers (circular day cells, round glass navigation buttons via `CalendarNavFaceBrush` / `GlassRimThickness`, rim, rounder and roomier container via `CalendarPadding`). Solid re-compared (dashboard, Abwesenheiten, editor): unchanged.
+
+**Not verified:** the unsupported-GPU path (no way to force software rendering here; `IsSupported` is the guard), other themes with the lens, other DPI scales.
 
 ### Verification checklist (each phase, `dotnet build` / `dotnet run` on this machine)
 

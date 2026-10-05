@@ -17,6 +17,8 @@
 	  <Content Include="Resources\AppIcon.ico" />
 	  <Resource Include="Resources\grab.cur" />
 	  <Resource Include="Resources\grabbing.cur" />
+	  <!-- compiled by tools\CompileShaders.ps1 from Effects\LiquidGlass.fx -->
+	  <Resource Include="Effects\LiquidGlass.ps" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -72,11 +72,12 @@
                         CornerRadius="8" 
                         Background="{DynamicResource ControlHoverBrush}"
                         BorderBrush="{DynamicResource PrimaryBrush}"
-                        BorderThickness="1.5"
+                        BorderThickness="1.5" Style="{StaticResource LensPillStyle}"
                         IsHitTestVisible="False">
                     <Border.RenderTransform>
                         <TranslateTransform x:Name="IndicatorTransform" X="0" Y="0"/>
                     </Border.RenderTransform>
+<local:LiveBlurLayer Style="{StaticResource PillLensLayer}" Source="{Binding ElementName=PanelSettingsTabs}"/>
                 </Border>
 
                 <!-- Category RadioButtons Container -->

@@ -213,6 +213,11 @@ namespace ArbeitszeitBericht.Helpers
             {
                 dict["FieldBackgroundBrush"] = Frozen(control);
                 dict["ButtonFaceBrush"] = Frozen(control);
+                dict["ToolbarFaceBrush"] = Frozen(window);       // the dashboard toolbar buttons sit in the window color
+                dict["CalendarNavFaceBrush"] = Frozen(Colors.Transparent);
+                dict["GlassRimThickness"] = new Thickness(0);
+                dict["CalendarPadding"] = new Thickness(4);
+                dict["GlassCircleCells"] = false;
                 dict["GridHeaderBrush"] = Frozen(control);
                 dict["SelectedPillBrush"] = Frozen(primary);
                 dict["SelectedPillRimBrush"] = Frozen(primary);      // only visible where a border exists (check box / radio button): Solid keeps the accent border
@@ -246,6 +251,14 @@ namespace ArbeitszeitBericht.Helpers
                     new GradientStop(WithAlpha(control, surfaceAlpha), 1)
                 },
                 new Point(0, 0), new Point(0, 1)));
+            // Same glossy face for the dashboard toolbar buttons (Solid: window color) and for the
+            // calendar's round navigation buttons (Solid: invisible until hovered); GlassRimThickness
+            // is the width of the rim those draw in Glass.
+            dict["ToolbarFaceBrush"] = dict["ButtonFaceBrush"];
+            dict["CalendarNavFaceBrush"] = dict["ButtonFaceBrush"];
+            dict["GlassRimThickness"] = new Thickness(1);
+            dict["CalendarPadding"] = new Thickness(10);      // roomier calendar popup
+            dict["GlassCircleCells"] = true;                  // calendar day cells: perfect circles, not ovals
             dict["SelectedPillBrush"] = Frozen(Vertical(
                 WithAlpha(Lerp(primary, Colors.White, 0.18), 0.96), WithAlpha(primary, 0.92)));
             dict["SelectedPillRimBrush"] = Frozen(Diagonal(
