@@ -33,7 +33,10 @@
             <StackPanel Margin="2,2,2,10">
 
                 <!-- Section 1: Project Distribution -->
-                <Border Margin="6,6,6,15" Style="{StaticResource CardBorderShadowStyle}">
+                <!-- CacheMode: the card holds a lens effect, several blurred glow plates, opacity masks and the card
+                     shadow; without a cache WPF re-renders all of that on every scroll step (visible lag
+                     when the stacked bar scrolls into view). Cached, scrolling only moves a bitmap. -->
+                <Border Margin="6,6,6,15" Style="{StaticResource CardBorderShadowStyle}" CacheMode="BitmapCache">
                     <Grid Margin="10">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -150,7 +153,7 @@
                 </Border>
 
                 <!-- Section 2: Daily Working Hours vs Target Line -->
-                <Border x:Name="GroupDailyChart" Margin="6,6,6,0" Style="{StaticResource CardBorderShadowStyle}">
+                <Border x:Name="GroupDailyChart" Margin="6,6,6,0" Style="{StaticResource CardBorderShadowStyle}" CacheMode="BitmapCache">
 
                     <StackPanel Margin="10">
                         <TextBlock Text="Tagesarbeitszeiten vs. Soll-Zeit" FontSize="14" FontWeight="SemiBold"/>
