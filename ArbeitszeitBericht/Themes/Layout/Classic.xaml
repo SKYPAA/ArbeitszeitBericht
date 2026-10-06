@@ -43,10 +43,10 @@
     <Thickness x:Key="FooterBarMargin">0</Thickness>
     <Thickness x:Key="LogMargin">0</Thickness>
 
-    <!-- Dashboard top block (toolbar + stat cards + tab strip) as ONE docked bar: where each part sits inside it -->
-    <Thickness x:Key="DashboardToolbarMargin">0</Thickness>
+    <!-- Dashboard: Klassisch keeps the toolbar as the docked bar and the stat cards and the tab strip separate below it
+         (no shared island, see MainWindow.ApplyDashboardTopLayout): their margins in the content area -->
     <Thickness x:Key="DashboardStatsMargin">15,15,15,0</Thickness>
-    <Thickness x:Key="DashboardStripMargin">15,0,15,15</Thickness>
+    <Thickness x:Key="DashboardStripMargin">15,0,15,10</Thickness>
 
     <!-- Title bar: its own strip with a hairline underneath -->
     <Thickness x:Key="TitleBarBorderThickness">0,0,0,1</Thickness>

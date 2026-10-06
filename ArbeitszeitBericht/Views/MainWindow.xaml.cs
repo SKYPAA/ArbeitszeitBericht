@@ -189,7 +189,8 @@ namespace ArbeitszeitBericht.Views
       // up the new animate/instant choice for the NEXT collapse/expand. MainWindow exists
       // once for the whole app, so this is what makes the setting apply regardless of which
       // tab/view is currently showing.
-      App.PerformanceSettingsChanged += (s, e) => Dispatcher.Invoke(() => AnimateSidebarWidth(IsSidebarCollapsed));
+      App.PerformanceSettingsChanged += (s, e) => Dispatcher.Invoke(() => { AnimateSidebarWidth(IsSidebarCollapsed); ApplyDashboardTopLayout(); });
+      ApplyDashboardTopLayout();
     }
 
     #region Native window hook (work-area clamping, min size, resize suspend)
@@ -1757,13 +1758,13 @@ namespace ArbeitszeitBericht.Views
     {
       if (e.OriginalSource != TabsDashboardOverviews) return;
       Helpers.OverlayBars.SetEnabled(DashboardContentHost, TabsDashboardOverviews.SelectedIndex == 1);
-      if (TabsDashboardOverviews.SelectedIndex == 1 && IsLoaded) ShowAnalyticsSwitchSpinner();
+      if (IsLoaded) ShowTabSwitchSpinner();
     }
 
-    // Showing the Visuell page freezes the window for a moment (layout of the cards plus the graphics card drawing
+    // Switching the dashboard page (Listen or Visuell) freezes the window for a moment (layout of the cards plus the graphics card drawing
     // blur, lens, glow and shadows). Doing it right inside the click means the spinner never gets drawn before the
     // freeze, so the page is first kept hidden, the spinner is rendered, and only then is the page revealed.
-    private DispatcherTimer? _analyticsSpinnerTimer;
+    private DispatcherTimer? _tabSwitchSpinnerTimer;
 
     // The freeze starts inside the click itself, before any selection handler could draw anything. The mouse
     // button going DOWN comes earlier than the click (the release), so the spinner is shown and rendered then.
@@ -1771,24 +1772,24 @@ namespace ArbeitszeitBericht.Views
     {
       DependencyObject? d = e.OriginalSource as DependencyObject;
       while (d != null && d is not TabItem) d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
-      if (d is not TabItem item || item.IsSelected || !Equals(item.Header, "Visuell")) return;
+      if (d is not TabItem item || item.IsSelected) return;
       if (OverviewLoadingOverlay == null || DashboardStatsHost.Visibility != Visibility.Visible) return;
 
       OverviewLoadingOverlay.Visibility = Visibility.Visible;
       Dispatcher.Invoke(DispatcherPriority.Render, new Action(() => { }));
 
       // Safety net: if the click never turns into a selection (mouse moved away), do not leave the spinner up.
-      _analyticsSpinnerTimer?.Stop();
-      _analyticsSpinnerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-      _analyticsSpinnerTimer.Tick += (s, a) =>
+      _tabSwitchSpinnerTimer?.Stop();
+      _tabSwitchSpinnerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+      _tabSwitchSpinnerTimer.Tick += (s, a) =>
       {
-        _analyticsSpinnerTimer?.Stop();
+        _tabSwitchSpinnerTimer?.Stop();
         OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
       };
-      _analyticsSpinnerTimer.Start();
+      _tabSwitchSpinnerTimer.Start();
     }
 
-    private void ShowAnalyticsSwitchSpinner()
+    private void ShowTabSwitchSpinner()
     {
       if (OverviewLoadingOverlay == null || DashboardStatsHost.Visibility != Visibility.Visible) return;
 
@@ -1800,14 +1801,14 @@ namespace ArbeitszeitBericht.Views
       {
         if (DashboardStatsHost.Visibility == Visibility.Visible) DashboardContentHost.Visibility = Visibility.Visible;
 
-        _analyticsSpinnerTimer?.Stop();
-        _analyticsSpinnerTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        _analyticsSpinnerTimer.Tick += (s, e) =>
+        _tabSwitchSpinnerTimer?.Stop();
+        _tabSwitchSpinnerTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _tabSwitchSpinnerTimer.Tick += (s, e) =>
         {
-          _analyticsSpinnerTimer?.Stop();
+          _tabSwitchSpinnerTimer?.Stop();
           OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
         };
-        _analyticsSpinnerTimer.Start();
+        _tabSwitchSpinnerTimer.Start();
       }), DispatcherPriority.ContextIdle);
     }
 
@@ -1825,6 +1826,29 @@ namespace ArbeitszeitBericht.Views
     // The block is always ONE island (DashboardSlab carries it; the toolbar, stat cards and strip sit inside, see the
     // Dashboard* keys of the layout dictionaries), so the top looks the same on Listen and Visuell. Overlay on only adds
     // the live blur behind the slab and lets the Visuell page start under it.
+    // Schwebend: the toolbar, the stat cards and the strip share ONE island (DashboardSlab). Klassisch: as before, the
+    // toolbar is the docked bar and the stat cards and the strip sit separately below it. Re-applied when the layout
+    // changes (App.PerformanceSettingsChanged).
+    private void ApplyDashboardTopLayout()
+    {
+      bool floating = App.CurrentLayoutMode == AppLayoutMode.Floating;
+      DashboardSlab.Visibility = floating ? Visibility.Visible : Visibility.Collapsed;
+      if (floating)
+      {
+        DashboardToolbar.Background = Brushes.Transparent;
+        DashboardToolbar.BorderThickness = new Thickness(0);
+        DashboardToolbar.Effect = null;
+        DashboardToolbar.SetResourceReference(FrameworkElement.MarginProperty, "DashboardToolbarMargin");
+      }
+      else
+      {
+        DashboardToolbar.ClearValue(Border.BackgroundProperty);
+        DashboardToolbar.ClearValue(Border.BorderThicknessProperty);
+        DashboardToolbar.ClearValue(UIElement.EffectProperty);
+        DashboardToolbar.ClearValue(FrameworkElement.MarginProperty);
+      }
+    }
+
     private void ApplyDashboardOverlayLayout(bool on)
     {
       DashboardBlurLayer.Source = on ? DashboardMirrorSource : null;

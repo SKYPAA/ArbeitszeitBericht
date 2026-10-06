@@ -599,12 +599,11 @@
                              just three stacked elements as before. -->
                         <Grid x:Name="DashboardTopHost" Grid.Row="0">
                         <local:LiveBlurLayer x:Name="DashboardBlurLayer" Style="{StaticResource HeaderBlurLayer}"/>
-                        <Border x:Name="DashboardSlab" Style="{StaticResource ViewHeaderBar}" IsHitTestVisible="False"/>
+                        <Border x:Name="DashboardSlab" Style="{StaticResource ViewHeaderBar}" IsHitTestVisible="False" Visibility="Collapsed"/>
                         <StackPanel>
 
                         <!-- Modern Header Toolbar / Filters (Responsive WrapPanel) -->
-                        <Border x:Name="DashboardToolbar" Padding="15,10" Style="{StaticResource ViewHeaderBar}"
-                                Background="Transparent" BorderThickness="0" Effect="{x:Null}" Margin="{DynamicResource DashboardToolbarMargin}">
+                        <Border x:Name="DashboardToolbar" Padding="15,10" Style="{StaticResource ViewHeaderBar}">
                             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
 
                                 <!-- Group 1: Segmented Period Selector -->
@@ -738,7 +737,13 @@
                                     <Button x:Name="ButtonRefresh" Width="30" Height="30" Click="ButtonRefresh_Click" ToolTip="Daten neu laden" Cursor="Hand">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
-                                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource ToolbarFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}" helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}" helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="1" CornerRadius="6">
+                                                <Border
+                                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                                    x:Name="b" Background="{DynamicResource ToolbarFaceBrush}"
+                                                    BorderBrush="{DynamicResource GlassRimBrush}"
+                                                    helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}"
+                                                    helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}"
+                                                    BorderThickness="1" CornerRadius="6">
                                                     <Path Data="M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z"
                                                           Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="13" Height="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
@@ -852,34 +857,41 @@
                                 </StackPanel>
                             </local:GlassPanel>
 
-                            <!-- Loading overlay while a timeframe change/refresh recalculates data in the background -->
-                            <Grid x:Name="OverviewLoadingOverlay" Grid.RowSpan="2" Panel.ZIndex="11" Background="{DynamicResource GlassSurfaceStrongBrush}" Opacity="0.92" Visibility="Collapsed">
-                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Viewbox Width="36" Height="36" Margin="0,0,0,12">
-                                        <Canvas Width="48" Height="48">
-                                            <Canvas.RenderTransform>
-                                                <RotateTransform x:Name="OverviewSpinnerRotate" Angle="0" CenterX="24" CenterY="24"/>
-                                            </Canvas.RenderTransform>
-                                            <Canvas.Triggers>
-                                                <EventTrigger RoutedEvent="Canvas.Loaded">
-                                                    <BeginStoryboard>
-                                                        <Storyboard RepeatBehavior="Forever">
-                                                            <DoubleAnimation Storyboard.TargetName="OverviewSpinnerRotate"
+                            <!-- Loading overlay while a timeframe change/refresh recalculates data in the background: a light dim over
+                                 the page (the old content stays faintly visible) and a small glass card with the spinner. -->
+                            <Grid x:Name="OverviewLoadingOverlay" Grid.RowSpan="2" Panel.ZIndex="11" Visibility="Collapsed">
+                                <Border Background="{DynamicResource WindowBackgroundBrush}" Opacity="0.55"/>
+                                <local:GlassPanel HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20,14"
+                                                  CornerRadius="{DynamicResource PanelCornerRadius}"
+                                                  Tint="{DynamicResource GlassSurfaceStrongBrush}" BorderBrush="{DynamicResource GlassRimBrush}" Elevation="Raised">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <!-- Comet spinner: three arcs of fading opacity trail the bright head -->
+                                        <Viewbox Width="26" Height="26" Margin="0,0,14,0">
+                                            <Canvas Width="48" Height="48">
+                                                <Canvas.RenderTransform>
+                                                    <RotateTransform x:Name="OverviewSpinnerRotate" Angle="0" CenterX="24" CenterY="24"/>
+                                                </Canvas.RenderTransform>
+                                                <Canvas.Triggers>
+                                                    <EventTrigger RoutedEvent="Canvas.Loaded">
+                                                        <BeginStoryboard>
+                                                            <Storyboard RepeatBehavior="Forever">
+                                                                <DoubleAnimation Storyboard.TargetName="OverviewSpinnerRotate"
                                                                                  Storyboard.TargetProperty="Angle"
-                                                                                 From="0" To="360" Duration="0:0:1"/>
-                                                        </Storyboard>
-                                                    </BeginStoryboard>
-                                                </EventTrigger>
-                                            </Canvas.Triggers>
-                                            <Path Stroke="{DynamicResource BorderBrush}" StrokeThickness="4"
-                                                      Data="M 24,4 A 20,20 0 1 1 23.99,4"/>
-                                            <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                                      Data="M 24,4 A 20,20 0 0 1 44,24"/>
-                                        </Canvas>
-                                    </Viewbox>
-                                    <TextBlock Text="Daten werden geladen..." FontSize="13" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Center"/>
-                                </StackPanel>
+                                                                                 From="0" To="360" Duration="0:0:0.9"/>
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </EventTrigger>
+                                                </Canvas.Triggers>
+                                                <Ellipse Width="40" Height="40" Canvas.Left="4" Canvas.Top="4" Stroke="{DynamicResource BorderBrush}" StrokeThickness="4" Opacity="0.5"/>
+                                                <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" Opacity="0.2" Data="M 24,4 A 20,20 0 0 1 39.32,11.14"/>
+                                                <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" Opacity="0.55" Data="M 39.32,11.14 A 20,20 0 0 1 42.79,30.84"/>
+                                                <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" StrokeEndLineCap="Round" Data="M 42.79,30.84 A 20,20 0 0 1 27.47,43.7"/>
+                                            </Canvas>
+                                        </Viewbox>
+                                        <TextBlock Text="Daten werden geladen..." FontSize="13" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </local:GlassPanel>
                             </Grid>
 
                         </Grid>
