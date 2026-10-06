@@ -567,6 +567,9 @@ namespace ArbeitszeitBericht.Views
       LoggingService.InitializeLogger(AppendLogToTextBox);
       Log.Information("Anwendung gestartet.");
 
+      // The "Alle bis heute" start preset looks up the earliest entry in the selected database right when it is selected,
+      // so the path has to be in place before that (it used to be set later and the preset fell back to today).
+      TextBoxDataPath.Text = Properties.Settings.Default.FolderPath;
       ComboBoxPresets.ItemsSource = DatePreset.Presets;
       string startupPresetName = Properties.Settings.Default.DefaultTimeframePreset;
       var defaultPreset = DatePreset.Presets.FirstOrDefault(p => string.Equals(p.Name, startupPresetName, StringComparison.OrdinalIgnoreCase))
