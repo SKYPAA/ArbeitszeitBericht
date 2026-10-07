@@ -6,7 +6,7 @@
         xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
         mc:Ignorable="d"
         Title="Hinweis" Height="Auto" Width="440" SizeToContent="Height"
-        MinWidth="340" MaxWidth="600"
+        ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         WindowStyle="None"
         Background="Transparent"

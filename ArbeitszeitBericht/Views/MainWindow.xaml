@@ -675,7 +675,7 @@
 
                                     <TextBlock x:Name="TextPeriodTitle" Text="August 2026" Width="100" TextAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="2,0" TextTrimming="CharacterEllipsis"/>
 
-                                    <Button x:Name="ButtonNextPeriod" Width="30" Height="30" Margin="0,0,8,0" Click="ButtonNextPeriod_Click" ToolTip="Nächster Zeitraum" Cursor="Hand">
+                                    <Button x:Name="ButtonNextPeriod" Width="30" Height="30" Click="ButtonNextPeriod_Click" ToolTip="Nächster Zeitraum" Cursor="Hand">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
                                                 <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource ToolbarFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}" helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}" helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="1" CornerRadius="6">
@@ -689,22 +689,22 @@
                                             </ControlTemplate>
                                         </Button.Template>
                                     </Button>
-
-                                    <Button x:Name="ButtonTodayPeriod" Content="Heute" Padding="10,5" FontSize="11" FontWeight="SemiBold" Click="ButtonTodayPeriod_Click" ToolTip="Springt zum aktuellen Zeitraum" Cursor="Hand">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource ToolbarFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}" helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}" helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="1" CornerRadius="6" Padding="10,5">
-                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="b" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                    </Button>
                                 </StackPanel>
+
+                                <Button x:Name="ButtonTodayPeriod" Content="Heute" VerticalAlignment="Center" Margin="0,0,15,0" Height="30" Padding="10,5" FontSize="11" FontWeight="SemiBold" Click="ButtonTodayPeriod_Click" ToolTip="Springt zum aktuellen Zeitraum" Cursor="Hand">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource ToolbarFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}" helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}" helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="1" CornerRadius="6" Padding="10,5">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
 
                                 <!-- Group 3: Date Range Fine-Tuning, Database Chip & Refresh -->
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,4">
@@ -737,13 +737,7 @@
                                     <Button x:Name="ButtonRefresh" Width="30" Height="30" Click="ButtonRefresh_Click" ToolTip="Daten neu laden" Cursor="Hand">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
-                                                <Border
-                                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
-                                                    x:Name="b" Background="{DynamicResource ToolbarFaceBrush}"
-                                                    BorderBrush="{DynamicResource GlassRimBrush}"
-                                                    helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}"
-                                                    helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}"
-                                                    BorderThickness="1" CornerRadius="6">
+                                                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource ToolbarFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}" helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}" helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="1" CornerRadius="6">
                                                     <Path Data="M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z"
                                                           Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="13" Height="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
