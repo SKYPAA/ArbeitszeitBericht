@@ -141,16 +141,40 @@ right-click inside and outside a selection, month arrows, presets, save/remove a
 switch Listen -> Visuell after changing the timeframe while Listen was shown (chart must show the
 new period).
 
-## Step 5 - glass GPU passes (Glass + Schwebend + Glas-Effekte >= Reduziert)
+## Step 5 - glass GPU passes (done in 1.9.3.4, the parts without a visual change)
 
-- Scrolling stacks several full-area passes per frame: the `OverlayBars` OpacityMask (add
-  `RenderOptions.SetCachingHint(mask, CachingHint.Cache)` before `Freeze()`), each bar blur (radius 24
-  plus 24 px bleed - try 12-16), the bars' island shadows, card shadows without `BitmapCache`.
-- `LiveBlurLayer.ComputeWanted` ignores `IsVisible`: ~12 layers in collapsed views keep a global
-  `LayoutUpdated` hook. Include `IsVisible`, refresh on `IsVisibleChanged`.
-- Island shadows (sidebar, log) re-run on every hover/slide/log line: separate cached shadow plate.
-- Toast tracks every frame while visible (only needed while it slides); legend hover scale inside a
-  `BitmapCache` card re-rasterizes the whole card with all glow blurs per frame.
+- **Blur layers in hidden views are off:** `LiveBlurLayer` now also requires its host (visual
+  parent) to be visible and follows the host's `IsVisibleChanged`. All views stay loaded and are only
+  Collapsed, so before this the layers of every hidden view (~12 in Glass + Schwebend + Voll) kept
+  mirroring their source and ran a `TransformToVisual` after every layout pass anywhere in the window.
+  A layer also reacts only to the `PerformanceState` flags it reads and keeps its effect object while
+  it stays on (it used to create a new BlurEffect/lens effect - a new render surface - on every flag
+  change, including unrelated ones like the shadow flags).
+- **Overlay mask cached:** the `OverlayBars` mask (`DrawingBrush` over the whole view, applied on
+  every scroll frame) has `RenderOptions.CachingHint = Cache`; a new mask is built on every size change,
+  so the cache always matches.
+- **Ungated shadows:** the two slider-thumb shadows (shared `ModernHorizontalSliderThumbStyle` and the
+  seven Soll-Zeiten equalizer thumbs) ignored the Schatten setting; they now have the `ShowShadows`
+  trigger (checked headlessly: on by default, off at "Aus", back on).
+- `RoundedClipConverter` (clip of every DataGrid) returns a frozen geometry.
+- **Not done - each changes the look and needs a visual check / decision:**
+  - Bar blur radius 24 (+24 px bleed per side) -> 12-16: less GPU work per scroll frame, visibly less
+    frosted.
+  - `BitmapCache` on static chrome over scrolling content (bars, dashboard slab, StatCards,
+    `CardBorderShadowStyle`): scroll frames would only re-composite them. In Solid with shadows off
+    their text would lose ClearType (cached text is grayscale), so it needs a look in every
+    material/shadow combination.
+  - Island shadows (sidebar, log) as a separate cached "shadow plate" instead of an Effect on the island
+    (the shadow is re-run on every hover / pill slide / log line).
+  - Toast: per-frame tracking only while it slides (now while it is shown, ~3 s).
+  - Legend hover scale inside the `BitmapCache` analytics card (re-rasterizes the card with all glow
+    blurs per hover frame): no hover zoom in Glass, or move the row out of the cached card.
+
+**Needs a visual check by the user (not launched):** Glass + Schwebend + Glas-Effekte Reduziert/Voll -
+switch between Abwesenheiten, Soll-Zeiten, Einstellungen and the dashboard (Visuell) and scroll each:
+the frosted bars must show the blurred content right away on every switch (no frame without blur), the
+edges of the bar holes must look as before; the toast must still be frosted; the lens pills must
+still bend the labels when sliding. Schatten = Aus: the slider thumbs have no shadow.
 
 ## Smaller items
 

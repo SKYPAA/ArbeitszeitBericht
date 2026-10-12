@@ -317,6 +317,11 @@ namespace ArbeitszeitBericht.Helpers
                     Stretch = Stretch.Fill,
                     TileMode = TileMode.None
                 };
+                // The mask covers the whole view and is applied on every frame the content
+                // scrolls; cached, its rounded holes are rasterized once per mask instead of per
+                // frame. (A new mask is built whenever the size or the holes change, so the cache
+                // always has the current size.)
+                RenderOptions.SetCachingHint(mask, CachingHint.Cache);
                 mask.Freeze();
                 _wrapper.OpacityMask = mask;
             }

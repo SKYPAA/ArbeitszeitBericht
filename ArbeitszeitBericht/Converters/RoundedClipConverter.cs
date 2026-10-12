@@ -38,7 +38,11 @@ namespace ArbeitszeitBericht.Converters
                 radius = boundRadius;
             }
 
-            return new RectangleGeometry(new Rect(0, 0, width, height), radius, radius);
+            // Frozen: a clip is never changed afterwards, and a frozen geometry needs no change
+            // tracking (used by every DataGrid, re-evaluated on each size change).
+            var clip = new RectangleGeometry(new Rect(0, 0, width, height), radius, radius);
+            clip.Freeze();
+            return clip;
         }
 
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)

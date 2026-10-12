@@ -36,7 +36,10 @@ namespace ArbeitszeitBericht.Views
     //  - The layer is off (Collapsed, no brush, no effect, no subscriptions) unless its Gate
     //    switch is on, so a view can contain layers without paying for them in Solid mode, in
     //    the docked layout or with the "Glas-Effekte" slider at "Aus". It also steps aside
-    //    while the window frame is being dragged (PerformanceState.IsResizing).
+    //    while the window frame is being dragged (PerformanceState.IsResizing) and while its
+    //    host is not visible (every view stays loaded and is only Collapsed when another one
+    //    is shown - without this, the layers of all hidden views kept mirroring their source
+    //    and ran a TransformToVisual after every layout pass anywhere in the window).
     //  - The blurred patch is drawn BlurRadius beyond the bar on every side and clipped
     //    afterwards by a wrapper, so the blur has real content to sample at the edges instead
     //    of fading out there.
@@ -152,6 +155,10 @@ namespace ArbeitszeitBericht.Views
         private long _frameUntil;
         private bool _slideHooked;
 
+        // The element this layer sits in. The layer's own IsVisible cannot be used for the gate:
+        // the layer collapses itself while it is off, so it would never turn on again.
+        private UIElement? _host;
+
         public LiveBlurLayer()
         {
             IsHitTestVisible = false;
@@ -162,17 +169,38 @@ namespace ArbeitszeitBericht.Views
             Loaded += (s, e) =>
             {
                 PerformanceState.Instance.PropertyChanged += OnStateChanged;
+                _host = VisualTreeHelper.GetParent(this) as UIElement;
+                if (_host != null) _host.IsVisibleChanged += OnHostIsVisibleChanged;
                 Refresh();
             };
             Unloaded += (s, e) =>
             {
                 PerformanceState.Instance.PropertyChanged -= OnStateChanged;
+                if (_host != null) _host.IsVisibleChanged -= OnHostIsVisibleChanged;
+                _host = null;
                 Refresh();
             };
             IsVisibleChanged += (s, e) => UpdateHooks();
         }
 
-        private void OnStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => Refresh();
+        // Only the switches ComputeWanted reads (the shadow and motion flags change the layer not
+        // at all, and every Refresh used to create a new effect object).
+        private void OnStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            switch (e.PropertyName)
+            {
+                case nameof(PerformanceState.IsResizing):
+                case nameof(PerformanceState.UseOverlayBars):
+                case nameof(PerformanceState.UseGlassLive):
+                case nameof(PerformanceState.UseLiquidLens):
+                case null:
+                case "":
+                    Refresh();
+                    break;
+            }
+        }
+
+        private void OnHostIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) => Refresh();
 
 
         // A lens covers exactly its own bounds; a blur needs real content beyond the edge to sample.
@@ -181,6 +209,7 @@ namespace ArbeitszeitBericht.Views
         private bool ComputeWanted()
         {
             if (!IsLoaded || Source == null) return false;
+            if (_host != null && !_host.IsVisible) return false;
 
             var state = PerformanceState.Instance;
             if (state.IsResizing) return false;
@@ -209,12 +238,16 @@ namespace ArbeitszeitBericht.Views
             if (_wanted)
             {
                 _brush.Visual = Source;
+                // A layer that is already on keeps its effect (a new one means a new render surface).
                 if (Gate == LiveBlurGate.Lens)
                 {
-                    _surface.Effect = new LiquidGlassEffect();
+                    if (_surface.Effect is not LiquidGlassEffect)
+                    {
+                        _surface.Effect = new LiquidGlassEffect();
+                    }
                     UpdateLens();
                 }
-                else
+                else if (_surface.Effect is not BlurEffect blur || blur.Radius != BlurRadius)
                 {
                     _surface.Effect = new BlurEffect
                     {
