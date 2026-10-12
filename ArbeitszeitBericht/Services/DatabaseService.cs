@@ -11,7 +11,7 @@ namespace ArbeitszeitBericht.Services
 
   public class DatabaseService
   {
-    private const int CurrentSchemaVersion = 4;
+    private const int CurrentSchemaVersion = 5;
     private static readonly List<string> excludedProjects = ["Pause", "Feierabend"];
     private static readonly HashSet<string> _initializedDatabases = new(StringComparer.OrdinalIgnoreCase);
 
@@ -340,6 +340,13 @@ namespace ArbeitszeitBericht.Services
         version = 4;
       }
 
+      // A fresh database (CreateV4Schema above) falls through here too and gets its indexes.
+      if (version == 4)
+      {
+        MigrateV4ToV5(connection);
+        version = 5;
+      }
+
       Log.Information("Datenbank initialisiert (Schema v{V}): {P}", CurrentSchemaVersion, GetDatabasePath(directoryPath));
       ConvertOldProjectsToTfsIds(directoryPath);
 
@@ -574,6 +581,39 @@ namespace ArbeitszeitBericht.Services
 
       tx.Commit();
       Log.Information("Datenbank-Migration v3 -> v4 abgeschlossen.");
+    }
+
+    /// <summary>
+    /// Adds the indexes TimeEntries never had. Without them every date-filtered read
+    /// (ReadFilesInRange, LoadMonthDayDetails, GetEntriesForDate, GetEarliestEntryDate), every
+    /// DELETE by date (SaveEntriesForDate, and once per day in SaveAbsenceRange /
+    /// DeleteAbsenceRange) and every project join was a full table scan plus a temporary sort.
+    /// (EntryDate, StartTime) also serves the "ORDER BY EntryDate, StartTime" of the range and
+    /// day queries. Indexes are invisible to queries, so an older app version can still open a
+    /// v5 file (it simply skips the unknown version).
+    /// </summary>
+    private static void MigrateV4ToV5(SqliteConnection connection)
+    {
+      Log.Information("Starte Datenbank-Migration von Schema v4 -> v5 ...");
+
+      using var tx = connection.BeginTransaction();
+      var cmd = connection.CreateCommand();
+      cmd.Transaction = tx;
+
+      cmd.CommandText = @"
+        CREATE INDEX IF NOT EXISTS IX_TimeEntries_EntryDate_StartTime ON TimeEntries(EntryDate, StartTime);
+        CREATE INDEX IF NOT EXISTS IX_TimeEntries_ProjectId ON TimeEntries(ProjectId);
+        PRAGMA user_version = 5;";
+      cmd.ExecuteNonQuery();
+
+      tx.Commit();
+
+      // Gives the query planner statistics for the new indexes (cheap; limited by analysis_limit).
+      var optimize = connection.CreateCommand();
+      optimize.CommandText = "PRAGMA analysis_limit = 400; PRAGMA optimize;";
+      optimize.ExecuteNonQuery();
+
+      Log.Information("Datenbank-Migration v4 -> v5 abgeschlossen.");
     }
 
     /// <summary>

@@ -47,7 +47,9 @@ namespace ArbeitszeitBericht.Views
             if (!EditorControl.PromptToSaveIfDirty())
             {
                 e.Cancel = true;
+                return;
             }
+            EditorControl.Detach();
         }
     }
 }

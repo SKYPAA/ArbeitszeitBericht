@@ -149,6 +149,7 @@ namespace ArbeitszeitBericht.Views
     }
 
     private bool _isUpdatingDates = false;
+    private bool _suppressAutoRefresh = false;
 
     // Guards the background dashboard refresh (see ReadDataFromDateRangeAsync) so that a newer
     // preset/timeframe change always wins over a still-running older one.
@@ -575,13 +576,23 @@ namespace ArbeitszeitBericht.Views
       string startupPresetName = Properties.Settings.Default.DefaultTimeframePreset;
       var defaultPreset = DatePreset.Presets.FirstOrDefault(p => string.Equals(p.Name, startupPresetName, StringComparison.OrdinalIgnoreCase))
                           ?? DatePreset.Presets.FirstOrDefault(p => p.Name == "Tag");
-      if (defaultPreset != null)
+      // Selecting the preset sets the dates but must not load yet: the one startup load is the
+      // TriggerAutoRefresh() below, after LoadUserConfig (it used to run twice in parallel).
+      _suppressAutoRefresh = true;
+      try
       {
-        ComboBoxPresets.SelectedItem = defaultPreset;
+        if (defaultPreset != null)
+        {
+          ComboBoxPresets.SelectedItem = defaultPreset;
+        }
+        else
+        {
+          ComboBoxPresets.SelectedIndex = 0;
+        }
       }
-      else
+      finally
       {
-        ComboBoxPresets.SelectedIndex = 0;
+        _suppressAutoRefresh = false;
       }
 
       LoadUserConfig();
@@ -1461,6 +1472,7 @@ namespace ArbeitszeitBericht.Views
 
       int index = EditorTabs.IndexOf(tab);
       EditorTabs.Remove(tab);
+      tab.Control.Detach();
 
       if (tab.IsSelected)
       {
@@ -2088,6 +2100,8 @@ namespace ArbeitszeitBericht.Views
 
     private void TriggerAutoRefresh()
     {
+      if (_suppressAutoRefresh) return;
+
       string path = TextBoxDataPath.Text;
       bool hasValidDb = !string.IsNullOrWhiteSpace(path) && File.Exists(path);
 
@@ -2109,8 +2123,13 @@ namespace ArbeitszeitBericht.Views
       _ = ReadDataFromDateRangeAsync(path);
       UpdateDbChipVisuals(path);
 
-      Properties.Settings.Default.FolderPath = path;
-      Properties.Settings.Default.Save();
+      // Settings.Save() rewrites user.config on disk, so only when the path really changed -
+      // not on every timeframe click.
+      if (!string.Equals(Properties.Settings.Default.FolderPath, path, StringComparison.Ordinal))
+      {
+        Properties.Settings.Default.FolderPath = path;
+        Properties.Settings.Default.Save();
+      }
     }
 
     private void UpdateDbChipVisuals(string path)

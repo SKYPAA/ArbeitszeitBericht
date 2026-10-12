@@ -16,6 +16,28 @@
             <converters:DayColorConverter x:Key="DayColorConverter"/>
             <converters:RoundedClipConverter x:Key="RoundedClipConverter"/>
 
+            <!-- Loading spinner rotation (the Canvas carries its own RotateTransform). It runs only while the
+                 spinner is actually visible and is removed again when it is hidden. Never start a Forever
+                 animation on Loaded instead: Loaded also fires inside a Collapsed overlay, and a running clock
+                 makes WPF render every frame for the rest of the session, so the app never goes idle. -->
+            <Style x:Key="SpinnerCanvasStyle" TargetType="Canvas">
+                <Style.Triggers>
+                    <Trigger Property="IsVisible" Value="True">
+                        <Trigger.EnterActions>
+                            <BeginStoryboard x:Name="SpinnerRotation">
+                                <Storyboard RepeatBehavior="Forever">
+                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                     From="0" To="360" Duration="0:0:0.9"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </Trigger.EnterActions>
+                        <Trigger.ExitActions>
+                            <RemoveStoryboard BeginStoryboardName="SpinnerRotation"/>
+                        </Trigger.ExitActions>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
             <Style x:Key="DayButtonStyle" TargetType="CalendarDayButton">
                 <Setter Property="Background">
                     <Setter.Value>
@@ -751,11 +773,13 @@
                 </Style.Triggers>
             </Style>
 
+            <!-- No Effect on this pages host: a shadow here re-rendered the whole Listen/Visuell page through an
+                 off-screen blur on every scroll step, hover or chart rebuild. The Listen columns carry their own
+                 shadow (ListenColumnShadowStyle in OverviewsControl), the Visuell cards theirs (CardBorderShadowStyle). -->
             <Style x:Key="DashboardPagesTabControlStyle" TargetType="TabControl">
                 <Setter Property="Background" Value="Transparent"/>
                 <Setter Property="BorderThickness" Value="0"/>
                 <Setter Property="Padding" Value="0"/>
-                <Setter Property="Effect" Value="{DynamicResource GroupBoxShadowEffect}"/>
                 <Setter Property="ItemContainerStyle">
                     <Setter.Value>
                         <!-- BasedOn the default TabItem style: its FontSize/Foreground are inherited by the page. -->
@@ -777,12 +801,6 @@
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
-                <Style.Triggers>
-                    <!-- Performance mode: shadows off - see PerformanceState.cs -->
-                    <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
-                        <Setter Property="Effect" Value="{x:Null}"/>
-                    </DataTrigger>
-                </Style.Triggers>
             </Style>
 
             <!-- Modern TextBox Style -->

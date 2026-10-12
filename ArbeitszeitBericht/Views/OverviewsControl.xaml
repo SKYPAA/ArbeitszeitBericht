@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
              mc:Ignorable="d" 
              d:DesignHeight="400" d:DesignWidth="600"
              x:Name="root"
@@ -10,6 +11,18 @@
              SnapsToDevicePixels="True">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- Shadow per column (grid + selection summary) instead of one on the whole dashboard page host:
+             scrolling one grid then re-renders only that column through the shadow, not the whole page. -->
+        <Style x:Key="ListenColumnShadowStyle" TargetType="Grid">
+            <Setter Property="Effect" Value="{DynamicResource GroupBoxShadowEffect}"/>
+            <Style.Triggers>
+                <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                    <Setter Property="Effect" Value="{x:Null}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -47,7 +60,7 @@
 
         <!-- Daily Summaries -->
         <TextBlock Grid.Row="0" Grid.Column="0" Text="Tageszusammenfassung" FontSize="15" FontWeight="SemiBold" Margin="6,0,0,5" Foreground="{DynamicResource TextBrush}"/>
-        <Grid Grid.Row="1" Grid.Column="0" Visibility="{Binding IsDailySummaryVisible, ElementName=root, Converter={StaticResource BoolToVis}}">
+        <Grid Grid.Row="1" Grid.Column="0" Style="{StaticResource ListenColumnShadowStyle}" Visibility="{Binding IsDailySummaryVisible, ElementName=root, Converter={StaticResource BoolToVis}}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
@@ -110,7 +123,7 @@
 
         <!-- Project Summaries -->
         <TextBlock Grid.Row="0" Grid.Column="2" Text="Projektzusammenfassung" FontSize="15" FontWeight="SemiBold" Margin="6,0,0,5" Foreground="{DynamicResource TextBrush}"/>
-        <Grid Grid.Row="1" Grid.Column="2">
+        <Grid Grid.Row="1" Grid.Column="2" Style="{StaticResource ListenColumnShadowStyle}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>

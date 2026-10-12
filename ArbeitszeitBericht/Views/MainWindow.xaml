@@ -861,21 +861,12 @@
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <!-- Comet spinner: three arcs of fading opacity trail the bright head -->
                                         <Viewbox Width="26" Height="26" Margin="0,0,14,0">
-                                            <Canvas Width="48" Height="48">
+                                            <!-- Spins only while visible: a Forever animation started on Loaded would keep
+                                                 WPF rendering every frame for the whole session, even while the overlay is Collapsed. -->
+                                            <Canvas Width="48" Height="48" Style="{StaticResource SpinnerCanvasStyle}">
                                                 <Canvas.RenderTransform>
-                                                    <RotateTransform x:Name="OverviewSpinnerRotate" Angle="0" CenterX="24" CenterY="24"/>
+                                                    <RotateTransform Angle="0" CenterX="24" CenterY="24"/>
                                                 </Canvas.RenderTransform>
-                                                <Canvas.Triggers>
-                                                    <EventTrigger RoutedEvent="Canvas.Loaded">
-                                                        <BeginStoryboard>
-                                                            <Storyboard RepeatBehavior="Forever">
-                                                                <DoubleAnimation Storyboard.TargetName="OverviewSpinnerRotate"
-                                                                                 Storyboard.TargetProperty="Angle"
-                                                                                 From="0" To="360" Duration="0:0:0.9"/>
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </EventTrigger>
-                                                </Canvas.Triggers>
                                                 <Ellipse Width="40" Height="40" Canvas.Left="4" Canvas.Top="4" Stroke="{DynamicResource BorderBrush}" StrokeThickness="4" Opacity="0.5"/>
                                                 <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" Opacity="0.2" Data="M 24,4 A 20,20 0 0 1 39.32,11.14"/>
                                                 <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" Opacity="0.55" Data="M 39.32,11.14 A 20,20 0 0 1 42.79,30.84"/>

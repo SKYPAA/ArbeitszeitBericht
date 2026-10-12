@@ -138,6 +138,22 @@ namespace ArbeitszeitBericht.Views
             App.PerformanceSettingsChanged += OnPerformanceSettingsChanged;
         }
 
+        /// <summary>
+        /// Releases everything that would keep this editor alive (and working) after its tab or
+        /// window is closed: the static App.PerformanceSettingsChanged subscription and the
+        /// DispatcherTimers (a running DispatcherTimer is rooted by the Dispatcher, so it alone
+        /// keeps the control alive and polling). Called explicitly on close rather than from
+        /// Unloaded, because MainWindow re-parents the control on every tab switch (SelectTab),
+        /// which raises Unloaded/Loaded each time.
+        /// </summary>
+        public void Detach()
+        {
+            App.PerformanceSettingsChanged -= OnPerformanceSettingsChanged;
+            _previewTimer.Stop();
+            _statusTimer?.Stop();
+            _activityRefreshTimer?.Stop();
+        }
+
         private void OnPerformanceSettingsChanged(object? sender, EventArgs e)
         {
             Dispatcher.Invoke(ApplyPerformanceSettings);

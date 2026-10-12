@@ -204,21 +204,10 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <!-- Circular animated spinner -->
                         <Viewbox Width="36" Height="36" Margin="0,0,0,12">
-                            <Canvas Width="48" Height="48">
+                            <Canvas Width="48" Height="48" Style="{StaticResource SpinnerCanvasStyle}">
                                 <Canvas.RenderTransform>
-                                    <RotateTransform x:Name="SpinnerRotate" Angle="0" CenterX="24" CenterY="24"/>
+                                    <RotateTransform Angle="0" CenterX="24" CenterY="24"/>
                                 </Canvas.RenderTransform>
-                                <Canvas.Triggers>
-                                    <EventTrigger RoutedEvent="Canvas.Loaded">
-                                        <BeginStoryboard>
-                                            <Storyboard RepeatBehavior="Forever">
-                                                <DoubleAnimation Storyboard.TargetName="SpinnerRotate" 
-                                                                     Storyboard.TargetProperty="Angle" 
-                                                                     From="0" To="360" Duration="0:0:1"/>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </EventTrigger>
-                                </Canvas.Triggers>
                                 <Path Stroke="{DynamicResource BorderBrush}" StrokeThickness="4" 
                                           Data="M 24,4 A 20,20 0 1 1 23.99,4"/>
                                 <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
