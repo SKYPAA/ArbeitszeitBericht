@@ -89,6 +89,29 @@ namespace ArbeitszeitBericht.Views
       InitializeComponent();
       AnalyticsContent.ScrollChanged += AnalyticsContent_ScrollChanged;
       AnalyticsContent.IsVisibleChanged += AnalyticsContent_IsVisibleChanged;
+      IsVisibleChanged += AnalyticsControl_IsVisibleChanged;
+    }
+
+    // RenderData while this control is not on screen (the Listen page is selected, or another
+    // view is shown) only remembers the data: building the bars, legend and daily chart then would
+    // be wasted - and the chart would be drawn at a fallback width of 500 px and drawn again as
+    // soon as it is shown. The latest pending data is drawn when the control becomes visible.
+    private Action? _pendingRender;
+
+    private void AnalyticsControl_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+      if (e.NewValue is not true || _pendingRender == null) return;
+
+      // Not inside the handler itself: IsVisibleChanged can be raised during WPF's walk over the
+      // tree. Normal priority still runs before the next layout/render pass, so the stale chart is
+      // never drawn.
+      Dispatcher.BeginInvoke(new Action(() =>
+      {
+        if (!IsVisible || _pendingRender == null) return;
+        var render = _pendingRender;
+        _pendingRender = null;
+        render();
+      }), System.Windows.Threading.DispatcherPriority.Normal);
     }
 
     private void AnalyticsContent_ScrollChanged(object sender, ScrollChangedEventArgs e)
@@ -125,6 +148,18 @@ namespace ArbeitszeitBericht.Views
 
     public void RenderData(IEnumerable<SummaryObject> projectSummaries, IEnumerable<SummaryObject> dailySummaries, TargetHoursConfig targetConfig, DateTime fromDate, DateTime toDate)
     {
+      if (!IsVisible)
+      {
+        _pendingRender = () => RenderDataNow(projectSummaries, dailySummaries, targetConfig, fromDate, toDate);
+        return;
+      }
+
+      _pendingRender = null;
+      RenderDataNow(projectSummaries, dailySummaries, targetConfig, fromDate, toDate);
+    }
+
+    private void RenderDataNow(IEnumerable<SummaryObject> projectSummaries, IEnumerable<SummaryObject> dailySummaries, TargetHoursConfig targetConfig, DateTime fromDate, DateTime toDate)
+    {
       var validProjects = projectSummaries
           .Where(p => !string.IsNullOrWhiteSpace(p.Name) && p.Name != "Gesamt" && p.Duration > TimeSpan.Zero && !DatabaseService.IsAbsenceProject(p.Name))
           .OrderByDescending(p => p.Duration)
@@ -158,6 +193,7 @@ namespace ArbeitszeitBericht.Views
         double remaining = Math.Max(0.0001, 1.0 - relativeToMax);
         string hexColor = ColorPaletteHex[i % ColorPaletteHex.Count];
         var colorBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hexColor));
+        colorBrush.Freeze();
 
         GridDistributionBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(pct, GridUnitType.Star) });
         GridDistributionGlow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(pct, GridUnitType.Star) });
@@ -359,9 +395,9 @@ namespace ArbeitszeitBericht.Views
         }
       }
 
-      Brush workBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3B82F6"));
+      Brush workBrush = FrozenBrush("#3B82F6");
       Brush primaryBrush = (Brush)FindResource("PrimaryBrush");
-      Brush accentLineBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EF4444"));
+      Brush accentLineBrush = FrozenBrush("#EF4444");
 
       var legendList = new List<DailyChartLegendItem>();
 
@@ -408,6 +444,15 @@ namespace ArbeitszeitBericht.Views
       ItemsDailyChartLegend.ItemsSource = legendList;
     }
 
+    // Frozen: brushes created per render are never changed afterwards, and a frozen brush needs no
+    // change tracking (the daily chart creates one or more per day).
+    private static SolidColorBrush FrozenBrush(string hex)
+    {
+      var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+      brush.Freeze();
+      return brush;
+    }
+
     private Brush GetResourceBrush(string resourceKey, Brush fallback)
     {
       if (Application.Current?.TryFindResource(resourceKey) is Brush b)
@@ -429,9 +474,9 @@ namespace ArbeitszeitBericht.Views
 
       Brush textBrush = (Brush)FindResource("SecondaryTextBrush");
       Brush borderBrush = (Brush)FindResource("BorderBrush");
-      Brush workBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3B82F6"));
+      Brush workBrush = FrozenBrush("#3B82F6");
       Brush primaryBrush = (Brush)FindResource("PrimaryBrush");
-      Brush accentLineBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EF4444")); // Target hours line color (Red/Orange)
+      Brush accentLineBrush = FrozenBrush("#EF4444"); // Target hours line color (Red/Orange)
 
       // Vertical hour axis on the left: a small tick for every hour, a longer tick (and a faint
       // grid line across the chart) for every second hour, labels next to the ticks. When the
@@ -507,7 +552,9 @@ namespace ArbeitszeitBericht.Views
           Brush stroke = fromBrush;
           if (fromBrush is SolidColorBrush f && toBrush is SolidColorBrush t && f.Color != t.Color)
           {
-            stroke = new LinearGradientBrush(f.Color, t.Color, from, to) { MappingMode = BrushMappingMode.Absolute };
+            var gradient = new LinearGradientBrush(f.Color, t.Color, from, to) { MappingMode = BrushMappingMode.Absolute };
+            gradient.Freeze();
+            stroke = gradient;
           }
 
           canvas.Children.Add(new Line

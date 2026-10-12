@@ -118,7 +118,16 @@ namespace ArbeitszeitBericht.Converters
         ///   - Everything below target hours  → Linear gradient Red → Bright Yellow proportional to hours / targetHours
         ///   - At target hours or above       → Linear gradient Green → Cobalt Blue
         /// </summary>
+        // Frozen: these brushes are only ever used as a Background (no animation), and a frozen
+        // brush needs no change tracking - there is one per calendar cell / DatePicker day button.
         public static SolidColorBrush GetBrushForHours(double hours, double targetHours = 8.0)
+        {
+            var brush = CreateBrushForHours(hours, targetHours);
+            brush.Freeze();
+            return brush;
+        }
+
+        private static SolidColorBrush CreateBrushForHours(double hours, double targetHours)
         {
             // If customized HeatMapConfig is present, use its evaluated color
             var config = Models.HeatMapConfig.Current;

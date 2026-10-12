@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
@@ -30,10 +29,13 @@ namespace ArbeitszeitBericht.Converters
     /// at the row boundary with identical colors on both sides, so there's no seam, and
     /// together they form one smooth top-to-bottom transition from node-color to node-color.
     ///
-    /// Bind, in order: the current TimeEntryItem, the ItemsControl's full Items collection,
-    /// then the four theme colors the node itself uses (DefaultColor/PauseColor/
-    /// FeierabendColor/ProjectColor - pass BorderColor, SecondaryTextColor, ErrorColor,
-    /// PrimaryColor via DynamicResource-backed anchor elements, see TextEditorControl.xaml).
+    /// Bind, in order: the current row's Project, the neighbor row (PreviousEntry for "Top",
+    /// NextEntry for "Bottom"; null = no neighbor), the neighbor's Project (only so the segment
+    /// repaints when the neighbor's project changes), then the four theme colors the node itself
+    /// uses (DefaultColor/PauseColor/FeierabendColor/ProjectColor - pass BorderColor,
+    /// SecondaryTextColor, ErrorColor, PrimaryColor via DynamicResource-backed anchor elements,
+    /// see TextEditorControl.xaml). Binding the projects (not the row object) also repaints the
+    /// segment when a row's project is edited, which the old row-object binding never did.
     /// Passing the theme colors in as bound values, rather than looking them up once in
     /// code, is what makes the segment repaint automatically when the user switches themes.
     ///
@@ -47,29 +49,25 @@ namespace ArbeitszeitBericht.Converters
     {
         public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
         {
-            if (values.Length < 6
-                || values[0] is not TimeEntryItem current
-                || values[1] is not IEnumerable items
-                || values[2] is not Color defaultColor
-                || values[3] is not Color pauseColor
-                || values[4] is not Color feierabendColor
-                || values[5] is not Color projectColor)
+            // No neighbor (first row for "Top", last row for "Bottom") means no line on that side.
+            if (values.Length < 7
+                || values[1] is not TimeEntryItem neighbor
+                || values[3] is not Color defaultColor
+                || values[4] is not Color pauseColor
+                || values[5] is not Color feierabendColor
+                || values[6] is not Color projectColor)
             {
                 return Brushes.Transparent;
             }
 
             bool isTopHalf = string.Equals(parameter as string, "Top", StringComparison.OrdinalIgnoreCase);
+            string currentProject = values[0] as string ?? string.Empty;
 
-            var list = items.Cast<TimeEntryItem>().ToList();
-            int index = list.IndexOf(current);
-            if (index < 0)
-            {
-                return Brushes.Transparent;
-            }
-
-            Color ResolveColor(TimeEntryItem item) => item.IsPause ? pauseColor
-                : item.IsFeierabend ? feierabendColor
-                : item.IsNormalProject ? projectColor
+            // Same rules as TimeEntryItem.IsPause / IsFeierabend / IsNormalProject.
+            Color ResolveColor(string project) =>
+                project.Equals("Pause", StringComparison.OrdinalIgnoreCase) ? pauseColor
+                : project.Equals("Feierabend", StringComparison.OrdinalIgnoreCase) ? feierabendColor
+                : !string.IsNullOrWhiteSpace(project) ? projectColor
                 : defaultColor;
 
             Color Midpoint(Color a, Color b) => Color.FromArgb(
@@ -81,31 +79,20 @@ namespace ArbeitszeitBericht.Converters
             Color startColor;
             Color endColor;
 
+            Color currentColor = ResolveColor(currentProject);
+            Color neighborColor = ResolveColor(neighbor.Project ?? string.Empty);
+
             if (isTopHalf)
             {
-                // Top half: runs from the (previous, this) midpoint down to this entry's
-                // node. No previous entry (first row) means no line above this node.
-                if (index == 0)
-                {
-                    return Brushes.Transparent;
-                }
-
-                var previous = list[index - 1];
-                startColor = Midpoint(ResolveColor(previous), ResolveColor(current));
-                endColor = ResolveColor(current);
+                // Top half: runs from the (previous, this) midpoint down to this entry's node.
+                startColor = Midpoint(neighborColor, currentColor);
+                endColor = currentColor;
             }
             else
             {
-                // Bottom half: runs from this entry's node down to the (this, next)
-                // midpoint. No next entry (last row) means no line below this node.
-                if (index >= list.Count - 1)
-                {
-                    return Brushes.Transparent;
-                }
-
-                var next = list[index + 1];
-                startColor = ResolveColor(current);
-                endColor = Midpoint(ResolveColor(current), ResolveColor(next));
+                // Bottom half: runs from this entry's node down to the (this, next) midpoint.
+                startColor = currentColor;
+                endColor = Midpoint(currentColor, neighborColor);
             }
 
             var brush = new LinearGradientBrush

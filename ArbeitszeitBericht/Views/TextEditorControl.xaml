@@ -444,8 +444,9 @@
                                         <Setter Property="Background">
                                             <Setter.Value>
                                                 <MultiBinding Converter="{StaticResource TimelineSegmentConverter}" ConverterParameter="Top">
-                                                    <Binding/>
-                                                    <Binding RelativeSource="{RelativeSource AncestorType=ItemsControl}" Path="Items"/>
+                                                    <Binding Path="Project"/>
+                                                    <Binding Path="PreviousEntry"/>
+                                                    <Binding Path="PreviousEntry.Project"/>
                                                     <Binding ElementName="ThemeDefaultColor" Path="Tag"/>
                                                     <Binding ElementName="ThemePauseColor" Path="Tag"/>
                                                     <Binding ElementName="ThemeFeierabendColor" Path="Tag"/>
@@ -455,8 +456,7 @@
                                         </Setter>
                                         <Style.Triggers>
                                             <!-- Performance mode: flat color instead of the per-row gradient
-                                                     MultiBinding (see TimelineSegmentConverter - its Items binding
-                                                     is one of the more expensive per-row bindings in this control).
+                                                     MultiBinding (see TimelineSegmentConverter).
                                                      Bound to ShowTimelineGradient (mirrors App.TimelineGradientEnabled,
                                                      independent of ShowNodeShadow/shadows - see PERFORMANCE_SETTINGS_PLAN.md). -->
                                             <DataTrigger Binding="{Binding ShowTimelineGradient, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False">
@@ -485,8 +485,9 @@
                                         <Setter Property="Background">
                                             <Setter.Value>
                                                 <MultiBinding Converter="{StaticResource TimelineSegmentConverter}" ConverterParameter="Bottom">
-                                                    <Binding/>
-                                                    <Binding RelativeSource="{RelativeSource AncestorType=ItemsControl}" Path="Items"/>
+                                                    <Binding Path="Project"/>
+                                                    <Binding Path="NextEntry"/>
+                                                    <Binding Path="NextEntry.Project"/>
                                                     <Binding ElementName="ThemeDefaultColor" Path="Tag"/>
                                                     <Binding ElementName="ThemePauseColor" Path="Tag"/>
                                                     <Binding ElementName="ThemeFeierabendColor" Path="Tag"/>

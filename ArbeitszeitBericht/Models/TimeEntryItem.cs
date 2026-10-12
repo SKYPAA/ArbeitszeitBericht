@@ -193,6 +193,39 @@ namespace ArbeitszeitBericht.Models
             }
         }
 
+        // The neighboring rows in the editor timeline, set by TextEditorControl whenever rows are
+        // added, inserted or removed. Each row's track segment is colored from its own and its
+        // neighbor's kind (TimelineSegmentConverter binds to these), instead of searching the whole
+        // list for its own index per row and re-creating every row on each structural change.
+        private TimeEntryItem? _previousEntry;
+        private TimeEntryItem? _nextEntry;
+
+        public TimeEntryItem? PreviousEntry
+        {
+            get => this._previousEntry;
+            set
+            {
+                if (!ReferenceEquals(this._previousEntry, value))
+                {
+                    this._previousEntry = value;
+                    this.OnPropertyChanged();
+                }
+            }
+        }
+
+        public TimeEntryItem? NextEntry
+        {
+            get => this._nextEntry;
+            set
+            {
+                if (!ReferenceEquals(this._nextEntry, value))
+                {
+                    this._nextEntry = value;
+                    this.OnPropertyChanged();
+                }
+            }
+        }
+
         public bool IsPause => this.Project.Equals("Pause", StringComparison.OrdinalIgnoreCase);
         public bool IsFeierabend => this.Project.Equals("Feierabend", StringComparison.OrdinalIgnoreCase);
         public bool IsNormalProject => !this.IsPause && !this.IsFeierabend && !string.IsNullOrWhiteSpace(this.Project);

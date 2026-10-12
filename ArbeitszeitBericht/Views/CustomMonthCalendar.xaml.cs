@@ -15,6 +15,8 @@ namespace ArbeitszeitBericht.Views
         public event EventHandler<DateTime>? DayOpenInEditorRequested;
         public event EventHandler<DateTime>? DayRemoveAbsenceRequested;
 
+        private static readonly CultureInfo GermanCulture = CultureInfo.GetCultureInfo("de-DE");
+
         private DateTime _displayDate = DateTime.Today;
         private DateTime? _selectedStartDate = DateTime.Today;
         private DateTime? _selectedEndDate = DateTime.Today;
@@ -37,8 +39,15 @@ namespace ArbeitszeitBericht.Views
             {
                 _displayDate = value;
                 UpdateMonthYearText();
-                BuildCalendarGrid();
+                // The host (AbsenceView) loads the new month's data in DisplayDateChanged, which
+                // rebuilds the grid through the DayDetails property. Building before that as well
+                // built all 42 cells twice per month change, once with the old month's data.
+                int buildsBefore = _buildCount;
                 DisplayDateChanged?.Invoke(this, EventArgs.Empty);
+                if (_buildCount == buildsBefore)
+                {
+                    BuildCalendarGrid();
+                }
             }
         }
 
@@ -60,7 +69,7 @@ namespace ArbeitszeitBericht.Views
         private void UpdateMonthYearText()
         {
             if (TextMonthYear == null) return;
-            var culture = new CultureInfo("de-DE");
+            var culture = GermanCulture;
             bool isNarrow = ActualWidth > 0 && ActualWidth < 250;
             TextMonthYear.Text = isNarrow
                 ? _displayDate.ToString("MMM yyyy", culture)
@@ -71,28 +80,84 @@ namespace ArbeitszeitBericht.Views
         {
             _selectedStartDate = start.Date;
             _selectedEndDate = end.Date;
-            BuildCalendarGrid();
+            UpdateSelectionVisuals();
             SelectedRangeChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        // The cells of the current build. A selection change (click, every cell entered while
+        // drag-selecting, right-click, SetRange) only updates the selection-dependent properties
+        // of these; the full build (42 cells, each with its own context menu) runs only when the
+        // month, the data or the week-number setting changes.
+        private sealed class DayCell
+        {
+            public DayCell(DateTime date, bool isToday, Border cell, Border? fill, TextBlock dayText)
+            {
+                Date = date;
+                IsToday = isToday;
+                Cell = cell;
+                Fill = fill;
+                DayText = dayText;
+            }
+
+            public DateTime Date { get; }
+            public bool IsToday { get; }
+            public Border Cell { get; }
+            public Border? Fill { get; }
+            public TextBlock DayText { get; }
+        }
+
+        private readonly List<DayCell> _cells = new();
+        private int _buildCount;
+
+        private (DateTime? Min, DateTime? Max) GetSelectionBounds()
+        {
+            if (!_selectedStartDate.HasValue || !_selectedEndDate.HasValue) return (null, null);
+            return _selectedStartDate.Value < _selectedEndDate.Value
+                ? (_selectedStartDate.Value, _selectedEndDate.Value)
+                : (_selectedEndDate.Value, _selectedStartDate.Value);
+        }
+
+        private void ApplyCellSelection(DayCell cell, bool isSelected)
+        {
+            cell.Cell.BorderThickness = new Thickness(isSelected ? 2 : (cell.IsToday ? 1.5 : 1));
+            cell.Cell.BorderBrush = isSelected || cell.IsToday ? (Brush)FindResource("PrimaryBrush") : (Brush)FindResource("BorderBrush");
+            cell.Cell.Background = isSelected ? (Brush)FindResource("ControlHoverBrush") : (Brush)FindResource("ControlBackgroundBrush");
+            if (cell.Fill != null)
+            {
+                cell.Fill.Opacity = isSelected ? 0.85 : 0.65;
+            }
+            cell.DayText.FontWeight = isSelected || cell.IsToday ? FontWeights.Bold : FontWeights.Normal;
+        }
+
+        private void UpdateSelectionVisuals()
+        {
+            if (_cells.Count == 0)
+            {
+                BuildCalendarGrid();
+                return;
+            }
+
+            var (minSelected, maxSelected) = GetSelectionBounds();
+            foreach (var cell in _cells)
+            {
+                bool isSelected = minSelected.HasValue && maxSelected.HasValue && cell.Date >= minSelected.Value && cell.Date <= maxSelected.Value;
+                ApplyCellSelection(cell, isSelected);
+            }
         }
 
         public void BuildCalendarGrid()
         {
             if (GridDays == null) return;
 
+            _buildCount++;
             GridDays.Children.Clear();
+            _cells.Clear();
 
             DateTime firstOfMonth = new DateTime(DisplayDate.Year, DisplayDate.Month, 1);
             int offset = (7 + ((int)firstOfMonth.DayOfWeek - (int)DayOfWeek.Monday)) % 7;
             DateTime startDate = firstOfMonth.AddDays(-offset);
 
-            DateTime? minSelected = null;
-            DateTime? maxSelected = null;
-
-            if (_selectedStartDate.HasValue && _selectedEndDate.HasValue)
-            {
-                minSelected = _selectedStartDate.Value < _selectedEndDate.Value ? _selectedStartDate.Value : _selectedEndDate.Value;
-                maxSelected = _selectedStartDate.Value > _selectedEndDate.Value ? _selectedStartDate.Value : _selectedEndDate.Value;
-            }
+            var (minSelected, maxSelected) = GetSelectionBounds();
 
             bool showKw = Properties.Settings.Default.ShowCalendarWeeks;
             if (TextKwHeader != null && ColKwHeader != null && ColKwDays != null)
@@ -101,8 +166,6 @@ namespace ArbeitszeitBericht.Views
                 ColKwHeader.Width = showKw ? GridLength.Auto : new GridLength(0);
                 ColKwDays.Width = showKw ? GridLength.Auto : new GridLength(0);
             }
-
-            var culture = new CultureInfo("de-DE");
 
             for (int r = 0; r < 6; r++)
             {
@@ -134,13 +197,11 @@ namespace ArbeitszeitBericht.Views
                     bool isSelected = minSelected.HasValue && maxSelected.HasValue && cellDate >= minSelected.Value && cellDate <= maxSelected.Value;
                     bool isToday = cellDate == DateTime.Today;
 
+                    // BorderThickness/BorderBrush/Background depend on the selection: ApplyCellSelection.
                     Border cellBorder = new Border
                     {
                         Margin = new Thickness(2),
                         CornerRadius = new CornerRadius(6),
-                        BorderThickness = new Thickness(isSelected ? 2 : (isToday ? 1.5 : 1)),
-                        BorderBrush = isSelected ? (Brush)FindResource("PrimaryBrush") : (isToday ? (Brush)FindResource("PrimaryBrush") : (Brush)FindResource("BorderBrush")),
-                        Background = isSelected ? (Brush)FindResource("ControlHoverBrush") : (Brush)FindResource("ControlBackgroundBrush"),
                         Opacity = isCurrentMonth ? 1.0 : 0.4,
                         Tag = cellDate
                     };
@@ -195,12 +256,12 @@ namespace ArbeitszeitBericht.Views
                         }
                     }
 
+                    Border? fillOverlay = null;
                     if (statusFill != null)
                     {
-                        Border fillOverlay = new Border
+                        fillOverlay = new Border
                         {
                             Background = statusFill,
-                            Opacity = isSelected ? 0.85 : 0.65,
                             CornerRadius = new CornerRadius(5)
                         };
                         fillOverlay.SetResourceReference(Helpers.SoftCorners.GlassMaxProperty, "GlassFieldRadius");
@@ -218,7 +279,6 @@ namespace ArbeitszeitBericht.Views
                     TextBlock textDay = new TextBlock
                     {
                         Text = cellDate.Day.ToString(),
-                        FontWeight = isSelected || isToday ? FontWeights.Bold : FontWeights.Normal,
                         FontSize = 13,
                         Foreground = (Brush)FindResource("TextBrush")
                     };
@@ -242,6 +302,10 @@ namespace ArbeitszeitBericht.Views
 
                     cellBorder.Child = cellGrid;
 
+                    var dayCell = new DayCell(cellDate, isToday, cellBorder, fillOverlay, textDay);
+                    ApplyCellSelection(dayCell, isSelected);
+                    _cells.Add(dayCell);
+
                     // Mouse Interaction
                     cellBorder.Cursor = Cursors.Hand;
                     cellBorder.MouseLeftButtonDown += (s, e) =>
@@ -257,8 +321,11 @@ namespace ArbeitszeitBericht.Views
                             _selectedEndDate = clickedDate;
                         }
                         _isDragging = true;
-                        ((UIElement)s).CaptureMouse();
-                        BuildCalendarGrid();
+                        // No CaptureMouse here: the cells now survive a selection change, and a cell
+                        // holding the capture would keep MouseEnter from reaching the others, so
+                        // drag-selecting would stop working. (The old full rebuild removed the
+                        // captured cell at once, so there was never a capture in practice either.)
+                        UpdateSelectionVisuals();
                         SelectedRangeChanged?.Invoke(this, EventArgs.Empty);
                     };
 
@@ -267,8 +334,9 @@ namespace ArbeitszeitBericht.Views
                         if (_isDragging && e.LeftButton == MouseButtonState.Pressed && _selectedStartDate.HasValue)
                         {
                             DateTime hoveredDate = (DateTime)((Border)s!).Tag;
+                            if (_selectedEndDate == hoveredDate) return;
                             _selectedEndDate = hoveredDate;
-                            BuildCalendarGrid();
+                            UpdateSelectionVisuals();
                             SelectedRangeChanged?.Invoke(this, EventArgs.Empty);
                         }
                     };
@@ -318,11 +386,13 @@ namespace ArbeitszeitBericht.Views
                     {
                         DateTime rightClickedDate = (DateTime)((Border)s!).Tag;
                         // If the right-clicked date is not already inside the active selection, select it
-                        if (!minSelected.HasValue || !maxSelected.HasValue || rightClickedDate < minSelected.Value || rightClickedDate > maxSelected.Value)
+                        // (the selection as it is now - the cells outlive selection changes).
+                        var (selMin, selMax) = GetSelectionBounds();
+                        if (!selMin.HasValue || !selMax.HasValue || rightClickedDate < selMin.Value || rightClickedDate > selMax.Value)
                         {
                             _selectedStartDate = rightClickedDate;
                             _selectedEndDate = rightClickedDate;
-                            BuildCalendarGrid();
+                            UpdateSelectionVisuals();
                             SelectedRangeChanged?.Invoke(this, EventArgs.Empty);
                         }
                     };

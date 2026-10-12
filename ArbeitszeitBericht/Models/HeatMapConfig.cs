@@ -25,25 +25,43 @@ namespace ArbeitszeitBericht.Models
         public string ColorHex { get; set; } = "#EF4444";
         public HeatMapTransitionMode TransitionMode { get; set; } = HeatMapTransitionMode.Gradient;
 
+        // Parsed once per ColorHex value: EvaluateColor reads Color up to four times for every
+        // calendar cell and DatePicker day button, and ColorConverter parsing (with a try/catch)
+        // on every read was the most expensive part of it.
+        private bool _hasParsedColor;
+        private string? _parsedColorHex;
+        private Color _parsedColor;
+
         [JsonIgnore]
         public Color Color
         {
             get
             {
-                try
+                if (!_hasParsedColor || !string.Equals(_parsedColorHex, ColorHex, StringComparison.Ordinal))
                 {
-                    var converted = ColorConverter.ConvertFromString(ColorHex);
-                    if (converted is Color c) return c;
+                    _parsedColor = ParseColor(ColorHex);
+                    _parsedColorHex = ColorHex;
+                    _hasParsedColor = true;
                 }
-                catch
-                {
-                }
-                return Colors.Red;
+                return _parsedColor;
             }
             set
             {
                 ColorHex = $"#{value.R:X2}{value.G:X2}{value.B:X2}";
             }
+        }
+
+        private static Color ParseColor(string hex)
+        {
+            try
+            {
+                var converted = ColorConverter.ConvertFromString(hex);
+                if (converted is Color c) return c;
+            }
+            catch
+            {
+            }
+            return Colors.Red;
         }
 
         public HeatMapColorStop Clone()
@@ -250,7 +268,9 @@ namespace ArbeitszeitBericht.Models
                 return Colors.Transparent;
             }
 
-            var sorted = Stops.OrderBy(s => s.Hours).ToList();
+            // Normalize() keeps the list sorted, so a sorted copy is only made when an edit left it
+            // out of order (same result: OrderBy is stable, equal hours keep their order).
+            var sorted = IsSortedByHours(Stops) ? Stops : Stops.OrderBy(s => s.Hours).ToList();
 
             if (sorted.Count == 1)
             {
@@ -309,6 +329,15 @@ namespace ArbeitszeitBericht.Models
             }
 
             return sorted[^1].Color;
+        }
+
+        private static bool IsSortedByHours(List<HeatMapColorStop> stops)
+        {
+            for (int i = 1; i < stops.Count; i++)
+            {
+                if (stops[i].Hours < stops[i - 1].Hours) return false;
+            }
+            return true;
         }
 
         /// <summary>

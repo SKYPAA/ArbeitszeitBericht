@@ -98,27 +98,48 @@ live blur live; dragging a window edge still hides the timeline and Visuell page
 moving the window by its title bar no longer does; after a save in the editor, returning to the
 dashboard shows the new numbers.
 
-## Step 4 - editor, calendar, chart
+## Step 4 - editor, calendar, chart (done in 1.9.3.3, partly)
 
-- **Editor:** `TimelineItems.CollectionChanged -> Items.Refresh()` recreates every visible row on each
-  add/remove; `TimelineSegmentConverter` does `ToList()+IndexOf` per segment. Store
-  `PrevKind`/`NextKind` on `TimeEntryItem` (computed in `UpdateDurationsAndValidation`), bind to that,
-  drop the refresh. `CommitAllPendingEdits` scrolls through every row with `UpdateLayout()` per row -
-  commit only the focused element's binding.
-- **Bug found on the way:** Ctrl+S while typing a time saves the old value (the time TextBox uses
-  `UpdateSourceTrigger=LostFocus`, Ctrl+S keeps the focus). Fixed by the "commit the focused binding"
-  change above.
-- **Calendar** (`CustomMonthCalendar`): all 42 cells (each with its own ContextMenu) are rebuilt on
-  every change, including every cell entered while drag-selecting, plus a DB query per cell
-  (`AbsenceView.UpdatePreview` -> `GetTargetHoursConfig`). Build the cells once and update properties;
-  one shared ContextMenu; preview on MouseUp.
-- **Daily chart** (`AnalyticsControl`): ~3 elements per day (2-3k for "Alle"), rebuilt on every width
-  change and rendered even while Visuell is not shown. One `OnRender` element (or one geometry per
-  color), hit-testing in `MouseMove`, render only when visible and when the width really changed.
-- **Listen <-> Visuell** tears down and rebuilds the page each time (`ContentSource="SelectedContent"`):
-  keep both pages alive and toggle Visibility.
-- **Heatmap colors:** `HeatMapConfig.EvaluateColor` sorts the stops per call, `HeatMapColorStop.Color`
-  re-parses the hex per access, `DayColorConverter` returns new unfrozen brushes: cache + freeze.
+- **Editor rows:** the `CollectionChanged -> Items.Refresh()` (re-created every visible row on each
+  add/insert/delete, and N+1 times per opened day) is gone. Each row's track segment now binds to its
+  own `Project` and to `TimeEntryItem.PreviousEntry`/`NextEntry` (+ their `Project`), re-linked by
+  `UpdateNeighborLinks()`; `TimelineSegmentConverter` no longer copies the list and searches the row's
+  index per segment. Side effect: a segment now also repaints when a row's project is edited (it used
+  to stay stale until the next add/delete). Checked headlessly: all segment halves identical to the
+  old algorithm.
+- **Editor save:** `CommitAllPendingEdits` commits only the focused field (time box: commit + the same
+  normalization/rounding as its LostFocus; project ComboBox: the typed text) instead of scrolling every
+  row into view with a forced layout per row. **Fixes the Ctrl+S bug** (a time typed and saved with
+  Ctrl+S was saved as the old value).
+- **Calendar** (`CustomMonthCalendar`): the 42 cells are built only when the month, the data or the
+  KW setting changes; a selection change (click, each cell entered while drag-selecting, right-click,
+  `SetRange`) only updates border, background, fill opacity and bold day number of the existing cells.
+  A month change builds once instead of twice (the old month's data first); the redundant
+  `BuildCalendarGrid()` calls after `AbsenceView.LoadMonthData()` are removed. `CaptureMouse` on the
+  clicked cell was dropped (it was lost immediately by the old rebuild anyway; kept, it would block
+  drag-selecting).
+- **Daily chart** (`AnalyticsControl`): `RenderData` only stores the data while the control is not
+  visible (Listen page or another view selected) and draws when it is shown - before, it built the
+  whole chart at a 500 px fallback width and again on show. Brushes created per render are frozen.
+- **Heatmap colors:** `HeatMapColorStop.Color` caches the parsed hex, `EvaluateColor` sorts only when the
+  stops are out of order, `DayColorConverter.GetBrushForHours` returns frozen brushes. Checked
+  headlessly: identical colors to the old code for all presets, 0-14 h in 0.01 steps.
+- **Not done, deliberately (need a visual check / design decision first):**
+  - Rewriting the daily chart as one `OnRender` element / one geometry per color with `MouseMove`
+    hit-testing (2-3k elements for "Alle"): a full visual rewrite of the chart, tooltips and glass
+    styling - only worth it if "Alle" over several years feels slow.
+  - Keeping both dashboard pages alive (Listen <-> Visuell currently rebuilds the page): interacts
+    with the tab-switch spinner, `OverlayBars` on `DashboardContentHost` and the overlay layout that
+    were built recently - change it together with a visual check.
+  - One shared ContextMenu for the calendar cells (builds are rare now).
+  - The `Items.Refresh()` in `TextEditorControl.ApplyPerformanceSettings` (only on a settings change).
+
+**Needs a visual check by the user (not launched):** editor - add/insert/delete rows (line colors
+between the nodes, focus after insert), change a row's project to/from "Pause" (segment colors
+follow), Ctrl+S while typing a time like "830"; Abwesenheiten - click, Shift+click, drag-select,
+right-click inside and outside a selection, month arrows, presets, save/remove an absence; dashboard -
+switch Listen -> Visuell after changing the timeframe while Listen was shown (chart must show the
+new period).
 
 ## Step 5 - glass GPU passes (Glass + Schwebend + Glas-Effekte >= Reduziert)
 

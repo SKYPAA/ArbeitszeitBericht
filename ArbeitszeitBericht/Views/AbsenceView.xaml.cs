@@ -206,6 +206,8 @@ namespace ArbeitszeitBericht.Views
             CustomCalendar.SetRange(startDate, startDate);
         }
 
+        // Assigning DayDurations (always a new dictionary) rebuilds the calendar grid through the
+        // DayDetails binding, so callers do not call BuildCalendarGrid() afterwards.
         private void LoadMonthData()
         {
             if (string.IsNullOrEmpty(_directoryPath)) return;
@@ -236,7 +238,6 @@ namespace ArbeitszeitBericht.Views
                 if (editorWin.ShowDialog() == true)
                 {
                     LoadMonthData();
-                    CustomCalendar.BuildCalendarGrid();
                     UpdatePreview();
                     AbsenceSaved?.Invoke(this, EventArgs.Empty);
                 }
@@ -271,7 +272,6 @@ namespace ArbeitszeitBericht.Views
                 HasChanges = true;
 
                 LoadMonthData();
-                CustomCalendar.BuildCalendarGrid();
                 UpdatePreview();
 
                 ToastService.Success($"Abwesenheit für {deletedCount} Tag{(deletedCount == 1 ? "" : "e")} entfernt.");
@@ -727,7 +727,6 @@ namespace ArbeitszeitBericht.Views
                     HasChanges = true;
 
                     LoadMonthData();
-                    CustomCalendar.BuildCalendarGrid();
                     UpdatePreview();
 
                     ToastService.Success($"Abwesenheit für {deletedCount} Tag{(deletedCount == 1 ? "" : "e")} entfernt.");
@@ -741,7 +740,6 @@ namespace ArbeitszeitBericht.Views
                     HasChanges = true;
 
                     LoadMonthData();
-                    CustomCalendar.BuildCalendarGrid();
                     UpdatePreview();
 
                     ToastService.Success($"'{selectedProject}' ({savedCount} Tag{(savedCount == 1 ? "" : "e")}) gespeichert.");

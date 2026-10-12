@@ -103,11 +103,11 @@ namespace ArbeitszeitBericht.Views
             // The timeline's per-row track segment (see TextEditorControl.xaml /
             // TimelineSegmentConverter) draws a gradient from this row's node color to the
             // NEXT row's node color, so it needs to repaint whenever a neighboring row is
-            // added or removed - not just when its own Time/Project changes. A plain Binding
-            // doesn't react to CollectionChanged, so refresh the ItemsControl explicitly
-            // whenever the collection is structurally mutated (Add/Insert/Remove/Clear);
-            // this re-evaluates every row's bindings, including the segment converter.
-            TimelineItems.CollectionChanged += (s, e) => TimelineItemsControl.Items.Refresh();
+            // added or removed - not just when its own Time/Project changes. Each row binds to
+            // its PreviousEntry/NextEntry, which are re-linked on every structural change. (This
+            // used to be TimelineItemsControl.Items.Refresh(), which re-created every visible
+            // row - its ComboBox template, effects, bindings - on each add, insert or delete.)
+            TimelineItems.CollectionChanged += (s, e) => UpdateNeighborLinks();
 
             // Command bindings for Ctrl+S inside editor
             CommandBindings.Add(new CommandBinding(ApplicationCommands.Save, (s, e) => SaveCurrentFile()));
@@ -490,6 +490,15 @@ namespace ArbeitszeitBericht.Views
             DateChanged?.Invoke(this, date);
         }
 
+        private void UpdateNeighborLinks()
+        {
+            for (int i = 0; i < TimelineItems.Count; i++)
+            {
+                TimelineItems[i].PreviousEntry = i > 0 ? TimelineItems[i - 1] : null;
+                TimelineItems[i].NextEntry = i < TimelineItems.Count - 1 ? TimelineItems[i + 1] : null;
+            }
+        }
+
         private void TimelineItem_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
             if (_isLoading) return;
@@ -642,38 +651,46 @@ namespace ArbeitszeitBericht.Views
             SaveCurrentFile();
         }
 
+        // Saving must not miss an edit that is still only in a control. The project ComboBoxes
+        // push every keystroke to their row (UpdateSourceTrigger=PropertyChanged), so the only
+        // value that can be pending is in the FOCUSED field: the time TextBox commits on
+        // LostFocus, and Ctrl+S keeps the focus where it is - so a time typed and saved with
+        // Ctrl+S used to be saved as the old value. Commit that one field the same way leaving it
+        // would. (This replaced a loop that scrolled every row into view with a forced layout
+        // pass per row on every save.)
         private void CommitAllPendingEdits()
         {
-            // TimelineItemsControl is now virtualized (see XAML comment on the Timeline
-            // Section), so a row scrolled out of view has NO realized container - a plain
-            // visual-tree walk would silently skip it, which here would mean an edited-but-
-            // not-yet-committed project name in an off-screen row gets lost on save. Scroll
-            // each item into view (which forces the virtualizing panel to realize its
-            // container) before looking it up, then restore the scroll position afterwards
-            // so committing edits doesn't visibly jump the list around.
-            object? previouslyVisible = TimelineItems.Count > 0 ? TimelineItems[0] : null;
-
-            foreach (var item in TimelineItems)
+            if (Keyboard.FocusedElement is not DependencyObject focused || !IsAncestorOf(focused))
             {
-                ScrollTimelineItemIntoView(item);
-
-                var container = FindVisualChildByDataContext(TimelineItemsControl, item);
-                if (container == null) continue;
-
-                var comboBox = FindVisualChild<ComboBox>(container);
-                if (comboBox != null)
-                {
-                    var editableTextBox = comboBox.Template.FindName("PART_EditableTextBox", comboBox) as TextBox;
-                    if (editableTextBox != null)
-                    {
-                        item.Project = editableTextBox.Text;
-                    }
-                }
+                return;
             }
 
-            if (previouslyVisible != null)
+            // Only the time field: the ComboBox's inner text box is a TextBox with the row as its
+            // DataContext too.
+            if (focused is TextBox textBox && textBox.DataContext is TimeEntryItem timeItem
+                && textBox.GetBindingExpression(TextBox.TextProperty) is { } timeBinding
+                && timeBinding.ParentBinding.Path?.Path == nameof(TimeEntryItem.Time))
             {
-                ScrollTimelineItemIntoView((TimeEntryItem)previouslyVisible);
+                timeBinding.UpdateSource();
+                // Same normalization as TimeTextBox_LostFocus ("830" -> "08:30", rounded).
+                if (TimeEntryItem.TryParseTime(timeItem.Time, out var ts))
+                {
+                    timeItem.Time = RoundTimeSpan(ts).ToString(@"hh\:mm");
+                }
+                return;
+            }
+
+            // Focus inside an editable project ComboBox (its inner PART_EditableTextBox): take the
+            // typed text, as the old loop did for every row.
+            DependencyObject? current = focused;
+            while (current != null && current is not ComboBox)
+            {
+                current = VisualTreeHelper.GetParent(current);
+            }
+            if (current is ComboBox comboBox && comboBox.DataContext is TimeEntryItem projectItem
+                && comboBox.Template.FindName("PART_EditableTextBox", comboBox) is TextBox editableTextBox)
+            {
+                projectItem.Project = editableTextBox.Text;
             }
         }
 
