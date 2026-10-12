@@ -828,11 +828,21 @@ namespace ArbeitszeitBericht.Services
       InvalidateReadCache(directoryPath);
     }
 
+    // Called per time entry by the period read (thousands of times for a long period), so the
+    // answer is remembered per project name instead of trimming and lower-casing every time.
+    // Bounded: names typed in the editor also pass through here.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _isAbsenceByName = new(StringComparer.Ordinal);
+
     public static bool IsAbsenceProject(string projectName)
     {
       if (string.IsNullOrWhiteSpace(projectName)) return false;
+      if (_isAbsenceByName.TryGetValue(projectName, out bool known)) return known;
+
       string lower = projectName.Trim().ToLowerInvariant();
-      return lower is "urlaub" or "krankheit" or "krank" or "feiertag" or "freizeitausgleich" or "zeitausgleich" or "berufsschule" or "schule";
+      bool isAbsence = lower is "urlaub" or "krankheit" or "krank" or "feiertag" or "freizeitausgleich" or "zeitausgleich" or "berufsschule" or "schule";
+      if (_isAbsenceByName.Count > 2000) _isAbsenceByName.Clear();
+      _isAbsenceByName[projectName] = isAbsence;
+      return isAbsence;
     }
 
     public static bool IsOvertimeReductionAbsence(string projectName)
@@ -1335,11 +1345,12 @@ namespace ArbeitszeitBericht.Services
       return Convert.ToInt64(getIdCmd.ExecuteScalar()!);
     }
 
-    private static void AddOrUpdateSummaryObject(List<SummaryObject> summaryObjects, string summaryObjectName, TimeSpan duration, int? tfsId = null)
+    // index: the objects of summaryObjects by name (ordinal, same as the former linear search with
+    // ==), so a period read with thousands of entries does not scan the whole list per entry.
+    private static void AddOrUpdateSummaryObject(List<SummaryObject> summaryObjects, Dictionary<string, SummaryObject> index, string summaryObjectName, TimeSpan duration, int? tfsId = null)
     {
       if (duration <= TimeSpan.Zero) return;
-      var existing = summaryObjects.FirstOrDefault(x => x.Name == summaryObjectName);
-      if (existing is not null)
+      if (index.TryGetValue(summaryObjectName, out var existing))
       {
         existing.Duration += duration;
         if (tfsId.HasValue)
@@ -1349,7 +1360,9 @@ namespace ArbeitszeitBericht.Services
       }
       else
       {
-        summaryObjects.Add(new SummaryObject(summaryObjectName, duration, tfsId: tfsId));
+        var created = new SummaryObject(summaryObjectName, duration, tfsId: tfsId);
+        summaryObjects.Add(created);
+        index[summaryObjectName] = created;
       }
     }
 
@@ -1473,6 +1486,7 @@ namespace ArbeitszeitBericht.Services
     {
       List<SummaryObject> dailySummaries = [];
       List<SummaryObject> projectSummaries = [];
+      var projectIndex = new Dictionary<string, SummaryObject>();
       List<DayStat> dayStats = [];
 
       if (!DatabaseExists(directoryPath)) return (dailySummaries, projectSummaries, dayStats);
@@ -1539,7 +1553,7 @@ namespace ArbeitszeitBericht.Services
             if (string.IsNullOrEmpty(searchProject))
             {
               dailyTotal += entry.duration;
-              AddOrUpdateSummaryObject(projectSummaries, entry.project, entry.duration, entry.tfsId);
+              AddOrUpdateSummaryObject(projectSummaries, projectIndex, entry.project, entry.duration, entry.tfsId);
               if (IsAbsenceProject(entry.project))
               {
                 if (entry.duration > maxAbsenceDur)
@@ -1565,8 +1579,8 @@ namespace ArbeitszeitBericht.Services
               {
                 actualWorkTotal += entry.duration;
               }
-              AddOrUpdateSummaryObject(projectSummaries, "Gesamt", entry.duration, entry.tfsId);
-              AddOrUpdateSummaryObject(projectSummaries, date.ToString("ddd dd.MM.yyyy"), entry.duration, entry.tfsId);
+              AddOrUpdateSummaryObject(projectSummaries, projectIndex, "Gesamt", entry.duration, entry.tfsId);
+              AddOrUpdateSummaryObject(projectSummaries, projectIndex, date.ToString("ddd dd.MM.yyyy"), entry.duration, entry.tfsId);
             }
           }
         }

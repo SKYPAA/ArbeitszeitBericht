@@ -338,8 +338,9 @@ namespace ArbeitszeitBericht.Views
                     }
                 }
 
-                // Sync Heatmap Gradient & Thresholds
-                UpdateHeatMapEditorUI();
+                // Sync Heatmap Gradient & Thresholds (rebuilt only if the stops or the theme
+                // resources changed since the last build - not on every visit of the view)
+                UpdateHeatMapEditorUI(force: false);
             }
             finally
             {
@@ -351,31 +352,12 @@ namespace ArbeitszeitBericht.Views
             TextOvertimeWarningHours.Text = Properties.Settings.Default.OvertimeWarningHours.ToString("0");
             TextOvertimeWarningHours.IsEnabled = CheckBoxEnableOvertimeWarning.IsChecked == true;
 
-            // System & App Info
-            try
-            {
-                var assembly = System.Reflection.Assembly.GetExecutingAssembly();
-                var fileVersionInfo = !string.IsNullOrEmpty(assembly.Location) && File.Exists(assembly.Location)
-                    ? System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location)
-                    : null;
-                string displayVersion = fileVersionInfo?.FileVersion ?? assembly.GetName().Version?.ToString() ?? "1.0.0.0";
-                TextAppVersion.Text = $"v{displayVersion}";
-                var assemblyLocation = assembly.Location;
-                if (!string.IsNullOrEmpty(assemblyLocation) && File.Exists(assemblyLocation))
-                {
-                    TextBuildDate.Text = File.GetLastWriteTime(assemblyLocation).ToString("dd.MM.yyyy HH:mm");
-                }
-                else
-                {
-                    TextBuildDate.Text = DateTime.Now.ToString("dd.MM.yyyy");
-                }
-                TextFramework.Text = RuntimeInformation.FrameworkDescription;
-                TextOSVersion.Text = RuntimeInformation.OSDescription;
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Fehler beim Laden der Systeminformationen für die Einstellungen.");
-            }
+            // System & App Info (computed once per run - it cannot change while the app runs)
+            var info = SystemInfo.Value;
+            TextAppVersion.Text = info.Version;
+            TextBuildDate.Text = info.BuildDate;
+            TextFramework.Text = info.Framework;
+            TextOSVersion.Text = info.OS;
         }
 
         private void ButtonSelectDb_Click(object sender, RoutedEventArgs e)
@@ -867,17 +849,56 @@ namespace ArbeitszeitBericht.Views
 
         private bool _isUpdatingHeatMapEditor = false;
 
-        private void UpdateHeatMapEditorUI()
+        private static readonly Lazy<(string Version, string BuildDate, string Framework, string OS)> SystemInfo = new(() =>
         {
+            try
+            {
+                var assembly = System.Reflection.Assembly.GetExecutingAssembly();
+                var fileVersionInfo = !string.IsNullOrEmpty(assembly.Location) && File.Exists(assembly.Location)
+                    ? System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location)
+                    : null;
+                string displayVersion = fileVersionInfo?.FileVersion ?? assembly.GetName().Version?.ToString() ?? "1.0.0.0";
+                var assemblyLocation = assembly.Location;
+                string buildDate = !string.IsNullOrEmpty(assemblyLocation) && File.Exists(assemblyLocation)
+                    ? File.GetLastWriteTime(assemblyLocation).ToString("dd.MM.yyyy HH:mm")
+                    : DateTime.Now.ToString("dd.MM.yyyy");
+                return ($"v{displayVersion}", buildDate, RuntimeInformation.FrameworkDescription, RuntimeInformation.OSDescription);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Fehler beim Laden der Systeminformationen für die Einstellungen.");
+                return (string.Empty, string.Empty, string.Empty, string.Empty);
+            }
+        });
+
+        // What the heatmap editor was last built from: the stops and the theme resources (every
+        // ApplyTheme merges new dictionary instances, and the cards take some brushes from them).
+        private string? _heatMapEditorStopsKey;
+        private object? _heatMapEditorThemeDictionary;
+
+        private void UpdateHeatMapEditorUI(bool force = true)
+        {
+            var config = HeatMapConfig.Current;
+            if (config.Stops == null || config.Stops.Count < 2)
+            {
+                config = HeatMapConfig.CreateThemeDefault();
+            }
+
+            string stopsKey = string.Join(";", config.Stops.Select(stop =>
+                $"{stop.Hours.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{stop.ColorHex}|{stop.TransitionMode}"));
+            var themeDictionaries = Application.Current?.Resources.MergedDictionaries;
+            object? themeDictionary = themeDictionaries != null && themeDictionaries.Count > 0 ? themeDictionaries[^1] : null;
+            if (!force && stopsKey == _heatMapEditorStopsKey && ReferenceEquals(themeDictionary, _heatMapEditorThemeDictionary)
+                && PanelHeatMapStops.Children.Count > 0)
+            {
+                return;
+            }
+            _heatMapEditorStopsKey = stopsKey;
+            _heatMapEditorThemeDictionary = themeDictionary;
+
             _isUpdatingHeatMapEditor = true;
             try
             {
-                var config = HeatMapConfig.Current;
-                if (config.Stops == null || config.Stops.Count < 2)
-                {
-                    config = HeatMapConfig.CreateThemeDefault();
-                }
-
                 // 1. Render Graphic Gradient Preview Bar
                 RectGradientPreview.Fill = config.CreatePreviewBrush(10.0);
 

@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Windows.Threading;
 using Serilog;
 
 namespace ArbeitszeitBericht.Services
@@ -24,20 +23,25 @@ namespace ArbeitszeitBericht.Services
   /// minimum: bump an in-memory counter under a lock and return. Persisting to SQLite happens
   /// separately, on a timer, well off the hook's call path.
   ///
-  /// Threading: WH_KEYBOARD_LL delivers its callback on the thread that installed the hook -
-  /// here, the UI thread, since Start() is only ever called from App.OnStartup or a Settings
-  /// checkbox handler. The flush timer is therefore deliberately a DispatcherTimer (UI thread)
-  /// rather than a plain background Timer: every other part of this app only ever touches the
-  /// SQLite database from the UI thread, so a background-thread flush racing a UI-thread save/
-  /// load of the same file is exactly what SQLite's file locking rejects ("database is
-  /// locked"). Keeping everything on one thread avoids that class of failure entirely instead
-  /// of working around it with retries/PRAGMA busy_timeout.
+  /// Threading: WH_KEYBOARD_LL delivers its callback on the thread that installed the hook,
+  /// through that thread's message loop. The hook therefore lives on its own background
+  /// thread with its own message loop (it used to be installed on the UI thread, so every
+  /// moment the UI thread was busy - loading data, laying out a view - delayed every keystroke
+  /// in every application, and a long enough stall made Windows silently remove the hook).
+  /// The buffered counts are written by a thread-pool timer; the buffer is swapped under the
+  /// lock and written outside it, so the hook callback never waits for the database. A
+  /// background write is safe: the rest of the app reads the database from background
+  /// threads too (dashboard, project list), and Microsoft.Data.Sqlite waits for a busy
+  /// database instead of failing.
   /// </summary>
   public static class KeystrokeActivityService
   {
     private const int WH_KEYBOARD_LL = 13;
     private const int WM_KEYDOWN = 0x0100;
     private const int WM_SYSKEYDOWN = 0x0104;
+    private const int WM_QUIT = 0x0012;
+    private const int WM_USER = 0x0400;
+    private const uint PM_NOREMOVE = 0x0000;
 
     // Flush cadence for persisting buffered counts to SQLite. Kept well under a minute so a
     // crash/forced-close loses at most a few seconds of counts, not much more than that.
@@ -51,10 +55,12 @@ namespace ArbeitszeitBericht.Services
     private static readonly LowLevelKeyboardProc _hookProc = HookCallback;
 
     private static IntPtr _hookHandle = IntPtr.Zero;
+    private static Thread? _hookThread;
+    private static uint _hookThreadId;
     private static readonly object _bufferLock = new();
-    private static readonly Dictionary<(DateTime Date, int MinuteOfDay), long> _pendingCounts = new();
+    private static Dictionary<(DateTime Date, int MinuteOfDay), long> _pendingCounts = new();
 
-    private static DispatcherTimer? _flushTimer;
+    private static System.Threading.Timer? _flushTimer;
     private static bool _enabled;
 
     /// <summary>
@@ -90,33 +96,23 @@ namespace ArbeitszeitBericht.Services
     {
       try
       {
-        using var currentProcess = System.Diagnostics.Process.GetCurrentProcess();
-        using var currentModule = currentProcess.MainModule;
-        IntPtr moduleHandle = GetModuleHandle(currentModule?.ModuleName);
-        _hookHandle = SetWindowsHookEx(WH_KEYBOARD_LL, _hookProc, moduleHandle, 0);
-
-        if (_hookHandle == IntPtr.Zero)
+        if (!StartHookThread(out int error))
         {
-          Log.Warning("Aktivitäts-Zeitleiste: Tastatur-Hook konnte nicht installiert werden (Fehlercode {Error}).", Marshal.GetLastWin32Error());
+          Log.Warning("Aktivitäts-Zeitleiste: Tastatur-Hook konnte nicht installiert werden (Fehlercode {Error}).", error);
           _enabled = false;
           return;
         }
 
-        // A DispatcherTimer, not a background Timer - see the threading note on this
-        // class's doc comment above. Start() always runs on the UI thread, so this timer's
-        // Tick fires there too, same as every other timer in this app (_previewTimer,
-        // _statusTimer, _activityRefreshTimer in TextEditorControl).
-        _flushTimer = new DispatcherTimer { Interval = FlushInterval };
-        _flushTimer.Tick += (s, e) => Flush();
-        _flushTimer.Start();
+        _flushTimer = new System.Threading.Timer(_ => Flush(), null, FlushInterval, FlushInterval);
 
         // Best-effort, once per Start(): keeps the KeystrokeActivity table from growing
-        // forever. Failure here (e.g. no folder bound yet) is harmless and logged inside
+        // forever. In the background - at app start this is the first database access.
+        // Failure here (e.g. no folder bound yet) is harmless and logged inside
         // PruneOldKeystrokeActivity itself.
         string startupFolder = ArbeitszeitBericht.Properties.Settings.Default.FolderPath;
         if (!string.IsNullOrEmpty(startupFolder))
         {
-          DatabaseService.PruneOldKeystrokeActivity(startupFolder);
+          Task.Run(() => DatabaseService.PruneOldKeystrokeActivity(startupFolder));
         }
 
         Log.Information("Aktivitäts-Zeitleiste: Tastatur-Aktivitätszählung gestartet.");
@@ -128,15 +124,71 @@ namespace ArbeitszeitBericht.Services
       }
     }
 
-    private static void Stop()
+    // Installs the hook on a dedicated thread and runs that thread's message loop until Stop()
+    // posts WM_QUIT to it. Returns once the hook is installed (or failed to install).
+    private static bool StartHookThread(out int error)
     {
-      _flushTimer?.Stop();
-      _flushTimer = null;
+      bool installed = false;
+      int installError = 0;
+      using var ready = new ManualResetEventSlim(false);
 
-      if (_hookHandle != IntPtr.Zero)
+      var thread = new Thread(() =>
       {
+        _hookThreadId = GetCurrentThreadId();
+        // Make sure the thread has a message queue before anyone posts WM_QUIT to it.
+        PeekMessage(out _, IntPtr.Zero, WM_USER, WM_USER, PM_NOREMOVE);
+
+        using (var currentProcess = System.Diagnostics.Process.GetCurrentProcess())
+        using (var currentModule = currentProcess.MainModule)
+        {
+          IntPtr moduleHandle = GetModuleHandle(currentModule?.ModuleName);
+          _hookHandle = SetWindowsHookEx(WH_KEYBOARD_LL, _hookProc, moduleHandle, 0);
+        }
+        installed = _hookHandle != IntPtr.Zero;
+        installError = installed ? 0 : Marshal.GetLastWin32Error();
+        ready.Set();
+        if (!installed) return;
+
+        // The hook callback is delivered from inside GetMessage; nothing else is ever posted to
+        // this thread except WM_QUIT (GetMessage then returns 0).
+        while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0)
+        {
+        }
+
         UnhookWindowsHookEx(_hookHandle);
         _hookHandle = IntPtr.Zero;
+      })
+      {
+        IsBackground = true,
+        Name = "Keystroke activity hook"
+      };
+
+      thread.Start();
+      ready.Wait();
+      error = installError;
+
+      if (!installed)
+      {
+        thread.Join();
+        _hookThreadId = 0;
+        return false;
+      }
+
+      _hookThread = thread;
+      return true;
+    }
+
+    private static void Stop()
+    {
+      _flushTimer?.Dispose();
+      _flushTimer = null;
+
+      if (_hookThread != null)
+      {
+        PostThreadMessage(_hookThreadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+        _hookThread.Join(TimeSpan.FromSeconds(2));
+        _hookThread = null;
+        _hookThreadId = 0;
       }
 
       // Persist whatever was still buffered rather than discarding the last few seconds of
@@ -146,32 +198,35 @@ namespace ArbeitszeitBericht.Services
     }
 
     /// <summary>
-    /// Flushes any buffered counts to disk immediately. Called on the periodic timer, when
-    /// disabling the feature, when switching the target directory and on app exit.
+    /// Flushes any buffered counts to disk immediately. Called on the periodic timer (thread
+    /// pool), when disabling the feature and on app exit. The buffer is swapped under the lock
+    /// and written outside it, so keystrokes are never held up by the database write; two
+    /// overlapping flushes are harmless (counts are added, see SaveKeystrokeCounts).
     /// </summary>
     public static void Flush()
     {
-      lock (_bufferLock)
-      {
-        FlushLocked();
-      }
-    }
-
-    // Must be called with _bufferLock already held.
-    private static void FlushLocked()
-    {
       string directoryPath = ArbeitszeitBericht.Properties.Settings.Default.FolderPath;
-      if (_pendingCounts.Count == 0 || string.IsNullOrEmpty(directoryPath))
+      if (string.IsNullOrEmpty(directoryPath))
       {
         return;
       }
 
-      var batch = new List<(DateTime Date, int MinuteOfDay, long Count)>(_pendingCounts.Count);
-      foreach (var kvp in _pendingCounts)
+      Dictionary<(DateTime Date, int MinuteOfDay), long> counts;
+      lock (_bufferLock)
+      {
+        if (_pendingCounts.Count == 0)
+        {
+          return;
+        }
+        counts = _pendingCounts;
+        _pendingCounts = new Dictionary<(DateTime Date, int MinuteOfDay), long>();
+      }
+
+      var batch = new List<(DateTime Date, int MinuteOfDay, long Count)>(counts.Count);
+      foreach (var kvp in counts)
       {
         batch.Add((kvp.Key.Date, kvp.Key.MinuteOfDay, kvp.Value));
       }
-      _pendingCounts.Clear();
 
       try
       {
@@ -203,6 +258,18 @@ namespace ArbeitszeitBericht.Services
       return CallNextHookEx(_hookHandle, nCode, wParam, lParam);
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MSG
+    {
+      public IntPtr hwnd;
+      public uint message;
+      public IntPtr wParam;
+      public IntPtr lParam;
+      public uint time;
+      public int ptX;
+      public int ptY;
+    }
+
     [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
 
@@ -212,6 +279,20 @@ namespace ArbeitszeitBericht.Services
 
     [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PeekMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
 
     [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern IntPtr GetModuleHandle(string? lpModuleName);

@@ -1261,7 +1261,9 @@ namespace ArbeitszeitBericht.Views
 
         if (width <= 0 || height <= 0) return;
 
-        NavSlidingIndicator.BorderBrush = (Brush)FindResource("PrimaryBrush");
+        // A resource reference, not FindResource: a fixed brush replaced the XAML's DynamicResource,
+        // so after a theme change the pill kept the old color until the next navigation.
+        NavSlidingIndicator.SetResourceReference(Border.BorderBrushProperty, "PrimaryBrush");
 
         if (animate && IsLoaded)
         {

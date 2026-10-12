@@ -176,14 +176,26 @@ the frosted bars must show the blurred content right away on every switch (no fr
 edges of the bar holes must look as before; the toast must still be frosted; the lens pills must
 still bend the labels when sliding. Schatten = Aus: the slider thumbs have no shadow.
 
-## Smaller items
+## Smaller items (done in 1.9.3.5)
 
-- Keyboard hook (`KeystrokeActivityService`) is installed on the UI thread: any UI stall delays every
-  keystroke system-wide and Windows silently removes the hook after `LowLevelHooksTimeout`. Own thread
-  with its own message loop; flush off the UI thread.
-- `ReadFilesInRange`: `FirstOrDefault` per row (use a Dictionary), culture-sensitive
-  `TimeSpan.Parse` (use `ParseExact` invariant), `IsAbsenceProject` allocates per call.
-- Settings view recomputes static system info (file versions, registry) and rebuilds all heatmap cards
-  on every visit.
-- `NavSlidingIndicator.BorderBrush = FindResource(...)` (`MainWindow.xaml.cs`) replaces the
-  DynamicResource, so after a theme change the pill keeps the old color until the next navigation.
+- **Keyboard hook off the UI thread:** `KeystrokeActivityService` installs `WH_KEYBOARD_LL` on its own
+  background thread with its own message loop (Windows delivers the callback on the installing
+  thread, so on the UI thread every UI stall delayed every keystroke system-wide and a long one made
+  Windows silently remove the hook). The 20 s flush runs on a thread-pool timer and writes outside the
+  counter lock (it used to hold the lock - and thereby the hook - during the database write); the
+  start-up prune runs in the background. Checked headlessly: hook on its own thread, counts flushed to
+  the database, the thread ends at once when switched off.
+- **Period read:** project summaries are found by a dictionary instead of a linear search per entry,
+  `IsAbsenceProject` remembers its answer per project name. 4-year read of the synthetic database:
+  34 -> 27 ms (totals checked against a direct SQL sum).
+- **Settings view:** the heatmap editor is rebuilt on a revisit only if the stops or the theme
+  dictionaries changed; the system info (file version, build date, runtime, OS) is computed once.
+- **Bug fixed:** the sidebar's sliding pill kept its old border color after a theme change
+  (`FindResource` replaced the XAML's DynamicResource); it now keeps a resource reference.
+- Left as is: culture-sensitive `TimeSpan.Parse` in the period read (switching to `ParseExact` would
+  reject legacy rows without seconds; the gain is small).
+
+**Needs a visual check by the user (not launched):** Aktivitäts-Zeitleiste on - typing still counts
+(bars in today's editor grow within a minute), switching the feature off and on, closing the app
+while it is on; Settings - heatmap editor after a theme change shows the new theme's look, editing a
+stop still updates the cards; the sidebar pill border after a theme change.
