@@ -842,12 +842,14 @@ namespace ArbeitszeitBericht.Services
       return lower is "freizeitausgleich" or "zeitausgleich";
     }
 
-    public static PeriodSummary CalculatePeriodSummary(string directoryPath, DateTime fromDate, DateTime toDate)
+    // cancellationToken: checked per row while reading, so a dashboard refresh that has been
+    // superseded by a newer one stops early (OperationCanceledException) instead of finishing.
+    public static PeriodSummary CalculatePeriodSummary(string directoryPath, DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default)
     {
       var summary = new PeriodSummary();
       var targetConfig = GetTargetHoursConfig(directoryPath);
 
-      var (dailySummaries, projectSummaries, dayStats) = ReadFilesInRange(directoryPath, fromDate, toDate);
+      var (dailySummaries, projectSummaries, dayStats) = ReadFilesInRange(directoryPath, fromDate, toDate, cancellationToken: cancellationToken);
       summary.DailySummaries = dailySummaries;
       summary.ProjectSummaries = projectSummaries;
       summary.DayStats = dayStats;
@@ -1467,7 +1469,7 @@ namespace ArbeitszeitBericht.Services
     }
 
     public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries, List<DayStat> dayStats)
-        ReadFilesInRange(string directoryPath, DateTime fromDate, DateTime toDate, string searchProject = "")
+        ReadFilesInRange(string directoryPath, DateTime fromDate, DateTime toDate, string searchProject = "", CancellationToken cancellationToken = default)
     {
       List<SummaryObject> dailySummaries = [];
       List<SummaryObject> projectSummaries = [];
@@ -1497,6 +1499,7 @@ namespace ArbeitszeitBericht.Services
 
       while (reader.Read())
       {
+        cancellationToken.ThrowIfCancellationRequested();
         string   entryDate = reader.GetString(0);
         TimeSpan start     = TimeSpan.Parse(reader.GetString(1));
         TimeSpan end       = TimeSpan.Parse(reader.GetString(2));
@@ -1511,6 +1514,7 @@ namespace ArbeitszeitBericht.Services
 
       foreach (var kvp in entriesByDate.OrderBy(x => x.Key))
       {
+        cancellationToken.ThrowIfCancellationRequested();
         DateTime date       = DateTime.ParseExact(kvp.Key, "yyyy-MM-dd", null);
         TimeSpan dailyTotal = TimeSpan.Zero;
         TimeSpan breakTotal = TimeSpan.Zero;

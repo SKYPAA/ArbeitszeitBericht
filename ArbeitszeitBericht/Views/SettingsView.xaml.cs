@@ -548,7 +548,11 @@ namespace ArbeitszeitBericht.Views
             // time - IsLoaded is false in that narrow window, so this never persists a
             // premature 0 on a fresh view.
             if (_isUpdatingSettingsUI || !IsLoaded) return;
-            App.SetShadowLevel((int)Math.Round(e.NewValue));
+            // The slider snaps to 0.5 steps, so two steps round to the same level: only a real
+            // change is saved and announced to every open view.
+            int level = (int)Math.Round(e.NewValue);
+            if (level == App.ShadowLevel) return;
+            App.SetShadowLevel(level);
         }
 
         private void CheckBoxEnableTimelineGradient_Click(object sender, RoutedEventArgs e)
@@ -566,13 +570,17 @@ namespace ArbeitszeitBericht.Views
         private void SliderAnimationLevel_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
             if (_isUpdatingSettingsUI || !IsLoaded) return;
-            App.SetAnimationLevel((int)Math.Round(e.NewValue));
+            int level = (int)Math.Round(e.NewValue);
+            if (level == App.AnimationLevel) return;
+            App.SetAnimationLevel(level);
         }
 
         private void SliderGlassLevel_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
             if (_isUpdatingSettingsUI || !IsLoaded) return;
-            App.SetGlassLevel((int)Math.Round(e.NewValue));
+            int level = (int)Math.Round(e.NewValue);
+            if (level == App.GlassLevel) return;
+            App.SetGlassLevel(level);
         }
 
         private void ButtonGlassLevelHelp_Click(object sender, RoutedEventArgs e)

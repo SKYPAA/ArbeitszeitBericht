@@ -126,11 +126,14 @@ namespace ArbeitszeitBericht
             // Listen for system theme changes in real time
             SystemEvents.UserPreferenceChanged += (s, ev) =>
             {
-                // Also re-evaluated when the glass state itself flips (Windows transparency
-                // effects or High Contrast toggled), not only for the System theme mode.
-                // The Windows "Animationseffekte" switch decides whether glass motion (press squish,
-                // droplet pills) may play, so a change of it is re-evaluated too.
-                if (CurrentThemeMode == AppThemeMode.System || IsGlassActive != _lastGlassActive
+                // Windows raises this for every preference change (wallpaper, unlock, locale,
+                // taskbar, Remote Desktop, ...). ApplyTheme rebuilds every resource dictionary
+                // and re-resolves all resources of every window, so it only runs when something
+                // it depends on really changed: the Windows light/dark mode in System theme mode,
+                // the glass state (Windows transparency effects or High Contrast toggled), or the
+                // Windows "Animationseffekte" switch (decides whether glass motion may play).
+                bool systemThemeChanged = CurrentThemeMode == AppThemeMode.System && IsWindowsInDarkMode() != IsDarkMode;
+                if (systemThemeChanged || IsGlassActive != _lastGlassActive
                     || SystemParameters.ClientAreaAnimation != _lastOsAnimations)
                 {
                     Current?.Dispatcher.Invoke(ApplyTheme);
@@ -344,7 +347,9 @@ namespace ArbeitszeitBericht
             // gates the handful of shadows kept Full-only (save/primary buttons, toasts).
             PerformanceState.Instance.ShowShadows = ShadowLevel > 0;
             PerformanceState.Instance.ShowShadowsFull = ShadowLevel >= MaxShadowLevel;
-            ApplyTheme();
+            // No ApplyTheme(): no resource dictionary depends on the performance levels (see the
+            // note at the end of ApplyTheme), and rebuilding them all re-resolves every resource
+            // of every window - on each step of the slider.
             PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
@@ -353,7 +358,6 @@ namespace ArbeitszeitBericht
             TimelineGradientEnabled = enabled;
             ArbeitszeitBericht.Properties.Settings.Default.EnableTimelineGradient = enabled;
             ArbeitszeitBericht.Properties.Settings.Default.Save();
-            ApplyTheme();
             PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
@@ -375,7 +379,7 @@ namespace ArbeitszeitBericht
             GlassLevel = ClampGlassLevel(level);
             ArbeitszeitBericht.Properties.Settings.Default.GlassLevel = GlassLevel;
             ArbeitszeitBericht.Properties.Settings.Default.Save();
-            ApplyTheme();
+            UpdatePerformanceFlags();
             PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
@@ -384,7 +388,7 @@ namespace ArbeitszeitBericht
             AnimationLevel = ClampAnimationLevel(level);
             ArbeitszeitBericht.Properties.Settings.Default.AnimationLevel = AnimationLevel;
             ArbeitszeitBericht.Properties.Settings.Default.Save();
-            ApplyTheme();
+            UpdatePerformanceFlags();
             PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
@@ -453,27 +457,8 @@ namespace ArbeitszeitBericht
                 // styles read it through DynamicResource, so this re-lays out every open window.
                 bool floating = CurrentLayoutMode == AppLayoutMode.Floating;
 
-                // Live blur of app content needs real Liquid Glass (a solid window has nothing
-                // translucent to show it through) and the "Glas-Effekte" slider switched on;
-                // the overlay bars additionally need the floating layout.
-                // Accessibility / hardening: over Remote Desktop WPF renders in software (blur is slow,
-                // the lens shader does not run at all), so the heavy stages stay off there; and when
-                // Windows animation effects are switched off, glass motion stays off too.
-                bool remote = SystemParameters.IsRemoteSession;
                 _lastOsAnimations = SystemParameters.ClientAreaAnimation;
-                bool glassLive = _lastGlassActive && !remote && GlassLevel >= Helpers.PerformanceStages.GlassLiveStage;
-                PerformanceState.Instance.UseGlassLive = glassLive;
-                PerformanceState.Instance.UseOverlayBars = glassLive && floating;
-
-                // Control restyle (Phase 5): the glass look of buttons/fields/pills follows the
-                // material alone; the press squish needs animations on at all, the droplet
-                // motion of the selection pills only at the top animation stage.
-                PerformanceState.Instance.UseGlassControls = _lastGlassActive;
-                PerformanceState.Instance.UseGlassPress = _lastGlassActive && _lastOsAnimations && AnimationLevel > 0;
-                PerformanceState.Instance.UseLiquidMotion = _lastGlassActive && _lastOsAnimations && AnimationLevel >= MaxAnimationLevel;
-                PerformanceState.Instance.UseLiquidLens = _lastGlassActive && !remote
-                    && GlassLevel >= Helpers.PerformanceStages.GlassLensStage
-                    && Effects.LiquidGlassEffect.IsSupported;
+                UpdatePerformanceFlags();
                 string layoutXamlPath = floating
                     ? "pack://application:,,,/Themes/Layout/Floating.xaml"
                     : "pack://application:,,,/Themes/Layout/Classic.xaml";
@@ -501,6 +486,38 @@ namespace ArbeitszeitBericht
             }
             Log.Information($"Material: {(IsGlassActive ? "Glass" : "Solid")} (gespeichert: {CurrentMaterialMode}, Backdrop = {CurrentBackdropKind}), Layout = {CurrentLayoutMode}, GlasEffekte = {GlassLevel}, Deckkraft = {GlassResourceBuilder.EffectiveOpacity:0.00} (Minimum {GlassResourceBuilder.MinimumOpacity:0.00})");
             Log.Information($"Farbschema angewendet: ThemeMode = {CurrentThemeMode}, IsDarkMode = {IsDarkMode}, ShadowLevel = {ShadowLevel}, TimelineGradientEnabled = {TimelineGradientEnabled}, AnimationLevel = {AnimationLevel}");
+        }
+
+        /// <summary>
+        /// Derives the runtime glass/motion flags on PerformanceState from the material, layout,
+        /// the "Glas-Effekte" and "Animationen" levels and the situation (Remote Desktop, Windows
+        /// animation effects). Called by ApplyTheme and, without rebuilding any resources, by the
+        /// level setters.
+        /// </summary>
+        private static void UpdatePerformanceFlags()
+        {
+            bool floating = CurrentLayoutMode == AppLayoutMode.Floating;
+
+            // Live blur of app content needs real Liquid Glass (a solid window has nothing
+            // translucent to show it through) and the "Glas-Effekte" slider switched on;
+            // the overlay bars additionally need the floating layout.
+            // Accessibility / hardening: over Remote Desktop WPF renders in software (blur is slow,
+            // the lens shader does not run at all), so the heavy stages stay off there; and when
+            // Windows animation effects are switched off, glass motion stays off too.
+            bool remote = SystemParameters.IsRemoteSession;
+            bool glassLive = _lastGlassActive && !remote && GlassLevel >= Helpers.PerformanceStages.GlassLiveStage;
+            PerformanceState.Instance.UseGlassLive = glassLive;
+            PerformanceState.Instance.UseOverlayBars = glassLive && floating;
+
+            // Control restyle (Phase 5): the glass look of buttons/fields/pills follows the
+            // material alone; the press squish needs animations on at all, the droplet
+            // motion of the selection pills only at the top animation stage.
+            PerformanceState.Instance.UseGlassControls = _lastGlassActive;
+            PerformanceState.Instance.UseGlassPress = _lastGlassActive && _lastOsAnimations && AnimationLevel > 0;
+            PerformanceState.Instance.UseLiquidMotion = _lastGlassActive && _lastOsAnimations && AnimationLevel >= MaxAnimationLevel;
+            PerformanceState.Instance.UseLiquidLens = _lastGlassActive && !remote
+                && GlassLevel >= Helpers.PerformanceStages.GlassLensStage
+                && Effects.LiquidGlassEffect.IsSupported;
         }
 
         public static bool IsWindowsInDarkMode()

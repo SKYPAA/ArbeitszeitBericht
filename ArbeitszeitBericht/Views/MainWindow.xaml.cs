@@ -216,41 +216,32 @@ namespace ArbeitszeitBericht.Views
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
       const int WM_GETMINMAXINFO = 0x0024;
+      const int WM_SIZING = 0x0214;
       const int WM_ENTERSIZEMOVE = 0x0231;
       const int WM_EXITSIZEMOVE = 0x0232;
 
+      // WM_ENTERSIZEMOVE/WM_EXITSIZEMOVE bracket every modal move OR size loop, so a plain drag
+      // of the title bar used to suspend (and afterwards rebuild) the timeline, the Visuell page
+      // and every live blur layer although moving needs no layout at all. WM_SIZING is only sent
+      // while an edge or corner is dragged, before each size step, so the suspend starts there.
       if (msg == WM_ENTERSIZEMOVE)
       {
-        // Fires exactly once when the user starts dragging a window edge/corner (as opposed
-        // to WM_SIZE/WM_WINDOWPOSCHANGED, which fire continuously - dozens of times per
-        // second - for every intermediate size during the drag). A profiler trace showed the
-        // resize lag isn't any single expensive element in the timeline; it's WPF running a
-        // full measure/arrange pass on the whole (still fairly heavy, ~12+ elements per row)
-        // timeline list on every one of those many messages. Hiding the timeline's content
-        // for the duration of the drag means those WM_SIZE messages have nothing expensive
-        // to lay out, so the drag itself stays smooth; EndResizeSuspend below restores it the
-        // moment the drag ends.
-        GetActiveEditorControl()?.BeginResizeSuspend();
-
-        // AnalyticsCtrl (the "Visuell" tab's daily-hours chart) has the same per-WM_SIZE
-        // full-rebuild cost as the timeline above, but it isn't hosted in EditorHostGrid -
-        // it's a single always-present control on the Overview/Analytics TabControl, not
-        // swapped per open tab - so it's reached directly by name here instead of through
-        // GetActiveEditorControl(). Safe to call even when the "Listen" tab is the one
-        // actually visible: BeginResizeSuspend no-ops when its own chart isn't currently
-        // shown, and hiding it while off-screen costs nothing either way.
-        AnalyticsCtrl?.BeginResizeSuspend();
-
-        // Live blur (LiveBlurLayer) re-renders its source on every layout pass, which a drag
-        // triggers dozens of times per second: it steps aside until the drag ends. (The bars'
-        // masked-out shape stays, so no sharp content leaks through while the blur is off.)
-        Helpers.PerformanceState.Instance.IsResizing = true;
+        _inSizeMoveLoop = true;
+      }
+      else if (msg == WM_SIZING)
+      {
+        if (_inSizeMoveLoop && !_resizeSuspended)
+        {
+          BeginResizeSuspend();
+        }
       }
       else if (msg == WM_EXITSIZEMOVE)
       {
-        GetActiveEditorControl()?.EndResizeSuspend();
-        AnalyticsCtrl?.EndResizeSuspend();
-        Helpers.PerformanceState.Instance.IsResizing = false;
+        _inSizeMoveLoop = false;
+        if (_resizeSuspended)
+        {
+          EndResizeSuspend();
+        }
       }
 
       if (msg == WM_GETMINMAXINFO)
@@ -267,6 +258,47 @@ namespace ArbeitszeitBericht.Views
       }
 
       return IntPtr.Zero;
+    }
+
+    private bool _inSizeMoveLoop;
+    private bool _resizeSuspended;
+
+    private void BeginResizeSuspend()
+    {
+      _resizeSuspended = true;
+
+      // Runs once per drag of a window edge/corner (as opposed to
+      // WM_SIZE/WM_WINDOWPOSCHANGED, which fire continuously - dozens of times per
+      // second - for every intermediate size during the drag). A profiler trace showed the
+      // resize lag isn't any single expensive element in the timeline; it's WPF running a
+      // full measure/arrange pass on the whole (still fairly heavy, ~12+ elements per row)
+      // timeline list on every one of those many messages. Hiding the timeline's content
+      // for the duration of the drag means those WM_SIZE messages have nothing expensive
+      // to lay out, so the drag itself stays smooth; EndResizeSuspend below restores it the
+      // moment the drag ends.
+      GetActiveEditorControl()?.BeginResizeSuspend();
+
+      // AnalyticsCtrl (the "Visuell" tab's daily-hours chart) has the same per-WM_SIZE
+      // full-rebuild cost as the timeline above, but it isn't hosted in EditorHostGrid -
+      // it's a single always-present control on the Overview/Analytics TabControl, not
+      // swapped per open tab - so it's reached directly by name here instead of through
+      // GetActiveEditorControl(). Safe to call even when the "Listen" tab is the one
+      // actually visible: BeginResizeSuspend no-ops when its own chart isn't currently
+      // shown, and hiding it while off-screen costs nothing either way.
+      AnalyticsCtrl?.BeginResizeSuspend();
+
+      // Live blur (LiveBlurLayer) re-renders its source on every layout pass, which a drag
+      // triggers dozens of times per second: it steps aside until the drag ends. (The bars'
+      // masked-out shape stays, so no sharp content leaks through while the blur is off.)
+      Helpers.PerformanceState.Instance.IsResizing = true;
+    }
+
+    private void EndResizeSuspend()
+    {
+      _resizeSuspended = false;
+      GetActiveEditorControl()?.EndResizeSuspend();
+      AnalyticsCtrl?.EndResizeSuspend();
+      Helpers.PerformanceState.Instance.IsResizing = false;
     }
 
     private TextEditorControl? GetActiveEditorControl()
@@ -728,9 +760,13 @@ namespace ArbeitszeitBericht.Views
       ApplyCardVisibility();
     }
 
+    // Called by the Serilog sink from whatever thread logged. BeginInvoke, not Invoke: a
+    // background database load that logs must not wait until the UI thread is free (Invoke
+    // blocked it for as long as the UI thread was busy). Same priority for both methods, so the
+    // lines keep their order.
     private void AppendLogToTextBox(string timestamp, LogEventLevel level, string message)
     {
-      Dispatcher.Invoke(() =>
+      Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
       {
         var paragraph = new Paragraph { Margin = new Thickness(0) };
 
@@ -773,7 +809,7 @@ namespace ArbeitszeitBericht.Views
 
     private void AppendLogSectionHeader(string title)
     {
-      Dispatcher.Invoke(() =>
+      Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
       {
         if (LogDocument.Blocks.Count > 0)
         {
@@ -951,6 +987,10 @@ namespace ArbeitszeitBericht.Views
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
       ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
+      if (_dashboardStale)
+      {
+        RefreshDashboardIfValid();
+      }
       UpdateNavSlidingIndicator(NavButtonDashboard, animate: true);
       RecordNavHistory();
     }
@@ -1689,8 +1729,21 @@ namespace ArbeitszeitBericht.Views
       RefreshDashboardIfValid();
     }
 
+    // Saves in the editor, Abwesenheiten, Projekte and Soll-Zeiten all change what the dashboard
+    // shows. While the dashboard is not on screen it is only marked stale and reloaded when it is
+    // shown again (SelectDashboardView), instead of recalculating and rebinding lists and chart
+    // behind the view the user is working in - on every Ctrl+S.
+    private bool _dashboardStale;
+
     private void RefreshDashboardIfValid()
     {
+      if (GridDashboard.Visibility != Visibility.Visible)
+      {
+        _dashboardStale = true;
+        return;
+      }
+
+      _dashboardStale = false;
       string path = TextBoxDataPath.Text;
       if (MainViewModel.DirectoryExists(path))
       {
@@ -2071,11 +2124,10 @@ namespace ArbeitszeitBericht.Views
 
     private void SettingsCtrl_HeatMapConfigChanged(object? sender, EventArgs e)
     {
-      if (AbsenceCtrl != null && MainViewModel.DirectoryExists(TextBoxDataPath.Text))
-      {
-        AbsenceCtrl.InitializeData(TextBoxDataPath.Text);
-      }
-      TriggerAutoRefresh();
+      // Nothing to reload: the heatmap colors are used only by the Abwesenheiten calendar (hidden
+      // while Settings is shown; it is re-initialized on every switch to it) and by the DatePicker
+      // calendars (re-colored each time one opens). The dashboard does not use them, so the full
+      // dashboard recalculation and the Absence reload that used to run here were wasted.
     }
 
     private void TextBoxDataPath_TextChanged(object sender, TextChangedEventArgs e)
@@ -2193,11 +2245,14 @@ namespace ArbeitszeitBericht.Views
         Stopwatch stopwatch = new Stopwatch();
         stopwatch.Start();
 
+        // The token also reaches the row loop of the read, so a refresh superseded by a newer one
+        // (quick clicks on the period arrows in Jahr/Alle) stops instead of finishing for nothing.
+        var token = cts.Token;
         var (summary, targetConfig) = await Task.Run(() =>
         {
           DatabaseService.InitializeDatabase(path);
           FileService.MigrateToSqlite(path);
-          var periodSummary = DatabaseService.CalculatePeriodSummary(path, fromDate, toDate);
+          var periodSummary = DatabaseService.CalculatePeriodSummary(path, fromDate, toDate, token);
           var config = DatabaseService.GetTargetHoursConfig(path);
           return (periodSummary, config);
         }, cts.Token);

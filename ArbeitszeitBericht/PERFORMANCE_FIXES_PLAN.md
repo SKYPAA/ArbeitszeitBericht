@@ -56,30 +56,47 @@ step 1 idle-CPU numbers below were measured once by launching Debug builds with 
   the cache's file-stamp check relies on the rollback journal); `SqliteConnection.BackupDatabase()`
   for the daily backup (correctness, not speed - consider separately).
 - **Still open from the audit:** the calendar is still rebuilt up to 3x on a switch to Abwesenheiten
-  (step 4 calendar rework); the heatmap-settings handler still re-initializes the hidden Absence view
-  (step 3, dashboard/visibility dirty flags).
+  (step 4 calendar rework). (The heatmap-settings handler was fixed in step 3.)
 
-## Step 3 - work that runs too often
+## Step 3 - work that runs too often (done in 1.9.3.2)
 
-- **`App.ApplyTheme`** (`App.xaml.cs`): Clear + 4 Adds of merged dictionaries = 5 resource
-  re-evaluations of every window, re-parses all theme XAML, re-sends DWM attributes. Called on every
-  `SystemEvents.UserPreferenceChanged` in System theme mode (wallpaper, unlock, locale, RDP...) and on
-  every snapped step of the Schatten/Animationen/Glas-Effekte sliders (plus a `Settings.Save()` each).
-  Filter `UserPreferenceChanged` by category and by "did dark/glass/OS-animations actually change";
-  split an `UpdatePerformanceFlags()` out for the sliders (they only change `PerformanceState`); apply
-  the sliders on `Thumb.DragCompleted`; build the dictionaries into one container and swap it in with
-  one assignment; cache the parsed dictionaries.
-- **Hidden-dashboard reloads:** every editor/absence/project/target-hours save reloads the dashboard
-  and rebuilds the chart while another view is shown; a heatmap color change reloads the dashboard and
-  the Absence view (neither needs data). Use a `_dashboardDirty` flag, refresh in
-  `SelectDashboardView`; a heatmap change only repaints.
-- **Superseded refreshes keep running** (the token only stops tasks that have not started): pass the
-  token into `CalculatePeriodSummary`/`ReadFilesInRange`, debounce ~100 ms. The preset click waits for
-  the 220 ms slide before it starts the fetch - start the fetch immediately.
-- **Window move = resize:** `WM_ENTERSIZEMOVE` also arrives for a title-bar move; start the resize
-  suspend on the first `WM_SIZING` instead.
-- **Log sink:** `ControlSink` uses `Dispatcher.Invoke` (background threads wait for the UI thread) and
-  builds paragraphs while the log panel is hidden: `BeginInvoke`, ring buffer while hidden.
+- **`App.ApplyTheme` runs only when needed.** It rebuilds every merged dictionary (5 resource
+  re-evaluations of every window, XAML re-parsed, DWM attributes re-sent). The
+  `UserPreferenceChanged` handler used to call it on every Windows preference event in System theme
+  mode (wallpaper, unlock, locale, RDP...); it now re-applies only when the Windows dark mode (System
+  theme), the glass state or the Windows animation switch really changed. The Schatten / Animationen /
+  Glas-Effekte sliders and the timeline-gradient checkbox no longer rebuild the theme at all - no
+  dictionary depends on them; the glass/motion flags come from the new `App.UpdatePerformanceFlags()`
+  (also used by `ApplyTheme`, same values). The slider handlers skip the setter when the rounded level
+  did not change (the 0.5 tick snapping fired twice per level: two saves + two
+  `PerformanceSettingsChanged` rounds).
+- **Hidden dashboard is not reloaded.** Saves in the editor, Abwesenheiten, Projekte and Soll-Zeiten
+  only set `_dashboardStale` while the dashboard is not visible; `SelectDashboardView` reloads it. The
+  heatmap-config handler reloads nothing (the dashboard does not use heatmap colors; the Absence view
+  re-initializes on every switch, the DatePicker calendars re-color when opened).
+- **Superseded refreshes stop:** the refresh's `CancellationToken` reaches the row loops of
+  `CalculatePeriodSummary`/`ReadFilesInRange`; a newer refresh cancels the older one mid-read.
+  Checked headlessly (a cancelled token throws `OperationCanceledException`; the full 4-year summary
+  of the synthetic database takes ~60 ms).
+- **Window move is not a resize any more:** the resize suspend (timeline + Visuell page hidden, live
+  blur off) starts at the first `WM_SIZING` of a size loop and ends at `WM_EXITSIZEMOVE`, so a plain
+  title-bar drag no longer tears down and rebuilds them.
+- **Log sink** appends with `Dispatcher.BeginInvoke` (Background priority) instead of `Invoke`, so a
+  background thread that logs never waits for the UI thread.
+- **Not done, on purpose:** single-container dictionary swap / caching parsed dictionaries in
+  `ApplyTheme` (it now runs only on real theme/material/layout changes, and `GlassStyles.xaml`/layout
+  dictionaries may resolve StaticResources at load time against the dictionaries already merged, so
+  changing the load order is risky without a visual check); a ~100 ms debounce of refreshes (adds
+  latency to every click; cancellation already stops superseded reads); starting the preset fetch
+  before the 220 ms pill slide ends (deliberate design: the rebind would stutter the slide; gain only
+  ~10-30 ms for a month); a log ring buffer while the panel is hidden (building a paragraph is cheap,
+  the blocking `Invoke` was the real cost).
+
+**Needs a visual check by the user (not launched):** theme still follows Windows light/dark in
+System mode; the three performance sliders still switch shadows / press squish / droplet pills /
+live blur live; dragging a window edge still hides the timeline and Visuell page during the drag,
+moving the window by its title bar no longer does; after a save in the editor, returning to the
+dashboard shows the new numbers.
 
 ## Step 4 - editor, calendar, chart
 
