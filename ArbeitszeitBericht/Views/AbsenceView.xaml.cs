@@ -39,15 +39,18 @@ namespace ArbeitszeitBericht.Views
             public string StatusText { get; set; } = string.Empty;
         }
 
-        public AbsenceView() : this(Properties.Settings.Default.FolderPath)
-        {
-        }
-
-        public AbsenceView(string directoryPath, DateTime? initialDate = null)
+        // The XAML constructor does no database work: every host calls InitializeData before
+        // the view is shown (MainWindow on each switch to Abwesenheiten, AbsenceBookingWindow),
+        // so loading here only cost startup time for a view that is still hidden.
+        public AbsenceView()
         {
             InitializeComponent();
             Loaded += AbsenceView_Loaded;
             SizeChanged += AbsenceView_SizeChanged;
+        }
+
+        public AbsenceView(string directoryPath, DateTime? initialDate = null) : this()
+        {
             InitializeData(directoryPath, initialDate);
         }
 
@@ -196,12 +199,11 @@ namespace ArbeitszeitBericht.Views
         {
             _directoryPath = string.IsNullOrEmpty(directoryPath) ? Properties.Settings.Default.FolderPath : directoryPath;
 
+            // Setting DisplayDate raises DisplayDateChanged (-> LoadMonthData) and SetRange raises
+            // SelectedRangeChanged (-> UpdatePreview), so neither is called again here.
             DateTime startDate = initialDate ?? DateTime.Today;
             CustomCalendar.DisplayDate = startDate;
-            LoadMonthData();
-
             CustomCalendar.SetRange(startDate, startDate);
-            UpdatePreview();
         }
 
         private void LoadMonthData()

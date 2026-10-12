@@ -60,7 +60,11 @@ namespace ArbeitszeitBericht.Views
         public ProjectManagementView(string folderPath)
         {
             InitializeComponent();
-            InitializeData(folderPath);
+            // Only remember the path: the project list is loaded when the view is first shown
+            // (MainWindow calls InitializeData/LoadProjects then), not at app startup for a
+            // hidden view, where it competed with the first dashboard load.
+            _folderPath = string.IsNullOrEmpty(folderPath) ? Properties.Settings.Default.FolderPath : folderPath;
+            LoadColumnVisibilities();
         }
 
         public void InitializeData(string folderPath)

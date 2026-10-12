@@ -14,18 +14,117 @@ namespace ArbeitszeitBericht.Services
     private const int CurrentSchemaVersion = 5;
     private static readonly List<string> excludedProjects = ["Pause", "Feierabend"];
     private static readonly HashSet<string> _initializedDatabases = new(StringComparer.OrdinalIgnoreCase);
+    // Held for the whole of InitializeDatabase, so two threads (at startup: the background
+    // dashboard load and the UI thread) never run the migrations or the daily backup at once.
+    private static readonly object _initLock = new();
 
     public static void ResetDatabaseInitialization(string? path = null)
     {
-      if (string.IsNullOrEmpty(path))
+      lock (_initializedDatabases)
       {
-        _initializedDatabases.Clear();
+        if (string.IsNullOrEmpty(path))
+        {
+          _initializedDatabases.Clear();
+        }
+        else
+        {
+          string dbPath = GetDatabasePath(path);
+          _initializedDatabases.Remove(dbPath);
+        }
       }
-      else
+      InvalidateReadCache(path);
+    }
+
+    // -------------------------------------------------------------------------
+    // Read cache
+    // -------------------------------------------------------------------------
+    // The UI repeats a few reads constantly: the target hours (nearly every operation), the
+    // project name list (every editor tab) and the month heatmap (every calendar and DatePicker
+    // month). They are cached per database file. Every write in this class calls
+    // InvalidateReadCache; in addition a cache is dropped whenever the file's last-write time or
+    // size changed, so writes from outside (another app instance, FileService) are seen too.
+    // (That check relies on the default rollback journal: in WAL mode commits only touch the
+    // -wal file, so it would have to watch that file as well.) Callers always get copies.
+
+    private sealed class ReadCache
+    {
+      public (long Ticks, long Length) Stamp;
+      public long Generation;
+      public TargetHoursConfig? TargetHours;
+      public List<string>? UniqueProjects;
+      public readonly Dictionary<DateTime, Dictionary<DateTime, DayDetails>> Months = new();
+    }
+
+    private static readonly Dictionary<string, ReadCache> _readCaches = new(StringComparer.OrdinalIgnoreCase);
+
+    private static (long Ticks, long Length) GetFileStamp(string dbPath)
+    {
+      var info = new FileInfo(dbPath);
+      return info.Exists ? (info.LastWriteTimeUtc.Ticks, info.Length) : (0, 0);
+    }
+
+    /// <summary>Drops the cached reads of one database (or of all, when no path is given).</summary>
+    public static void InvalidateReadCache(string? directoryPath = null)
+    {
+      lock (_readCaches)
       {
-        string dbPath = GetDatabasePath(path);
-        _initializedDatabases.Remove(dbPath);
+        if (string.IsNullOrEmpty(directoryPath))
+        {
+          foreach (var cache in _readCaches.Values) ClearReadCache(cache, default);
+        }
+        else if (_readCaches.TryGetValue(GetDatabasePath(directoryPath), out var cache))
+        {
+          ClearReadCache(cache, default);
+        }
       }
+    }
+
+    // Call under lock (_readCaches).
+    private static void ClearReadCache(ReadCache cache, (long, long) stamp)
+    {
+      cache.Stamp = stamp;
+      cache.Generation++;
+      cache.TargetHours = null;
+      cache.UniqueProjects = null;
+      cache.Months.Clear();
+    }
+
+    /// <summary>
+    /// Returns the cached value or loads it. The file stamp is taken before loading and the
+    /// result is only stored if no write happened meanwhile (same stamp and generation), so a
+    /// slow read on a background thread can never put stale data into the cache.
+    /// </summary>
+    private static T GetOrLoadCached<T>(string directoryPath, Func<ReadCache, T?> get, Action<ReadCache, T> set, Func<T> load) where T : class
+    {
+      string dbPath = GetDatabasePath(directoryPath);
+      var stamp = GetFileStamp(dbPath);
+      long generation;
+      lock (_readCaches)
+      {
+        if (!_readCaches.TryGetValue(dbPath, out var cache))
+        {
+          _readCaches[dbPath] = cache = new ReadCache { Stamp = stamp };
+        }
+        else if (cache.Stamp != stamp)
+        {
+          ClearReadCache(cache, stamp);
+        }
+
+        var hit = get(cache);
+        if (hit != null) return hit;
+        generation = cache.Generation;
+      }
+
+      T value = load();
+
+      lock (_readCaches)
+      {
+        if (_readCaches.TryGetValue(dbPath, out var cache) && cache.Generation == generation && cache.Stamp == stamp)
+        {
+          set(cache, value);
+        }
+      }
+      return value;
     }
 
     public static string GetDatabasePath(string path)
@@ -268,6 +367,28 @@ namespace ArbeitszeitBericht.Services
         }
       }
 
+      lock (_initLock)
+      {
+        // Another thread may have finished the init while this one waited for the lock.
+        lock (_initializedDatabases)
+        {
+          if (_initializedDatabases.Contains(dbPath))
+          {
+            return;
+          }
+        }
+
+        InitializeDatabaseCore(directoryPath, dbPath);
+
+        lock (_initializedDatabases)
+        {
+          _initializedDatabases.Add(dbPath);
+        }
+      }
+    }
+
+    private static void InitializeDatabaseCore(string directoryPath, string dbPath)
+    {
       int retentionDays = Properties.Settings.Default.BackupRetentionDays;
 
       if (Properties.Settings.Default.AutoBackup)
@@ -349,11 +470,6 @@ namespace ArbeitszeitBericht.Services
 
       Log.Information("Datenbank initialisiert (Schema v{V}): {P}", CurrentSchemaVersion, GetDatabasePath(directoryPath));
       ConvertOldProjectsToTfsIds(directoryPath);
-
-      lock (_initializedDatabases)
-      {
-        _initializedDatabases.Add(dbPath);
-      }
     }
 
     private static int GetSchemaVersion(SqliteConnection connection)
@@ -640,10 +756,16 @@ namespace ArbeitszeitBericht.Services
 
     public static TargetHoursConfig GetTargetHoursConfig(string directoryPath)
     {
-      var config = new TargetHoursConfig();
-      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return config;
+      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return new TargetHoursConfig();
 
       InitializeDatabase(directoryPath);
+      return GetOrLoadCached(directoryPath, c => c.TargetHours, (c, v) => c.TargetHours = v,
+                             () => ReadTargetHoursConfig(directoryPath)).Clone();
+    }
+
+    private static TargetHoursConfig ReadTargetHoursConfig(string directoryPath)
+    {
+      var config = new TargetHoursConfig();
       using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
       connection.Open();
 
@@ -703,6 +825,7 @@ namespace ArbeitszeitBericht.Services
         cmd.ExecuteNonQuery();
       }
       tx.Commit();
+      InvalidateReadCache(directoryPath);
     }
 
     public static bool IsAbsenceProject(string projectName)
@@ -855,6 +978,7 @@ namespace ArbeitszeitBericht.Services
         command.Parameters.AddWithValue("@tfsId", DBNull.Value);
 
       command.ExecuteNonQuery();
+      InvalidateReadCache(directoryPath);
     }
 
     public static void ConvertOldProjectsToTfsIds(string directoryPath)
@@ -967,6 +1091,7 @@ namespace ArbeitszeitBericht.Services
         }
 
         transaction.Commit();
+        InvalidateReadCache(directoryPath);
       }
       catch (Exception ex)
       {
@@ -1030,6 +1155,7 @@ namespace ArbeitszeitBericht.Services
         command.Parameters.AddWithValue("@tfsId", DBNull.Value);
 
       command.ExecuteNonQuery();
+      InvalidateReadCache(directoryPath);
     }
 
     public static void DeleteProject(string directoryPath, long projectId)
@@ -1062,6 +1188,7 @@ namespace ArbeitszeitBericht.Services
         deleteProjectCmd.ExecuteNonQuery();
 
         transaction.Commit();
+        InvalidateReadCache(directoryPath);
       }
       catch (Exception ex)
       {
@@ -1089,6 +1216,7 @@ namespace ArbeitszeitBericht.Services
         command.Parameters.AddWithValue("@tfsId", DBNull.Value);
 
       command.ExecuteNonQuery();
+      InvalidateReadCache(directoryPath);
     }
 
     public static void MergeProjects(string directoryPath, long sourceId, long targetId, int? newTfsId)
@@ -1129,6 +1257,7 @@ namespace ArbeitszeitBericht.Services
         deleteProjectCmd.ExecuteNonQuery();
 
         transaction.Commit();
+        InvalidateReadCache(directoryPath);
       }
       catch (Exception ex)
       {
@@ -1225,94 +1354,105 @@ namespace ArbeitszeitBericht.Services
     // -------------------------------------------------------------------------
     public static Dictionary<DateTime, DayDetails> LoadMonthDayDetails(string directoryPath, DateTime displayDate)
     {
-      var dict = new Dictionary<DateTime, DayDetails>();
-      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return dict;
+      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return new Dictionary<DateTime, DayDetails>();
       InitializeDatabase(directoryPath);
 
+      var month = new DateTime(displayDate.Year, displayDate.Month, 1);
       try
       {
-        DateTime start = new DateTime(displayDate.Year, displayDate.Month, 1).AddDays(-10);
-        DateTime end = new DateTime(displayDate.Year, displayDate.Month, 1).AddMonths(1).AddDays(10);
-
-        string fromStr = start.ToString("yyyy-MM-dd");
-        string toStr   = end.ToString("yyyy-MM-dd");
-
-        using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
-        connection.Open();
-
-        var command = connection.CreateCommand();
-        command.CommandText = @"
-          SELECT te.EntryDate, te.DurationTicks, p.Name
-          FROM   TimeEntries te
-          JOIN   Projects    p  ON p.Id = te.ProjectId
-          WHERE  te.EntryDate >= @from AND te.EntryDate <= @to AND te.DurationTicks > 0
-          ORDER BY te.EntryDate";
-        command.Parameters.AddWithValue("@from", fromStr);
-        command.Parameters.AddWithValue("@to",   toStr);
-
-        using var reader = command.ExecuteReader();
-        var tempDict = new Dictionary<DateTime, (TimeSpan totalDuration, Dictionary<string, TimeSpan> projectDurations)>();
-
-        while (reader.Read())
-        {
-          string entryDateStr = reader.GetString(0);
-          TimeSpan duration = TimeSpan.FromTicks(reader.GetInt64(1));
-          string project = reader.GetString(2);
-
-          if (!DateTime.TryParseExact(entryDateStr, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out DateTime dt)) continue;
-          dt = dt.Date;
-
-          if (!tempDict.ContainsKey(dt))
-          {
-            tempDict[dt] = (TimeSpan.Zero, new Dictionary<string, TimeSpan>(StringComparer.OrdinalIgnoreCase));
-          }
-
-          var item = tempDict[dt];
-          if (!string.Equals(project, "Pause", StringComparison.OrdinalIgnoreCase) && !string.Equals(project, "Feierabend", StringComparison.OrdinalIgnoreCase))
-          {
-            item.totalDuration += duration;
-          }
-          if (!item.projectDurations.ContainsKey(project))
-            item.projectDurations[project] = TimeSpan.Zero;
-          item.projectDurations[project] += duration;
-          tempDict[dt] = item;
-        }
-
-        var targetConfig = GetTargetHoursConfig(directoryPath);
-
-        foreach (var kvp in tempDict)
-        {
-          DateTime date = kvp.Key;
-          TimeSpan totalDuration = kvp.Value.totalDuration;
-          var projDict = kvp.Value.projectDurations;
-
-          string primaryAbsence = string.Empty;
-          TimeSpan maxAbsenceDur = TimeSpan.Zero;
-
-          foreach (var projKvp in projDict)
-          {
-            if (IsAbsenceProject(projKvp.Key) && projKvp.Value > maxAbsenceDur)
-            {
-              maxAbsenceDur = projKvp.Value;
-              primaryAbsence = projKvp.Key;
-            }
-          }
-
-          dict[date] = new DayDetails
-          {
-            Duration = totalDuration,
-            PrimaryAbsence = primaryAbsence,
-            TargetHours = targetConfig.GetTargetHoursForDay(date.DayOfWeek)
-          };
-        }
-
-        return dict;
+        var cached = GetOrLoadCached(directoryPath,
+                                     c => c.Months.TryGetValue(month, out var m) ? m : null,
+                                     (c, v) => c.Months[month] = v,
+                                     () => ReadMonthDayDetails(directoryPath, month));
+        return new Dictionary<DateTime, DayDetails>(cached);
       }
       catch (Exception ex)
       {
         Log.Error($"Fehler beim Laden der detaillierten Monatsdaten: {ex.Message}");
-        return dict;
+        return new Dictionary<DateTime, DayDetails>();
       }
+    }
+
+    // The month plus 10 days on either side (the calendar grid shows parts of the neighbor months).
+    private static Dictionary<DateTime, DayDetails> ReadMonthDayDetails(string directoryPath, DateTime month)
+    {
+      var dict = new Dictionary<DateTime, DayDetails>();
+      DateTime start = month.AddDays(-10);
+      DateTime end = month.AddMonths(1).AddDays(10);
+
+      string fromStr = start.ToString("yyyy-MM-dd");
+      string toStr   = end.ToString("yyyy-MM-dd");
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var command = connection.CreateCommand();
+      command.CommandText = @"
+        SELECT te.EntryDate, te.DurationTicks, p.Name
+        FROM   TimeEntries te
+        JOIN   Projects    p  ON p.Id = te.ProjectId
+        WHERE  te.EntryDate >= @from AND te.EntryDate <= @to AND te.DurationTicks > 0
+        ORDER BY te.EntryDate";
+      command.Parameters.AddWithValue("@from", fromStr);
+      command.Parameters.AddWithValue("@to",   toStr);
+
+      using var reader = command.ExecuteReader();
+      var tempDict = new Dictionary<DateTime, (TimeSpan totalDuration, Dictionary<string, TimeSpan> projectDurations)>();
+
+      while (reader.Read())
+      {
+        string entryDateStr = reader.GetString(0);
+        TimeSpan duration = TimeSpan.FromTicks(reader.GetInt64(1));
+        string project = reader.GetString(2);
+
+        if (!DateTime.TryParseExact(entryDateStr, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out DateTime dt)) continue;
+        dt = dt.Date;
+
+        if (!tempDict.ContainsKey(dt))
+        {
+          tempDict[dt] = (TimeSpan.Zero, new Dictionary<string, TimeSpan>(StringComparer.OrdinalIgnoreCase));
+        }
+
+        var item = tempDict[dt];
+        if (!string.Equals(project, "Pause", StringComparison.OrdinalIgnoreCase) && !string.Equals(project, "Feierabend", StringComparison.OrdinalIgnoreCase))
+        {
+          item.totalDuration += duration;
+        }
+        if (!item.projectDurations.ContainsKey(project))
+          item.projectDurations[project] = TimeSpan.Zero;
+        item.projectDurations[project] += duration;
+        tempDict[dt] = item;
+      }
+
+      var targetConfig = GetTargetHoursConfig(directoryPath);
+
+      foreach (var kvp in tempDict)
+      {
+        DateTime date = kvp.Key;
+        TimeSpan totalDuration = kvp.Value.totalDuration;
+        var projDict = kvp.Value.projectDurations;
+
+        string primaryAbsence = string.Empty;
+        TimeSpan maxAbsenceDur = TimeSpan.Zero;
+
+        foreach (var projKvp in projDict)
+        {
+          if (IsAbsenceProject(projKvp.Key) && projKvp.Value > maxAbsenceDur)
+          {
+            maxAbsenceDur = projKvp.Value;
+            primaryAbsence = projKvp.Key;
+          }
+        }
+
+        dict[date] = new DayDetails
+        {
+          Duration = totalDuration,
+          PrimaryAbsence = primaryAbsence,
+          TargetHours = targetConfig.GetTargetHoursForDay(date.DayOfWeek)
+        };
+      }
+
+      return dict;
     }
 
     public static Dictionary<DateTime, TimeSpan> LoadMonthDurations(string directoryPath, DateTime displayDate)
@@ -1463,26 +1603,35 @@ namespace ArbeitszeitBericht.Services
 
       try
       {
-        using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
-        connection.Open();
-        var command = connection.CreateCommand();
-        // Join via FK; exclude cap entries (DurationTicks == 0)
-        command.CommandText = @"
-          SELECT DISTINCT p.Name
-          FROM   Projects    p
-          JOIN   TimeEntries te ON te.ProjectId = p.Id
-          WHERE  te.DurationTicks > 0";
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-          string name = reader.GetString(0);
-          if (!string.IsNullOrEmpty(name))
-            projects.Add(name);
-        }
+        return new List<string>(GetOrLoadCached(directoryPath, c => c.UniqueProjects, (c, v) => c.UniqueProjects = v,
+                                                () => ReadUniqueProjects(directoryPath, projects)));
       }
       catch (Exception ex)
       {
+        // Not cached, so the next call tries the database again.
         Log.Warning($"Fehler beim Ermitteln der Projektnamen aus DB: {ex.Message}");
+        return projects.OrderBy(p => p).ToList();
+      }
+    }
+
+    private static List<string> ReadUniqueProjects(string directoryPath, HashSet<string> defaults)
+    {
+      var projects = new HashSet<string>(defaults, StringComparer.OrdinalIgnoreCase);
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+      var command = connection.CreateCommand();
+      // Join via FK; exclude cap entries (DurationTicks == 0)
+      command.CommandText = @"
+        SELECT DISTINCT p.Name
+        FROM   Projects    p
+        JOIN   TimeEntries te ON te.ProjectId = p.Id
+        WHERE  te.DurationTicks > 0";
+      using var reader = command.ExecuteReader();
+      while (reader.Read())
+      {
+        string name = reader.GetString(0);
+        if (!string.IsNullOrEmpty(name))
+          projects.Add(name);
       }
 
       return projects.OrderBy(p => p).ToList();
@@ -1538,6 +1687,7 @@ namespace ArbeitszeitBericht.Services
       command.Parameters.AddWithValue("@new", newProjectName);
       command.Parameters.AddWithValue("@old", oldProjectName);
       int rows = command.ExecuteNonQuery();
+      InvalidateReadCache(directoryPath);
 
       Log.Information($"Projektumbenennung abgeschlossen. {rows} Projekt-Eintrag aktualisiert (alle TimeEntries automatisch via FK).");
     }
@@ -1611,6 +1761,7 @@ namespace ArbeitszeitBericht.Services
         }
 
         transaction.Commit();
+        InvalidateReadCache(directoryPath);
         Log.Information($"Eintraege fuer den {dateStr} erfolgreich in der Datenbank gespeichert.");
       }
       catch (Exception ex)
@@ -1880,6 +2031,7 @@ namespace ArbeitszeitBericht.Services
         }
 
         transaction.Commit();
+        InvalidateReadCache(directoryPath);
         Log.Information($"Abwesenheits-Zeitraum ({projectName}) vom {startDate:yyyy-MM-dd} bis {endDate:yyyy-MM-dd} für {savedDays} Tage gespeichert.");
         return savedDays;
       }
@@ -1925,6 +2077,7 @@ namespace ArbeitszeitBericht.Services
         }
 
         transaction.Commit();
+        InvalidateReadCache(directoryPath);
         Log.Information($"Abwesenheits-Zeitraum gelöscht vom {startDate:yyyy-MM-dd} bis {endDate:yyyy-MM-dd} ({deletedDays} Tage).");
         return deletedDays;
       }

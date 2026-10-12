@@ -5,10 +5,13 @@ secondary views/editor) on 2026-10-07. Every item below was checked in the code;
 estimates unless a measurement is given. Work through the steps in order, mark them done here and
 keep `AGENTS.md` ("Performance rules") in sync.
 
-**How to measure:** run a Debug build with `AZB_DB=<synthetic database>` (never the real data) and
-sample `Process.TotalProcessorTime` over 30 s after a 15 s warm-up while nobody touches the app.
-Run the old and the new build alternately and copy each build to its own folder (a different exe
-path also gives it its own `user.config`, so the real settings stay untouched).
+**How to check:** do NOT launch the app for checks (the user does not want windows popping up
+while they work). Build into a scratch output folder (`dotnet build -o <scratch>`; `bin\Debug` is
+often locked because the user has the app open) and test services headlessly with a small console
+project that references the built `ArbeitszeitBericht.dll` and calls `DatabaseService` against a copy
+of a synthetic database. Anything that needs a visual check: tell the user what to look at. (The
+step 1 idle-CPU numbers below were measured once by launching Debug builds with `AZB_DB` and sampling
+`Process.TotalProcessorTime` over 30 s; do not repeat that without asking.)
 
 ## Step 1 - quick wins (done in 1.9.3.0)
 
@@ -21,33 +24,40 @@ path also gives it its own `user.config`, so the real settings stay untouched).
 | `Settings.Save()` in `TriggerAutoRefresh` only when the path changed | `MainWindow.xaml.cs` | no disk write per timeframe click |
 | Startup loads the dashboard once (`_suppressAutoRefresh` during the preset selection in `Init`) | `MainWindow.xaml.cs` | was two parallel loads |
 
-## Step 2 - UI-thread database work and caching
+## Step 2 - UI-thread database work and caching (done in 1.9.3.1)
 
-- **Caches in `DatabaseService`:** `GetTargetHoursConfig` (read by nearly every operation, never cached;
-  return a clone, `TargetHoursView` mutates it), the project name list (`GetUniqueProjects`, full
-  `DISTINCT` scan, 2x per editor open, after each save, once per open tab on a rename), month heatmap
-  data per (path, year-month). Invalidate all through one data-version counter that every write
-  method (`SaveEntriesForDate`, `SaveAbsenceRange`, `DeleteAbsenceRange`, project add/update/merge/
-  delete, `SaveTargetHoursConfig`, `RestoreBackup`) increments.
-- **Init race:** `InitializeDatabase` checks and marks "initialized" in two separate lock blocks
-  (around lines 263 and 346), so at startup the UI thread and the background refresh can run the
-  migrations and the daily backup at the same time. Hold one per-path lock (or a `Lazy<Task>`) across
-  the whole init; start it on a background thread from `App.OnStartup`. Prefer
-  `SqliteConnection.BackupDatabase()` over `File.Copy` for the daily backup (consistent copy of an open
-  database).
-- **Editor open** (`TextEditorControl` constructor + `LoadDate`): `LoadAvailableProjects`,
-  `UpdatePreview` and `LoadActivityData` each run twice; `LoadMonthData`/`DayDurations` and the
-  `DatePicker*` handlers are dead (no DatePicker in `TextEditorControl.xaml`) but query the whole month
-  on every open and save - delete them. Make `LoadDate` async (`Task.Run` + latest-request-wins).
-- **Abwesenheiten:** every switch runs `InitializeData` (2x `LoadMonthDayDetails`, 2x
-  `GetTargetHoursConfig`, up to 4 calendar rebuilds); reload only when a stale flag is set (pattern of
-  `_projectsCacheStale`), drop the duplicate `LoadMonthData()` and the explicit `BuildCalendarGrid()`
-  after it.
-- **Create the secondary views lazily** (`MainWindow.xaml` builds Absence, Projects, TargetHours and
-  Settings at startup and their constructors query the database); build today's editor tab after the
-  first frame.
-- Optional: `PRAGMA journal_mode=WAL` + `synchronous=NORMAL` - only for a database on a local fixed
-  drive (WAL does not work on network shares).
+- **Read cache in `DatabaseService`** for `GetTargetHoursConfig`, `GetUniqueProjects` and
+  `LoadMonthDayDetails`/`LoadMonthDurations` (per database file; months keyed by the first of the
+  month). Callers always get copies (`TargetHoursConfig.Clone()`, new list/dictionary). A cache is
+  dropped by `InvalidateReadCache` (called by every write method and by
+  `ResetDatabaseInitialization`) and also whenever the file's last-write time or size changed, so
+  writes from outside the class/process are seen. A value loaded on another thread is stored only if
+  no write happened meanwhile (stamp + generation). Checked headlessly: a cached month read takes
+  ~0.2 ms; saves, absence ranges, target hours and an external write are all visible immediately.
+  **Rule for new code: every new write method must call `InvalidateReadCache(directoryPath)` after
+  its commit.**
+- **Init race fixed:** `InitializeDatabase` holds one lock (`_initLock`) for its whole run (double
+  checked), so migrations and the daily backup never run twice in parallel. `App.OnStartup` starts
+  the first init on a background thread, so the backup/migrations overlap with building the main
+  window instead of running on the UI thread.
+- **Editor open:** one load instead of 2-3 (`LoadAvailableProjects`, `UpdatePreview`,
+  `LoadActivityData`); the dead `LoadMonthData`/`DayDurations`/DatePicker handlers (a month query on
+  every open and save, bound to nothing) are deleted; a performance-setting change reloads the
+  activity data only when the activity feature itself was switched.
+- **Abwesenheiten:** `InitializeData` no longer loads the month and the preview twice (the
+  `DisplayDate` setter and `SetRange` already raise the events that do it). Switching to the view
+  still resets it to today (unchanged behavior), now mostly from the cache.
+- **Startup:** the XAML constructors of `AbsenceView`, `TargetHoursView` and `ProjectManagementView`
+  do no database work any more (every host calls `InitializeData` before showing them;
+  `ProjectManagementView` only remembers the path and loads on first show).
+- **Not done, on purpose:** async `LoadDate` (after the above it is one indexed day query plus a
+  cached project list - not worth the complexity); building today's editor tab after the first frame
+  (would make the sidebar entry pop in; unmeasured benefit); WAL (does not work on network shares and
+  the cache's file-stamp check relies on the rollback journal); `SqliteConnection.BackupDatabase()`
+  for the daily backup (correctness, not speed - consider separately).
+- **Still open from the audit:** the calendar is still rebuilt up to 3x on a switch to Abwesenheiten
+  (step 4 calendar rework); the heatmap-settings handler still re-initializes the hidden Absence view
+  (step 3, dashboard/visibility dirty flags).
 
 ## Step 3 - work that runs too often
 

@@ -252,6 +252,27 @@ namespace ArbeitszeitBericht
                 .CreateLogger();
 
             Log.Information("Application Started (WPF)");
+
+            // The first open of the database (daily backup, backup clean-up, schema migrations)
+            // runs in the background while the main window is being built. InitializeDatabase
+            // holds a lock for its whole run, so a database call from the window simply waits
+            // for it if it has not finished yet.
+            string startupDb = ArbeitszeitBericht.Properties.Settings.Default.FolderPath;
+            if (!string.IsNullOrEmpty(startupDb))
+            {
+                Task.Run(() =>
+                {
+                    try
+                    {
+                        DatabaseService.InitializeDatabase(startupDb);
+                    }
+                    catch (Exception ex)
+                    {
+                        // Not marked as initialized, so the next database call retries (and reports) it.
+                        Log.Error(ex, "Datenbank konnte beim Start nicht initialisiert werden");
+                    }
+                });
+            }
         }
 
         public static void SetThemeMode(AppThemeMode mode)

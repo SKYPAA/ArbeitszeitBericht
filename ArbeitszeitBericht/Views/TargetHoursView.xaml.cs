@@ -19,15 +19,17 @@ namespace ArbeitszeitBericht.Views
 
         public TargetHoursConfig Config { get; private set; } = new TargetHoursConfig();
 
-        public TargetHoursView() : this(Properties.Settings.Default.FolderPath)
-        {
-        }
-
-        public TargetHoursView(string directoryPath)
+        // The XAML constructor does no database work: every host calls InitializeData before
+        // the view is shown (MainWindow on each switch to Soll-Zeiten, TargetHoursSettingsWindow).
+        public TargetHoursView()
         {
             InitializeComponent();
             Loaded += TargetHoursView_Loaded;
             SizeChanged += TargetHoursView_SizeChanged;
+        }
+
+        public TargetHoursView(string directoryPath) : this()
+        {
             InitializeData(directoryPath);
         }
 

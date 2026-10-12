@@ -14,6 +14,9 @@ namespace ArbeitszeitBericht.Models
 
     public double InitialOvertimeHours { get; set; } = 0.0;
 
+    /// <summary>A copy, so a caller can edit it without touching DatabaseService's cached instance.</summary>
+    public TargetHoursConfig Clone() => (TargetHoursConfig)MemberwiseClone();
+
     public double GetTargetHoursForDay(DayOfWeek dayOfWeek) => dayOfWeek switch
     {
       DayOfWeek.Monday => this.Monday,

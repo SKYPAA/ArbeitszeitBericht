@@ -28,15 +28,6 @@ namespace ArbeitszeitBericht.Views
         public ObservableCollection<string> AvailableProjects { get; } = new ObservableCollection<string>();
         public ObservableCollection<TimeEntryItem> TimelineItems { get; } = new ObservableCollection<TimeEntryItem>();
 
-        public static readonly DependencyProperty DayDurationsProperty =
-            DependencyProperty.Register(nameof(DayDurations), typeof(Dictionary<DateTime, TimeSpan>), typeof(TextEditorControl), new PropertyMetadata(null));
-
-        public Dictionary<DateTime, TimeSpan> DayDurations
-        {
-            get => (Dictionary<DateTime, TimeSpan>)GetValue(DayDurationsProperty);
-            set => SetValue(DayDurationsProperty, value);
-        }
-
         public DateTime CurrentDate => _viewModel.CurrentDate;
         public bool IsDirty => _isDirty;
 
@@ -122,19 +113,20 @@ namespace ArbeitszeitBericht.Views
             CommandBindings.Add(new CommandBinding(ApplicationCommands.Save, (s, e) => SaveCurrentFile()));
             InputBindings.Add(new KeyBinding(ApplicationCommands.Save, Key.S, ModifierKeys.Control));
 
-            LoadAvailableProjects();
-            LoadDate(directoryPath, _viewModel.CurrentDate);
-
-            UpdatePreview();
-
             // Performance mode: read the current settings once at construction (matches how
             // PreviewDelay is already read once here), then keep this control's own toggle
             // state in sync live if the user changes a performance setting while this editor
             // tab stays open - otherwise it would only pick up the change the next time this
             // day is reopened. ShowNodeShadow/ShowTimelineGradient are plain DependencyProperties
             // (not DynamicResource-backed), so they need this explicit nudge; theme colors
-            // don't, which is why only these two are wired up here.
-            ApplyPerformanceSettings();
+            // don't, which is why only these two are wired up here. Set before LoadDate, which
+            // then loads the project list, the preview and the activity data exactly once.
+            ShowNodeShadow = App.ShadowLevel >= App.MaxShadowLevel;
+            ShowTimelineGradient = App.TimelineGradientEnabled;
+            ShowActivityTimeline = App.ActivityTimelineEnabled;
+
+            LoadDate(directoryPath, _viewModel.CurrentDate);
+
             App.PerformanceSettingsChanged += OnPerformanceSettingsChanged;
         }
 
@@ -167,9 +159,14 @@ namespace ArbeitszeitBericht.Views
             // (same reason CollectionChanged forces this above), so force a re-evaluation.
             TimelineItemsControl.Items.Refresh();
 
-            ShowActivityTimeline = App.ActivityTimelineEnabled;
-            LoadActivityData();
-            UpdateActivityRefreshTimer();
+            // The other performance settings don't affect the activity data, so only a switch
+            // of the feature itself reloads it (a database query per open tab).
+            if (ShowActivityTimeline != App.ActivityTimelineEnabled)
+            {
+                ShowActivityTimeline = App.ActivityTimelineEnabled;
+                LoadActivityData();
+                UpdateActivityRefreshTimer();
+            }
         }
 
         /// <summary>
@@ -482,7 +479,6 @@ namespace ArbeitszeitBericht.Views
 
             LoadAvailableProjects();
             UpdateDurationsAndValidation();
-            LoadMonthData(date);
             _isLoading = false;
             SetDirtyState(false);
             UpdatePreview();
@@ -700,7 +696,6 @@ namespace ArbeitszeitBericht.Views
                 SetDirtyState(false);
                 ToastService.Success($"Einträge vom {dateFormatted} gespeichert.");
                 LoadAvailableProjects();
-                LoadMonthData(_viewModel.CurrentDate);
                 Saved?.Invoke(this, EventArgs.Empty);
                 return true;
             }
@@ -1171,40 +1166,6 @@ namespace ArbeitszeitBericht.Views
                 if (descendant != null) return descendant;
             }
             return null;
-        }
-
-        private void DatePickerCurrentDate_CalendarOpened(object sender, RoutedEventArgs e)
-        {
-            if (sender is DatePicker datePicker)
-            {
-                var popup = datePicker.Template.FindName("PART_Popup", datePicker) as System.Windows.Controls.Primitives.Popup;
-                if (popup != null && popup.Child is Calendar calendar)
-                {
-                    calendar.DisplayDateChanged -= DatePickerCalendar_DisplayDateChanged;
-                    calendar.DisplayDateChanged += DatePickerCalendar_DisplayDateChanged;
-                    LoadMonthData(calendar.DisplayDate, datePicker, calendar);
-                }
-                else
-                {
-                    LoadMonthData(datePicker.DisplayDate, datePicker, null);
-                }
-            }
-        }
-
-        private void DatePickerCalendar_DisplayDateChanged(object? sender, CalendarDateChangedEventArgs e)
-        {
-            if (sender is Calendar calendar)
-            {
-                LoadMonthData(calendar.DisplayDate, null, calendar);
-            }
-        }
-
-        private void LoadMonthData(DateTime displayDate, DatePicker? dp = null, Calendar? cal = null)
-        {
-            var durations = DatabaseService.LoadMonthDurations(_viewModel.DirectoryPath, displayDate);
-            DayDurations = durations;
-            if (dp != null) dp.Tag = durations;
-            if (cal != null) cal.Tag = durations;
         }
     }
 }
