@@ -220,11 +220,11 @@ public class ArbZgHelperTests
 public class MigrationTests
 {
     [Fact]
-    public void FreshDatabase_EndsAtSchemaV5_WithBothIndexes()
+    public void FreshDatabase_EndsAtSchemaV6_WithBothIndexes()
     {
         using var db = new TestDatabase();
 
-        Assert.Equal(5L, db.Scalar("PRAGMA user_version"));
+        Assert.Equal(6L, db.Scalar("PRAGMA user_version"));
         Assert.Equal(1L, db.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_TimeEntries_EntryDate_StartTime'"));
         Assert.Equal(1L, db.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_TimeEntries_ProjectId'"));
     }
@@ -261,7 +261,7 @@ public class MigrationTests
 
         Services.DatabaseService.InitializeDatabase(db.DbPath);
 
-        Assert.Equal(5L, db.Scalar("PRAGMA user_version"));
+        Assert.Equal(6L, db.Scalar("PRAGMA user_version"));
         var rows = Services.DatabaseService.GetEntriesForDate(db.DbPath, new DateTime(2026, 3, 2));
         Assert.Equal(new[] { ("08:00", "ProjA"), ("12:00", "Feierabend") }, rows.Select(r => (r.Time, r.Project)));
     }
@@ -275,7 +275,7 @@ public class MigrationTests
         Services.DatabaseService.ResetDatabaseInitialization(db.DbPath);
         Services.DatabaseService.InitializeDatabase(db.DbPath);
 
-        Assert.Equal(5L, db.Scalar("PRAGMA user_version"));
+        Assert.Equal(6L, db.Scalar("PRAGMA user_version"));
         Assert.Equal(2L, db.Scalar("SELECT COUNT(*) FROM TimeEntries"));
     }
 }

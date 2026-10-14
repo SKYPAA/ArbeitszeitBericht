@@ -44,6 +44,7 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="Suchen:" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
                     <TextBox Grid.Column="1" x:Name="TextBoxSearch" Height="28" FontSize="14" Padding="6,2" VerticalContentAlignment="Center" TextChanged="TextBoxSearch_TextChanged">
@@ -72,6 +73,10 @@
                             </Style>
                         </Button.Style>
                     </Button>
+                    <!-- Archived projects are hidden by default (they only disappear from the editor's autocomplete otherwise) -->
+                    <CheckBox Grid.Column="3" x:Name="CheckBoxShowArchived" Content="Archivierte anzeigen" Margin="14,0,0,0" VerticalAlignment="Center" FontSize="12"
+                              ToolTip="Archivierte Projekte stehen im Editor nicht mehr zur Auswahl, bleiben aber überall sonst sichtbar."
+                              Click="CheckBoxShowArchived_Click"/>
                 </Grid>
 
                 <DataGrid x:Name="DataGridProjects" 
@@ -161,20 +166,72 @@
                                             <Style x:Key="DeleteProjectMenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                                                 <EventSetter Event="Click" Handler="MenuItemDeleteProject_Click"/>
                                             </Style>
+                                            <!-- "Archivieren": not for archived projects and not for the ones that must stay available
+                                                     (Pause, Feierabend, absence names). "Wiederherstellen" is its counterpart. -->
+                                            <Style x:Key="ArchiveProjectMenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <EventSetter Event="Click" Handler="MenuItemToggleArchiveProject_Click"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsArchived}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding CanBeArchived}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                            <Style x:Key="RestoreProjectMenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <EventSetter Event="Click" Handler="MenuItemToggleArchiveProject_Click"/>
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsArchived}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
                                         </ContextMenu.Resources>
                                         <MenuItem Header="TFS ID kopieren" Style="{StaticResource CopyTfsIdMenuItemStyle}"/>
                                         <MenuItem Header="Im Browser öffnen" Style="{StaticResource OpenTfsIdMenuItemStyle}"/>
                                         <Separator/>
                                         <MenuItem Header="Alle Vorkommen suchen" Style="{StaticResource SearchProjectMenuItemStyle}"/>
+                                        <MenuItem Header="Archivieren" Style="{StaticResource ArchiveProjectMenuItemStyle}"/>
+                                        <MenuItem Header="Wiederherstellen" Style="{StaticResource RestoreProjectMenuItemStyle}"/>
                                         <Separator/>
                                         <MenuItem Header="Löschen" Style="{StaticResource DeleteProjectMenuItemStyle}"/>
                                     </ContextMenu>
                                 </Setter.Value>
                             </Setter>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsArchived}" Value="True">
+                                    <Setter Property="Opacity" Value="0.55"/>
+                                </DataTrigger>
+                            </Style.Triggers>
                         </Style>
                     </DataGrid.RowStyle>
                     <DataGrid.Columns>
-                        <DataGridTextColumn x:Name="colName" Header="Projektname" Binding="{Binding Name}" Width="*"/>
+                        <DataGridTemplateColumn x:Name="colName" Header="Projektname" SortMemberPath="Name" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                        <!-- Badge of an archived project (only visible while "Archivierte anzeigen" is on) -->
+                                        <Border Margin="8,0,0,0" Padding="6,1" CornerRadius="4" BorderThickness="1" VerticalAlignment="Center"
+                                                Background="{DynamicResource GlassSurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsArchived}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="Archiviert" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        </Border>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTemplateColumn x:Name="colTfsId" Header="TFS ID" SortMemberPath="TfsId" Width="Auto">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
@@ -236,6 +293,11 @@
                         BorderBrush="{DynamicResource BorderBrush}"
                         BorderThickness="0,0,0,1"
                         Padding="14,6">
+                    <DockPanel LastChildFill="True">
+                    <!-- Archivieren / Wiederherstellen for the selected project (text and visibility: code) -->
+                    <Button x:Name="ButtonArchive" DockPanel.Dock="Right" Content="Archivieren" Style="{StaticResource SecondaryButtonStyle}" Padding="10,2" FontSize="11" Visibility="Collapsed"
+                            Click="ButtonArchive_Click" VerticalAlignment="Center"
+                            ToolTip="Archivierte Projekte stehen im Editor nicht mehr zur Auswahl, bleiben aber überall sonst sichtbar."/>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- Plus icon: visible while adding a new project -->
                         <Path x:Name="IconAddProject" Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"
@@ -247,6 +309,7 @@
                               Visibility="Collapsed"/>
                         <TextBlock x:Name="TextBlockProjectFormHeader" Text="Projekt hinzufügen" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
+                    </DockPanel>
                 </Border>
 
                 <!-- Form Content -->

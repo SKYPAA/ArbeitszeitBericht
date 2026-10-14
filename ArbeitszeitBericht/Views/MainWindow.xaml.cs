@@ -1860,6 +1860,11 @@ namespace ArbeitszeitBericht.Views
 
     private void ProjectsCtrl_ProjectsChanged(object? sender, EventArgs e)
     {
+      // Archiving/restoring a project changes the editor's autocomplete list.
+      foreach (var tab in EditorTabs)
+      {
+        tab.Control?.RefreshAvailableProjects();
+      }
       RefreshDashboardIfValid();
     }
 

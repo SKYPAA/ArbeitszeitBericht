@@ -529,6 +529,9 @@ namespace ArbeitszeitBericht.Views
             }
         }
 
+        /// <summary>Reloads the project list of the autocomplete (a project was archived or restored meanwhile).</summary>
+        public void RefreshAvailableProjects() => LoadAvailableProjects();
+
         private void LoadAvailableProjects()
         {
             string directory = _viewModel.DirectoryPath;

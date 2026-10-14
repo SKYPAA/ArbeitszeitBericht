@@ -11,7 +11,7 @@ namespace ArbeitszeitBericht.Services
 
   public class DatabaseService
   {
-    private const int CurrentSchemaVersion = 5;
+    private const int CurrentSchemaVersion = 6;
     private static readonly List<string> excludedProjects = ["Pause", "Feierabend"];
     private static readonly HashSet<string> _initializedDatabases = new(StringComparer.OrdinalIgnoreCase);
     // Held for the whole of InitializeDatabase, so two threads (at startup: the background
@@ -468,6 +468,12 @@ namespace ArbeitszeitBericht.Services
         version = 5;
       }
 
+      if (version == 5)
+      {
+        MigrateV5ToV6(connection);
+        version = 6;
+      }
+
       Log.Information("Datenbank initialisiert (Schema v{V}): {P}", CurrentSchemaVersion, GetDatabasePath(directoryPath));
       ConvertOldProjectsToTfsIds(directoryPath);
     }
@@ -730,6 +736,46 @@ namespace ArbeitszeitBericht.Services
       optimize.ExecuteNonQuery();
 
       Log.Information("Datenbank-Migration v4 -> v5 abgeschlossen.");
+    }
+
+    /// <summary>
+    /// Adds Projects.IsArchived (0/1, default 0): archived projects are hidden from the editor's project
+    /// autocomplete, nothing else. Guarded with PRAGMA table_info, like the self-heal of the
+    /// KeystrokeActivity table, so a run after an interrupted migration does not fail on "duplicate column".
+    /// A fresh database (created as v4) falls through v4 -> v5 -> v6.
+    /// </summary>
+    private static void MigrateV5ToV6(SqliteConnection connection)
+    {
+      Log.Information("Starte Datenbank-Migration von Schema v5 -> v6 ...");
+
+      using var tx = connection.BeginTransaction();
+      var cmd = connection.CreateCommand();
+      cmd.Transaction = tx;
+
+      if (!ColumnExists(connection, tx, "Projects", "IsArchived"))
+      {
+        cmd.CommandText = "ALTER TABLE Projects ADD COLUMN IsArchived INTEGER NOT NULL DEFAULT 0";
+        cmd.ExecuteNonQuery();
+      }
+
+      cmd.CommandText = "PRAGMA user_version = 6;";
+      cmd.ExecuteNonQuery();
+
+      tx.Commit();
+      Log.Information("Datenbank-Migration v5 -> v6 abgeschlossen.");
+    }
+
+    private static bool ColumnExists(SqliteConnection connection, SqliteTransaction? transaction, string table, string column)
+    {
+      var cmd = connection.CreateCommand();
+      cmd.Transaction = transaction;
+      cmd.CommandText = $"PRAGMA table_info({table})";
+      using var reader = cmd.ExecuteReader();
+      while (reader.Read())
+      {
+        if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase)) return true;
+      }
+      return false;
     }
 
     /// <summary>
@@ -1205,10 +1251,10 @@ namespace ArbeitszeitBericht.Services
 
       var command = connection.CreateCommand();
       command.CommandText = @"
-        SELECT p.Id, p.Name, p.TfsId, COUNT(te.Id), COALESCE(SUM(te.DurationTicks), 0), MIN(te.EntryDate), MAX(te.EntryDate)
+        SELECT p.Id, p.Name, p.TfsId, COUNT(te.Id), COALESCE(SUM(te.DurationTicks), 0), MIN(te.EntryDate), MAX(te.EntryDate), p.IsArchived
         FROM   Projects p
         LEFT JOIN TimeEntries te ON te.ProjectId = p.Id
-        GROUP BY p.Id, p.Name, p.TfsId
+        GROUP BY p.Id, p.Name, p.TfsId, p.IsArchived
         ORDER BY p.Name";
 
       using var reader = command.ExecuteReader();
@@ -1222,10 +1268,56 @@ namespace ArbeitszeitBericht.Services
           UsageCount = reader.GetInt32(3),
           TotalDuration = TimeSpan.FromTicks(reader.GetInt64(4)),
           FirstUsedDate = reader.IsDBNull(5) ? null : DateTime.TryParse(reader.GetString(5), out var f) ? f : null,
-          LastUsedDate = reader.IsDBNull(6) ? null : DateTime.TryParse(reader.GetString(6), out var l) ? l : null
+          LastUsedDate = reader.IsDBNull(6) ? null : DateTime.TryParse(reader.GetString(6), out var l) ? l : null,
+          IsArchived = reader.GetInt64(7) != 0,
+          CanBeArchived = CanArchiveProject(reader.GetString(1))
         });
       }
       return list;
+    }
+
+    /// <summary>
+    /// Whether a project may be archived: not Pause, Feierabend, "Gelöscht" and not an absence name
+    /// (Urlaub, Krankheit, ...) - those must always stay available in the editor.
+    /// </summary>
+    public static bool CanArchiveProject(string projectName)
+    {
+      if (string.IsNullOrWhiteSpace(projectName)) return false;
+      string trimmed = projectName.Trim();
+      return !trimmed.Equals("Pause", StringComparison.OrdinalIgnoreCase)
+          && !trimmed.Equals("Feierabend", StringComparison.OrdinalIgnoreCase)
+          && !trimmed.Equals("Gelöscht", StringComparison.OrdinalIgnoreCase)
+          && !IsAbsenceProject(trimmed);
+    }
+
+    /// <summary>
+    /// Archives or restores a project. Archived projects are only hidden from the editor's autocomplete
+    /// (<see cref="GetUniqueProjects"/>); the dashboard, the lists, the project search and rows that
+    /// already use the project are unchanged. Returns false when the project does not exist or cannot be
+    /// archived (<see cref="CanArchiveProject"/>).
+    /// </summary>
+    public static bool SetProjectArchived(string directoryPath, long projectId, bool archived)
+    {
+      if (!DatabaseExists(directoryPath)) return false;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var select = connection.CreateCommand();
+      select.CommandText = "SELECT Name FROM Projects WHERE Id = @id";
+      select.Parameters.AddWithValue("@id", projectId);
+      if (select.ExecuteScalar() is not string name) return false;
+      if (archived && !CanArchiveProject(name)) return false;
+
+      var update = connection.CreateCommand();
+      update.CommandText = "UPDATE Projects SET IsArchived = @archived WHERE Id = @id";
+      update.Parameters.AddWithValue("@archived", archived ? 1 : 0);
+      update.Parameters.AddWithValue("@id", projectId);
+      update.ExecuteNonQuery();
+
+      InvalidateReadCache(directoryPath);
+      return true;
     }
 
     public static void AddProject(string directoryPath, string name, int? tfsId)
@@ -1751,7 +1843,7 @@ namespace ArbeitszeitBericht.Services
         SELECT DISTINCT p.Name
         FROM   Projects    p
         JOIN   TimeEntries te ON te.ProjectId = p.Id
-        WHERE  te.DurationTicks > 0";
+        WHERE  te.DurationTicks > 0 AND p.IsArchived = 0";
       using var reader = command.ExecuteReader();
       while (reader.Read())
       {

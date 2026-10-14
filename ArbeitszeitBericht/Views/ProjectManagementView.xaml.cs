@@ -213,7 +213,9 @@ namespace ArbeitszeitBericht.Views
             try
             {
                 string searchText = TextBoxSearch.Text.Trim();
-                var source = _allProjects;
+                // Archived projects are only listed while "Archivierte anzeigen" is on.
+                bool showArchived = CheckBoxShowArchived.IsChecked == true;
+                var source = showArchived ? _allProjects : _allProjects.Where(p => !p.IsArchived).ToList();
 
                 List<ProjectInfo> filtered = await Task.Run(() =>
                 {
@@ -271,6 +273,7 @@ namespace ArbeitszeitBericht.Views
                 TextBlockProjectFormHeader.Text = "Projekt bearbeiten";
                 IconAddProject.Visibility = Visibility.Collapsed;
                 IconEditProject.Visibility = Visibility.Visible;
+                UpdateArchiveButton();
             }
             else
             {
@@ -293,7 +296,70 @@ namespace ArbeitszeitBericht.Views
             TextBlockProjectFormHeader.Text = "Projekt hinzufügen";
             IconAddProject.Visibility = Visibility.Visible;
             IconEditProject.Visibility = Visibility.Collapsed;
+            UpdateArchiveButton();
             TextBoxProjectName.Focus();
+        }
+
+        // "Archivieren" / "Wiederherstellen" for the selected project; hidden for a new project and for the
+        // ones that cannot be archived (Pause, Feierabend, absence names, "Gelöscht").
+        private void UpdateArchiveButton()
+        {
+            var project = _selectedProject;
+            bool visible = project != null && (project.IsArchived || project.CanBeArchived);
+            ButtonArchive.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            ButtonArchive.Content = project?.IsArchived == true ? "Wiederherstellen" : "Archivieren";
+        }
+
+        private void CheckBoxShowArchived_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyFilter(debounce: false);
+        }
+
+        private async void ButtonArchive_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selectedProject != null)
+            {
+                await ToggleArchiveAsync(_selectedProject);
+            }
+        }
+
+        private async void MenuItemToggleArchiveProject_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem menuItem && menuItem.DataContext is ProjectInfo project)
+            {
+                await ToggleArchiveAsync(project);
+            }
+        }
+
+        // Archives a project, or restores an archived one. The project list reloads through the same
+        // path as every other change (so the in-memory cache is refreshed) and ProjectsChanged lets the
+        // shell refresh what depends on the project list (the autocomplete of open editor tabs).
+        private async Task ToggleArchiveAsync(ProjectInfo project)
+        {
+            bool archive = !project.IsArchived;
+            try
+            {
+                if (!DatabaseService.SetProjectArchived(_folderPath, project.Id, archive))
+                {
+                    ToastService.Warning($"Das Projekt '{project.Name}' kann nicht archiviert werden.");
+                    return;
+                }
+
+                Log.Information($"Projekt '{project.Name}' (ID: {project.Id}) {(archive ? "archiviert" : "wiederhergestellt")}.");
+                HasChanges = true;
+                string name = project.Name;
+                if (_selectedProject?.Id == project.Id)
+                {
+                    ClearForm();
+                }
+                await LoadProjectsAsync(forceReload: true);
+                ToastService.Success($"Projekt '{name}' {(archive ? "archiviert" : "wiederhergestellt")}.");
+                ProjectsChanged?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                CustomMessageBox.Show(Window.GetWindow(this), $"Fehler beim Archivieren des Projekts:\n{ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private async void ButtonDelete_Click(object sender, RoutedEventArgs e)
@@ -590,6 +656,13 @@ namespace ArbeitszeitBericht.Views
             var targetProject = _allProjects.FirstOrDefault(p => string.Equals(p.Name, projectName, StringComparison.OrdinalIgnoreCase));
             if (targetProject != null)
             {
+                // The dashboard still lists archived projects; to select one here it has to be shown.
+                if (targetProject.IsArchived && CheckBoxShowArchived.IsChecked != true)
+                {
+                    CheckBoxShowArchived.IsChecked = true;
+                    await RunFilterAsync();
+                }
+
                 DataGridProjects.SelectedItem = targetProject;
                 DataGridProjects.ScrollIntoView(targetProject);
                 TextBoxProjectName.Focus();
