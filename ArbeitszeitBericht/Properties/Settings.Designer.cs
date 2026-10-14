@@ -453,5 +453,17 @@ namespace ArbeitszeitBericht.Properties {
                 this["NowRoundingMinutes"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool EnableActivitySuggestions {
+            get {
+                return ((bool)(this["EnableActivitySuggestions"]));
+            }
+            set {
+                this["EnableActivitySuggestions"] = value;
+            }
+        }
     }
 }

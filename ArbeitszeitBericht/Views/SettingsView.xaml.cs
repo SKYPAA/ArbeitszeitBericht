@@ -291,6 +291,8 @@ namespace ArbeitszeitBericht.Views
                 SliderAnimationLevel.Value = App.AnimationLevel;
                 SliderGlassLevel.Value = App.GlassLevel;
                 CheckBoxEnableActivityTimeline.IsChecked = App.ActivityTimelineEnabled;
+                CheckBoxEnableActivitySuggestions.IsChecked = App.ActivitySuggestionsEnabled;
+                CheckBoxEnableActivitySuggestions.IsEnabled = App.ActivityTimelineEnabled;
 
                 // Sync Backup Retention ComboBox
                 int retention = Properties.Settings.Default.BackupRetentionDays;
@@ -563,6 +565,14 @@ namespace ArbeitszeitBericht.Views
         {
             if (_isUpdatingSettingsUI) return;
             App.SetActivityTimelineEnabled(CheckBoxEnableActivityTimeline.IsChecked == true);
+            // The suggestions need the recorded counts: only selectable while the timeline is on.
+            CheckBoxEnableActivitySuggestions.IsEnabled = CheckBoxEnableActivityTimeline.IsChecked == true;
+        }
+
+        private void CheckBoxEnableActivitySuggestions_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+            App.SetActivitySuggestionsEnabled(CheckBoxEnableActivitySuggestions.IsChecked == true);
         }
 
         private void SliderAnimationLevel_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

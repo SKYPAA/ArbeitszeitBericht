@@ -109,7 +109,11 @@ namespace ArbeitszeitBericht.Views
             // its PreviousEntry/NextEntry, which are re-linked on every structural change. (This
             // used to be TimelineItemsControl.Items.Refresh(), which re-created every visible
             // row - its ComboBox template, effects, bindings - on each add, insert or delete.)
-            TimelineItems.CollectionChanged += (s, e) => UpdateNeighborLinks();
+            TimelineItems.CollectionChanged += (s, e) =>
+            {
+                UpdateNeighborLinks();
+                UpdateActivitySuggestion();
+            };
 
             // Command bindings for Ctrl+S inside editor
             CommandBindings.Add(new CommandBinding(ApplicationCommands.Save, (s, e) => SaveCurrentFile()));
@@ -180,6 +184,9 @@ namespace ArbeitszeitBericht.Views
                 LoadActivityData();
                 UpdateActivityRefreshTimer();
             }
+
+            // The suggestions switch (a sub-option of the timeline) needs no new data.
+            UpdateActivitySuggestion();
         }
 
         /// <summary>
@@ -206,6 +213,10 @@ namespace ArbeitszeitBericht.Views
                     ClearActivityData();
                     return;
                 }
+
+                // Kept for the suggestions (evaluated again whenever the rows change) instead of
+                // reading the counts a second time.
+                _minuteCounts = minuteCounts;
 
                 // Each entry's rate covers its own interval [this.Time, next.Time) - keystrokes
                 // in that window, divided by the interval's length in minutes, so a short and a
@@ -294,6 +305,8 @@ namespace ArbeitszeitBericht.Views
                     item.ActivityKeyCount = keyCount;
                     item.ActivityRatePerMinute = rate;
                 }
+
+                UpdateActivitySuggestion();
             }
             catch (Exception ex)
             {
@@ -310,6 +323,130 @@ namespace ArbeitszeitBericht.Views
                 item.ActivityKeyCount = 0;
                 item.ActivityRatePerMinute = 0.0;
             }
+
+            // No counts, no suggestion.
+            _minuteCounts = new Dictionary<int, long>();
+            UpdateActivitySuggestion();
+        }
+
+        // -- Suggestions from the activity data ---------------------------------------------------
+
+        private enum SuggestionKind { None, Start, End }
+
+        // The minute counts of the open day, as LoadActivityData read them (empty = none / feature off).
+        private IReadOnlyDictionary<int, long> _minuteCounts = new Dictionary<int, long>();
+        private SuggestionKind _suggestionKind = SuggestionKind.None;
+        private TimeSpan _suggestionTime;
+
+        // Days whose suggestion the user dismissed with the X - for the rest of the session, also when
+        // the tab of that day is closed and opened again.
+        private static readonly HashSet<DateTime> DismissedSuggestionDates = new();
+
+        // The "Jetzt" settings also decide how a suggested time is rounded.
+        private static TimeSpan RoundForSuggestion(TimeSpan time) =>
+            TimeRounding.Round(time, Properties.Settings.Default.NowRoundingMinutes, TimeRounding.ParseMode(Properties.Settings.Default.NowRoundingMode));
+
+        /// <summary>
+        /// Start of the day: the date is today or earlier, no row has a time yet and there was activity.
+        /// Forgotten Feierabend: the date is before today, there are rows, none is "Feierabend" and the last
+        /// activity (rounded) is later than the last row's time. Re-evaluated after LoadDate, after
+        /// LoadActivityData (its refresh timer included) and when the rows change.
+        /// </summary>
+        private void UpdateActivitySuggestion()
+        {
+            _suggestionKind = SuggestionKind.None;
+            string text = string.Empty;
+
+            DateTime date = _viewModel.CurrentDate.Date;
+            bool enabled = App.ActivityTimelineEnabled && App.ActivitySuggestionsEnabled;
+
+            if (enabled && !_isLoading && _minuteCounts.Count > 0 && date <= DateTime.Today && !DismissedSuggestionDates.Contains(date))
+            {
+                if (TimelineItems.All(i => string.IsNullOrWhiteSpace(i.Time)))
+                {
+                    if (ActivitySuggestions.FindFirstActivity(_minuteCounts) is TimeSpan first)
+                    {
+                        _suggestionKind = SuggestionKind.Start;
+                        _suggestionTime = RoundForSuggestion(first);
+                        text = $"Erste Aktivität um {first.ToString(@"hh\:mm")} – als Arbeitsbeginn eintragen?";
+                    }
+                }
+                else if (date < DateTime.Today && !TimelineItems.Any(i => i.IsFeierabend)
+                         && TimeEntryItem.TryParseTime(TimelineItems[^1].Time, out var lastRowTime)
+                         && ActivitySuggestions.FindLastActivity(_minuteCounts) is TimeSpan last)
+                {
+                    TimeSpan rounded = RoundForSuggestion(last);
+                    if (rounded > lastRowTime)
+                    {
+                        _suggestionKind = SuggestionKind.End;
+                        _suggestionTime = rounded;
+                        text = $"Letzte Aktivität um {last.ToString(@"hh\:mm")} – als Feierabend eintragen?";
+                    }
+                }
+            }
+
+            if (_suggestionKind == SuggestionKind.None)
+            {
+                BorderActivitySuggestion.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            TextActivitySuggestion.Text = text;
+            ButtonApplySuggestion.ToolTip = $"Trägt {_suggestionTime.ToString(@"hh\:mm")} ein";
+            BorderActivitySuggestion.Visibility = Visibility.Visible;
+        }
+
+        private void ActivitySuggestionApply_Click(object sender, RoutedEventArgs e)
+        {
+            if (_suggestionKind == SuggestionKind.None) return;
+
+            string timeText = _suggestionTime.ToString(@"hh\:mm");
+
+            if (_suggestionKind == SuggestionKind.Start)
+            {
+                if (TimelineItems.Count > 0)
+                {
+                    // Rows exist but none has a time (a blank row the user added): fill the first
+                    // instead of adding a second blank one.
+                    var first = TimelineItems[0];
+                    first.Time = timeText;
+                    if (string.IsNullOrWhiteSpace(first.Project))
+                    {
+                        first.Project = GetDefaultProjectForNewRow(null);
+                    }
+                    FocusRowProject(first);
+                }
+                else
+                {
+                    FocusRowProject(AppendRow(timeText, GetDefaultProjectForNewRow(null)));
+                }
+            }
+            else
+            {
+                AppendRow(timeText, "Feierabend");
+            }
+
+            // The rows changed, so the suggestion is stale now (and the applied one is gone).
+            UpdateActivitySuggestion();
+        }
+
+        private void ActivitySuggestionDismiss_Click(object sender, RoutedEventArgs e)
+        {
+            DismissedSuggestionDates.Add(_viewModel.CurrentDate.Date);
+            UpdateActivitySuggestion();
+        }
+
+        /// <summary>Adds a row at the end and marks the day as changed (nothing is saved).</summary>
+        private TimeEntryItem AppendRow(string time, string project)
+        {
+            var newItem = new TimeEntryItem { Time = time, Project = project };
+            newItem.PropertyChanged += TimelineItem_PropertyChanged;
+            TimelineItems.Add(newItem);
+
+            UpdateDurationsAndValidation();
+            MarkAsDirty();
+            UpdatePreview();
+            return newItem;
         }
 
         /// <summary>
@@ -943,15 +1080,7 @@ namespace ArbeitszeitBericht.Views
                 }
             }
 
-            var newItem = new TimeEntryItem { Time = nowText, Project = GetDefaultProjectForNewRow(last) };
-            newItem.PropertyChanged += TimelineItem_PropertyChanged;
-            TimelineItems.Add(newItem);
-
-            UpdateDurationsAndValidation();
-            MarkAsDirty();
-            UpdatePreview();
-
-            FocusRowProject(newItem);
+            FocusRowProject(AppendRow(nowText, GetDefaultProjectForNewRow(last)));
         }
 
         // The time boxes round what the user TYPED when they lose focus. Without a check they would

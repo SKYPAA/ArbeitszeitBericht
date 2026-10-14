@@ -95,6 +95,11 @@ namespace ArbeitszeitBericht
         // to every subscriber (see TextEditorControl.OnPerformanceSettingsChanged).
         public static bool ActivityTimelineEnabled { get; private set; } = false;
 
+        // Sub-option of the activity timeline: the editor suggests the start of the day and a
+        // forgotten "Feierabend" from the keystroke counts. On by default, but only has an effect
+        // while ActivityTimelineEnabled is on (no counts are recorded otherwise).
+        public static bool ActivitySuggestionsEnabled { get; private set; } = true;
+
         // Fired whenever any performance-mode setting changes, so already-open views that
         // read these values once at construction time (not DynamicResource-backed, so they
         // don't update on their own the way theme colors do) can refresh live without a
@@ -219,6 +224,7 @@ namespace ArbeitszeitBericht
 #endif
 
             ActivityTimelineEnabled = ArbeitszeitBericht.Properties.Settings.Default.EnableActivityTimeline;
+            ActivitySuggestionsEnabled = ArbeitszeitBericht.Properties.Settings.Default.EnableActivitySuggestions;
             KeystrokeActivityService.SetEnabled(ActivityTimelineEnabled);
 
             // PerformanceState.Instance.ShowShadows/ShowShadowsFull drive every shared
@@ -371,6 +377,14 @@ namespace ArbeitszeitBericht
             ArbeitszeitBericht.Properties.Settings.Default.EnableActivityTimeline = enabled;
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             KeystrokeActivityService.SetEnabled(enabled);
+            PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        public static void SetActivitySuggestionsEnabled(bool enabled)
+        {
+            ActivitySuggestionsEnabled = enabled;
+            ArbeitszeitBericht.Properties.Settings.Default.EnableActivitySuggestions = enabled;
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
             PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 

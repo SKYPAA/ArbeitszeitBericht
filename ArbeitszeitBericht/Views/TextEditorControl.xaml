@@ -294,8 +294,10 @@
             </DockPanel>
         </Border>
 
+        <!-- Banners above the timeline: the ArbZG warning and the activity suggestion. -->
+        <StackPanel Grid.Row="1">
         <!-- ArbZG Warning Banner -->
-        <Border x:Name="BorderArbZgWarning" Grid.Row="1" Margin="15,10,15,0" Padding="12,8"
+        <Border x:Name="BorderArbZgWarning" Margin="15,10,15,0" Padding="12,8"
                 Background="{DynamicResource WarningBadgeBackgroundBrush}" 
                 BorderBrush="{DynamicResource WarningBrush}" 
                 BorderThickness="1" CornerRadius="6"
@@ -318,6 +320,20 @@
                            Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
             </DockPanel>
         </Border>
+
+        <!-- Suggestion from the activity timeline (first activity -> start of work, last activity ->
+             forgotten Feierabend). A hint inside the editor only: nothing is entered or saved until
+             the user presses "Übernehmen"; "✕" hides it for that day for the rest of the session. -->
+        <Border x:Name="BorderActivitySuggestion" Margin="15,10,15,0" Padding="12,8" CornerRadius="6" BorderThickness="1"
+                Background="{DynamicResource GlassSurfaceSubtleBrush}" BorderBrush="{DynamicResource GlassRimBrush}"
+                Visibility="Collapsed">
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right" Content="✕" ToolTip="Für diesen Tag ausblenden" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" Margin="6,0,0,0" Click="ActivitySuggestionDismiss_Click"/>
+                <Button DockPanel.Dock="Right" x:Name="ButtonApplySuggestion" Content="Übernehmen" Style="{StaticResource SecondaryButtonStyle}" Padding="10,4" Margin="10,0,0,0" Click="ActivitySuggestionApply_Click"/>
+                <TextBlock x:Name="TextActivitySuggestion" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </DockPanel>
+        </Border>
+        </StackPanel>
 
         <!-- Timeline Section -->
         <Grid Grid.Row="2" Margin="{DynamicResource EditorContentMargin}">
