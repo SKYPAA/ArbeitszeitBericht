@@ -45,7 +45,7 @@ Starting version: 1.9.3.5.
 | # | Step | Bump | Version | Status |
 |---|---|---|---|---|
 | 1 | Fix: unsaved editor tabs are lost when the app closes | Patch (bug fix) | 1.9.4.0 | done |
-| 2 | Cleanup: remove `ExportSeparator`, stale `AGENTS.md` entries | Build (refactoring/text) | 1.9.4.1 | open |
+| 2 | Cleanup: remove `ExportSeparator`, stale `AGENTS.md` entries | Build (refactoring/text) | 1.9.4.1 | done |
 | 3 | Test project + characterization tests | Build (tooling, app unchanged) | 1.9.4.2 | open |
 | 4 | Public holidays (opt-in, all German states + Austria) | Minor (first feature of the batch) | 1.10.0.0 | open |
 | 5 | Vacation balance ("Urlaubskonto") | third segment | 1.10.1.0 | open |

@@ -192,18 +192,6 @@ namespace ArbeitszeitBericht.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute(";")]
-        public string ExportSeparator {
-            get {
-                return ((string)(this["ExportSeparator"]));
-            }
-            set {
-                this["ExportSeparator"] = value;
-            }
-        }
-
-        [global::System.Configuration.UserScopedSettingAttribute()]
-        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("Dashboard")]
         public string StartupView {
             get {

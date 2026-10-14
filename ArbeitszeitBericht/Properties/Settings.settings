@@ -44,9 +44,6 @@
     <Setting Name="EnableBreakWarnings" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
     </Setting>
-    <Setting Name="ExportSeparator" Type="System.String" Scope="User">
-      <Value Profile="(Default)">;</Value>
-    </Setting>
     <Setting Name="StartupView" Type="System.String" Scope="User">
       <Value Profile="(Default)">Dashboard</Value>
     </Setting>
