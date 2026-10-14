@@ -794,6 +794,52 @@
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
+
+                        <!-- Keyboard shortcuts (the handler is MainWindow_PreviewKeyDown; the editor has its own) -->
+                        <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
+                            <StackPanel>
+                                <TextBlock Text="Tastenkürzel" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="Die Kürzel gelten überall in der Anwendung." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" MinWidth="200" MaxWidth="260"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Strg + 1 … 5" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Hauptübersicht, Abwesenheiten, Projekte, Soll-Zeiten, Einstellungen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Strg + Tab / Strg + Umschalt + Tab" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Nächster / vorheriger Eintrag der Seitenleiste" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Alt + ← / Alt + →" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="Zurück / Vor (wie die Maus-Seitentasten)" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Strg + T" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="Heutigen Tag im Editor öffnen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Strg + O" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Text="Tag öffnen … (Datumsauswahl der Seitenleiste)" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Strg + W" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="5" Grid.Column="1" Text="Aktiven Editor- oder Such-Tab schließen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Strg + Bild ↑ / Bild ↓" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="6" Grid.Column="1" Text="Hauptübersicht: vorheriger / nächster Zeitraum. Editor: vorheriger / nächster Arbeitstag" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="7" Grid.Column="0" Text="F5" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="7" Grid.Column="1" Text="Hauptübersicht neu laden" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="8" Grid.Column="0" Text="Strg + S" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="8" Grid.Column="1" Text="Editor: Speichern" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="9" Grid.Column="0" Text="Strg + J" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="9" Grid.Column="1" Text="Editor: aktuelle Uhrzeit eintragen („Jetzt“)" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
             </TabItem>
 

@@ -171,6 +171,7 @@ namespace ArbeitszeitBericht.Views
       SizeChanged += MainWindow_SizeChanged;
       Loaded += MainWindow_Loaded;
       PreviewMouseDown += MainWindow_PreviewMouseDown;
+      PreviewKeyDown += MainWindow_PreviewKeyDown;
       ToastService.OnShowToast += ToastService_OnShowToast;
       ProjectsCtrl.ProjectMappingChanged += ProjectsCtrl_ProjectMappingChanged;
       Init();
@@ -873,6 +874,130 @@ namespace ArbeitszeitBericht.Views
       }
     }
 
+    // Keyboard shortcuts of the shell (the editor keeps its own: Strg+S save, Strg+J "Jetzt", Strg+Z/Y).
+    // One handler on the Preview event so they work wherever the focus is - Strg+Tab in particular must
+    // be seen before the TabControls of Settings and the dashboard handle it in their own KeyDown.
+    // With Alt held WPF reports Key.System, the real key is in SystemKey. Modifiers are compared
+    // exactly: on a German keyboard AltGr is Ctrl+Alt (AltGr+2 types "²"), which must not trigger Strg+2.
+    // e.Handled is set only for the keys that were actually used.
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+      Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+      ModifierKeys modifiers = Keyboard.Modifiers;
+      bool handled = false;
+
+      if (modifiers == ModifierKeys.Control)
+      {
+        switch (key)
+        {
+          case Key.D1 or Key.NumPad1: SelectDashboardView(); handled = true; break;
+          case Key.D2 or Key.NumPad2: SelectAbsenceView(); handled = true; break;
+          case Key.D3 or Key.NumPad3: SelectProjectsView(); handled = true; break;
+          case Key.D4 or Key.NumPad4: SelectTargetHoursView(); handled = true; break;
+          case Key.D5 or Key.NumPad5: SelectSettingsView(); handled = true; break;
+          case Key.T: OpenOrSelectEditorTab(DateTime.Today); handled = true; break;
+          case Key.O: DatePickerAddDay.IsDropDownOpen = true; handled = true; break;
+          case Key.W: handled = CloseActiveTab(); break;
+          case Key.Tab: CycleSidebarEntry(+1); handled = true; break;
+          case Key.PageUp: handled = StepPeriodOrDay(-1); break;
+          case Key.PageDown: handled = StepPeriodOrDay(+1); break;
+        }
+      }
+      else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.Tab)
+      {
+        CycleSidebarEntry(-1);
+        handled = true;
+      }
+      else if (modifiers == ModifierKeys.Alt)
+      {
+        if (key == Key.Left) { NavigateHistoryBack(); handled = true; }
+        else if (key == Key.Right) { NavigateHistoryForward(); handled = true; }
+      }
+      else if (modifiers == ModifierKeys.None && key == Key.F5 && ActiveNavView == "Dashboard")
+      {
+        ButtonRefresh_Click(this, new RoutedEventArgs());
+        handled = true;
+      }
+
+      if (handled)
+      {
+        e.Handled = true;
+      }
+    }
+
+    // Strg+W: closes the active editor or project-search tab (the editor asks to save first).
+    private bool CloseActiveTab()
+    {
+      if (ActiveNavView == "Editor" && EditorTabs.FirstOrDefault(t => t.IsSelected) is { } editorTab)
+      {
+        CloseTab(editorTab);
+        return true;
+      }
+      if (ActiveNavView == "ProjectSearch" && ProjectSearchTabs.FirstOrDefault(t => t.IsSelected) is { } searchTab)
+      {
+        CloseProjectSearchTab(searchTab);
+        return true;
+      }
+      return false;
+    }
+
+    // Strg+Tab / Strg+Umschalt+Tab: the next/previous entry of the sidebar in the order it is shown - the
+    // four views, the project-search tabs, the editor tabs, then Einstellungen - wrapping around.
+    private void CycleSidebarEntry(int direction)
+    {
+      var entries = new List<(string Kind, string? TabId)>
+      {
+        ("Dashboard", null), ("Absence", null), ("Projects", null), ("TargetHours", null)
+      };
+      entries.AddRange(ProjectSearchTabs.Select(t => ("ProjectSearch", (string?)t.Id)));
+      entries.AddRange(EditorTabs.Select(t => ("Editor", (string?)t.Id)));
+      entries.Add(("Settings", null));
+
+      string? currentTabId = ActiveNavView switch
+      {
+        "Editor" => EditorTabs.FirstOrDefault(t => t.IsSelected)?.Id,
+        "ProjectSearch" => ProjectSearchTabs.FirstOrDefault(t => t.IsSelected)?.Id,
+        _ => null
+      };
+      int current = entries.FindIndex(entry => entry.Kind == ActiveNavView && entry.TabId == currentTabId);
+      int next = ((current < 0 ? 0 : current) + direction + entries.Count) % entries.Count;
+
+      ActivateEntry(entries[next]);
+    }
+
+    // Strg+Bild hoch/runter: on the dashboard the previous/next period (the arrow buttons), in an editor
+    // the previous/next working day (the "Tag" stepper, which skips days without target hours - weekends
+    // and public holidays), opened like every other "open day" action. Elsewhere the key is left alone
+    // (the TabControl of Settings uses it).
+    private bool StepPeriodOrDay(int direction)
+    {
+      if (ActiveNavView == "Dashboard")
+      {
+        if (direction < 0) ButtonPreviousPeriod_Click(this, new RoutedEventArgs());
+        else ButtonNextPeriod_Click(this, new RoutedEventArgs());
+        return true;
+      }
+
+      if (ActiveNavView == "Editor" && EditorTabs.FirstOrDefault(t => t.IsSelected) is { } tab)
+      {
+        TargetHoursConfig? config = null;
+        try
+        {
+          config = DatabaseService.GetTargetHoursConfig(TextBoxDataPath.Text);
+        }
+        catch (Exception ex)
+        {
+          Log.Warning($"Sollzeiten für die Tageswahl nicht lesbar: {ex.Message}");
+        }
+
+        var (day, _) = MainViewModel.ChangePeriod(new DatePreset("Tag", tab.Date, tab.Date), tab.Date, direction, config);
+        OpenOrSelectEditorTab(day);
+        return true;
+      }
+
+      return false;
+    }
+
     private void RecordNavHistory()
     {
       if (_isNavigatingHistory) return;
@@ -918,26 +1043,33 @@ namespace ArbeitszeitBericht.Views
       _isNavigatingHistory = true;
       try
       {
-        switch (entry.Kind)
-        {
-          case "Dashboard": SelectDashboardView(); break;
-          case "Absence": SelectAbsenceView(); break;
-          case "Projects": SelectProjectsView(); break;
-          case "TargetHours": SelectTargetHoursView(); break;
-          case "Settings": SelectSettingsView(); break;
-          case "Editor":
-            var editorTab = EditorTabs.FirstOrDefault(t => t.Id == entry.TabId);
-            if (editorTab != null) SelectTab(editorTab);
-            break;
-          case "ProjectSearch":
-            var searchTab = ProjectSearchTabs.FirstOrDefault(t => t.Id == entry.TabId);
-            if (searchTab != null) SelectProjectSearchTab(searchTab);
-            break;
-        }
+        ActivateEntry(entry);
       }
       finally
       {
         _isNavigatingHistory = false;
+      }
+    }
+
+    // Switches to a view or tab. Records history through the Select* methods unless the caller
+    // (ApplyNavHistoryEntry) is replaying history.
+    private void ActivateEntry((string Kind, string? TabId) entry)
+    {
+      switch (entry.Kind)
+      {
+        case "Dashboard": SelectDashboardView(); break;
+        case "Absence": SelectAbsenceView(); break;
+        case "Projects": SelectProjectsView(); break;
+        case "TargetHours": SelectTargetHoursView(); break;
+        case "Settings": SelectSettingsView(); break;
+        case "Editor":
+          var editorTab = EditorTabs.FirstOrDefault(t => t.Id == entry.TabId);
+          if (editorTab != null) SelectTab(editorTab);
+          break;
+        case "ProjectSearch":
+          var searchTab = ProjectSearchTabs.FirstOrDefault(t => t.Id == entry.TabId);
+          if (searchTab != null) SelectProjectSearchTab(searchTab);
+          break;
       }
     }
 

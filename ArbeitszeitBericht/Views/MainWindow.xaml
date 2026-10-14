@@ -82,7 +82,7 @@
                                     Padding="0"
                                     Margin="0"
                                     Cursor="Hand"
-                                    ToolTip="Tag öffnen...">
+                                    ToolTip="Tag öffnen... (Strg+O)">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" Background="Transparent" CornerRadius="6" Padding="6,6,4,6">
@@ -212,7 +212,7 @@
                                             <!-- Standard Navigation Buttons -->
                                             <StackPanel x:Name="PanelNavButtons">
                                                 <!-- Nav Item 1: Hauptübersicht -->
-                                                <Button x:Name="NavButtonDashboard" Click="NavButtonDashboard_Click" Margin="0,0,0,2" Cursor="Hand" ToolTip="Hauptübersicht">
+                                                <Button x:Name="NavButtonDashboard" Click="NavButtonDashboard_Click" Margin="0,0,0,2" Cursor="Hand" ToolTip="Hauptübersicht (Strg+1)">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
                                                             <Border x:Name="border" CornerRadius="8" Padding="8,8,4,8">
@@ -251,7 +251,7 @@
                                                 </Button>
 
                                                 <!-- Nav Item 2: Abwesenheiten (Kalender) -->
-                                                <Button x:Name="NavButtonAbsence" Click="NavButtonAbsence_Click" Margin="0,0,0,2" Cursor="Hand" ToolTip="Abwesenheiten">
+                                                <Button x:Name="NavButtonAbsence" Click="NavButtonAbsence_Click" Margin="0,0,0,2" Cursor="Hand" ToolTip="Abwesenheiten (Strg+2)">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
                                                             <Border x:Name="border" CornerRadius="8" Padding="8,8,4,8">
@@ -290,7 +290,7 @@
                                                 </Button>
 
                                                 <!-- Nav Item 3: Projekte verwalten -->
-                                                <Button x:Name="NavButtonProjects" Click="NavButtonProjects_Click" Margin="0,0,0,2" Cursor="Hand" ToolTip="Projekte verwalten">
+                                                <Button x:Name="NavButtonProjects" Click="NavButtonProjects_Click" Margin="0,0,0,2" Cursor="Hand" ToolTip="Projekte verwalten (Strg+3)">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
                                                             <Border x:Name="border" CornerRadius="8" Padding="8,8,4,8">
@@ -329,7 +329,7 @@
                                                 </Button>
 
                                                 <!-- Nav Item 4: Soll-Zeiten & Überstunden -->
-                                                <Button x:Name="NavButtonTargetHours" Click="NavButtonTargetHours_Click" Cursor="Hand" ToolTip="Soll-Zeiten &amp; Überstunden">
+                                                <Button x:Name="NavButtonTargetHours" Click="NavButtonTargetHours_Click" Cursor="Hand" ToolTip="Soll-Zeiten &amp; Überstunden (Strg+4)">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
                                                             <Border x:Name="border" CornerRadius="8" Padding="8,8,4,8">
@@ -416,7 +416,7 @@
 
                                                                         <!-- Close Tab 'x' Button -->
                                                                         <Button Grid.Column="2" Content="✕" Style="{StaticResource IconButtonDangerStyle}" Width="16" Height="16" FontSize="9" VerticalAlignment="Center"
-                                                                                    Click="ButtonCloseProjectSearchTab_Click" Tag="{Binding}" ToolTip="Tab schließen" Margin="-2,0,0,0"/>
+                                                                                    Click="ButtonCloseProjectSearchTab_Click" Tag="{Binding}" ToolTip="Tab schließen (Strg+W)" Margin="-2,0,0,0"/>
                                                                     </Grid>
                                                                 </Border>
                                                             </ControlTemplate>
@@ -497,7 +497,7 @@
 
                                                                             <!-- Close Tab 'x' Button -->
                                                                             <Button Grid.Column="2" Content="✕" Style="{StaticResource IconButtonDangerStyle}" Width="16" Height="16" FontSize="9" VerticalAlignment="Center"
-                                                                                    Click="ButtonCloseTab_Click" Tag="{Binding}" ToolTip="Tab schließen" Margin="-2,0,0,0"/>
+                                                                                    Click="ButtonCloseTab_Click" Tag="{Binding}" ToolTip="Tab schließen (Strg+W)" Margin="-2,0,0,0"/>
                                                                         </Grid>
                                                                     </Border>
                                                                     <ControlTemplate.Triggers>
@@ -524,7 +524,7 @@
                         <Border Grid.Row="1" Height="1" Background="{DynamicResource BorderBrush}" Margin="2,8,2,6"/>
 
                         <!-- Bottom Nav Item: Einstellungen -->
-                        <Button x:Name="NavButtonSettings" Grid.Row="2" Height="34" Click="NavButtonSettings_Click" Cursor="Hand" ToolTip="Einstellungen">
+                        <Button x:Name="NavButtonSettings" Grid.Row="2" Height="34" Click="NavButtonSettings_Click" Cursor="Hand" ToolTip="Einstellungen (Strg+5)">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Grid>
@@ -658,7 +658,7 @@
 
                                 <!-- Group 2: Date Range Stepper & Period Title Display -->
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,15,4">
-                                    <Button x:Name="ButtonPreviousPeriod" Width="30" Height="30" Margin="0,0,6,0" Click="ButtonPreviousPeriod_Click" ToolTip="Vorheriger Zeitraum" Cursor="Hand">
+                                    <Button x:Name="ButtonPreviousPeriod" Width="30" Height="30" Margin="0,0,6,0" Click="ButtonPreviousPeriod_Click" ToolTip="Vorheriger Zeitraum (Strg+Bild↑)" Cursor="Hand">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
                                                 <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource ToolbarFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}" helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}" helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="1" CornerRadius="6">
@@ -675,7 +675,7 @@
 
                                     <TextBlock x:Name="TextPeriodTitle" Text="August 2026" Width="100" TextAlignment="Center" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="2,0" TextTrimming="CharacterEllipsis"/>
 
-                                    <Button x:Name="ButtonNextPeriod" Width="30" Height="30" Click="ButtonNextPeriod_Click" ToolTip="Nächster Zeitraum" Cursor="Hand">
+                                    <Button x:Name="ButtonNextPeriod" Width="30" Height="30" Click="ButtonNextPeriod_Click" ToolTip="Nächster Zeitraum (Strg+Bild↓)" Cursor="Hand">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
                                                 <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource ToolbarFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}" helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}" helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="1" CornerRadius="6">
@@ -734,7 +734,7 @@
                                         </StackPanel>
                                     </Button>
 
-                                    <Button x:Name="ButtonRefresh" Width="30" Height="30" Click="ButtonRefresh_Click" ToolTip="Daten neu laden" Cursor="Hand">
+                                    <Button x:Name="ButtonRefresh" Width="30" Height="30" Click="ButtonRefresh_Click" ToolTip="Daten neu laden (F5)" Cursor="Hand">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
                                                 <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource ToolbarFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}" helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}" helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="1" CornerRadius="6">
