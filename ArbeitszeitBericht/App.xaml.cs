@@ -568,6 +568,29 @@ namespace ArbeitszeitBericht
             return _appIcon;
         }
 
+        // Windows logoff/shutdown does not raise Window.Closing, so unsaved editor changes would
+        // be dropped silently. Cancel the session end while a tab is dirty, ask (the same prompt
+        // as closing the window) and shut down ourselves once the user has answered every tab.
+        // While the prompt is open Windows shows the app as blocking the shutdown; the user can
+        // still force it there.
+        protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+        {
+            base.OnSessionEnding(e);
+
+            if (MainWindow is Views.MainWindow main && main.HasDirtyEditorTabs)
+            {
+                e.Cancel = true;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    main.ActivateForPrompt();
+                    if (main.ConfirmCloseEditorTabs())
+                    {
+                        Shutdown();
+                    }
+                }));
+            }
+        }
+
         protected override void OnExit(ExitEventArgs e)
         {
             KeystrokeActivityService.SetEnabled(false);

@@ -2348,9 +2348,57 @@ namespace ArbeitszeitBericht.Views
       }
     }
 
+    // Set once every dirty editor tab was answered with "Ja"/"Nein", so a second close request
+    // (the Shutdown() that follows a confirmed Windows logoff) does not prompt again.
+    private bool _editorTabsCloseConfirmed;
+
+    public bool HasDirtyEditorTabs => EditorTabs.Any(t => t.Control.IsDirty);
+
+    /// <summary>
+    /// Asks, tab by tab, whether unsaved editor changes should be saved before the app closes.
+    /// Each dirty tab is brought to the front first so the user sees which day the question is
+    /// about. Returns false when the user cancelled (or a save failed): the app must stay open.
+    /// </summary>
+    public bool ConfirmCloseEditorTabs()
+    {
+      if (_editorTabsCloseConfirmed) return true;
+
+      foreach (var tab in EditorTabs.Where(t => t.Control.IsDirty).ToList())
+      {
+        SelectTab(tab);
+        if (!tab.Control.PromptToSaveIfDirty())
+        {
+          return false;
+        }
+      }
+
+      _editorTabsCloseConfirmed = true;
+      return true;
+    }
+
+    /// <summary>Brings the window to the front so a prompt raised during Windows logoff is seen.</summary>
+    public void ActivateForPrompt()
+    {
+      if (WindowState == WindowState.Minimized)
+      {
+        WindowState = WindowState.Normal;
+      }
+      Activate();
+    }
+
     private void Window_Closing(object sender, CancelEventArgs e)
     {
+      if (!ConfirmCloseEditorTabs())
+      {
+        e.Cancel = true;
+        return;
+      }
+
       ToastService.OnShowToast -= ToastService_OnShowToast;
+      foreach (var tab in EditorTabs)
+      {
+        tab.Control.Detach();
+      }
       Log.Information("Anwendung beendet.");
     }
   }
