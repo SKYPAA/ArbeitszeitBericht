@@ -146,19 +146,23 @@ namespace ArbeitszeitBericht.Views
       }), System.Windows.Threading.DispatcherPriority.Background);
     }
 
-    public void RenderData(IEnumerable<SummaryObject> projectSummaries, IEnumerable<SummaryObject> dailySummaries, TargetHoursConfig targetConfig, DateTime fromDate, DateTime toDate)
+    // dayBalances / overtimeStartBalance feed the experimental overtime trend card (the balance before the
+    // period and every day's delta in it); null = no trend (a period of one day).
+    public void RenderData(IEnumerable<SummaryObject> projectSummaries, IEnumerable<SummaryObject> dailySummaries, TargetHoursConfig targetConfig, DateTime fromDate, DateTime toDate,
+                           IReadOnlyList<DayBalance>? dayBalances = null, TimeSpan? overtimeStartBalance = null)
     {
       if (!IsVisible)
       {
-        _pendingRender = () => RenderDataNow(projectSummaries, dailySummaries, targetConfig, fromDate, toDate);
+        _pendingRender = () => RenderDataNow(projectSummaries, dailySummaries, targetConfig, fromDate, toDate, dayBalances, overtimeStartBalance);
         return;
       }
 
       _pendingRender = null;
-      RenderDataNow(projectSummaries, dailySummaries, targetConfig, fromDate, toDate);
+      RenderDataNow(projectSummaries, dailySummaries, targetConfig, fromDate, toDate, dayBalances, overtimeStartBalance);
     }
 
-    private void RenderDataNow(IEnumerable<SummaryObject> projectSummaries, IEnumerable<SummaryObject> dailySummaries, TargetHoursConfig targetConfig, DateTime fromDate, DateTime toDate)
+    private void RenderDataNow(IEnumerable<SummaryObject> projectSummaries, IEnumerable<SummaryObject> dailySummaries, TargetHoursConfig targetConfig, DateTime fromDate, DateTime toDate,
+                               IReadOnlyList<DayBalance>? dayBalances, TimeSpan? overtimeStartBalance)
     {
       var validProjects = projectSummaries
           .Where(p => !string.IsNullOrWhiteSpace(p.Name) && p.Name != "Gesamt" && p.Duration > TimeSpan.Zero && !DatabaseService.IsAbsenceProject(p.Name))
@@ -301,6 +305,16 @@ namespace ArbeitszeitBericht.Views
       {
         GroupDailyChart.Visibility = Visibility.Visible;
         RenderDailyChart(dailySummaries, targetConfig, validDays);
+      }
+
+      // 3. Experimental overtime trend (account balance per day)
+      if (dayBalances != null && overtimeStartBalance.HasValue && fromDate.Date < toDate.Date)
+      {
+        OvertimeChart.SetData(dayBalances, overtimeStartBalance.Value, fromDate, toDate);
+      }
+      else
+      {
+        OvertimeChart.Clear();
       }
     }
 

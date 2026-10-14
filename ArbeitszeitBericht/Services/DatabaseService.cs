@@ -1048,6 +1048,30 @@ namespace ArbeitszeitBericht.Services
       return summary;
     }
 
+    /// <summary>
+    /// The overtime account before <paramref name="date"/>: the configured initial balance plus the overtime
+    /// delta of every day from the earliest entry up to the day before. This is the real running balance;
+    /// <see cref="PeriodSummary.TotalOvertimeBalance"/> (the dashboard's "Überstunden" card) is the initial
+    /// balance plus the delta of the selected period only, so the two agree only when the period starts at the
+    /// first entry.
+    /// </summary>
+    public static TimeSpan GetOvertimeBalanceBefore(string directoryPath, DateTime date, CancellationToken cancellationToken = default)
+    {
+      var config = GetTargetHoursConfig(directoryPath);
+      TimeSpan balance = TimeSpan.FromHours(config.InitialOvertimeHours);
+
+      DateTime? earliest = GetEarliestEntryDate(directoryPath);
+      DateTime end = date.Date.AddDays(-1);
+      if (earliest == null || earliest.Value.Date > end) return balance;
+
+      var read = ReadRange(directoryPath, earliest.Value, end, string.Empty, config, cancellationToken);
+      foreach (var day in read.DayBalances)
+      {
+        balance += day.Delta;
+      }
+      return balance;
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------

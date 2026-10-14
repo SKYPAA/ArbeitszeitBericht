@@ -2408,13 +2408,17 @@ namespace ArbeitszeitBericht.Views
         // The token also reaches the row loop of the read, so a refresh superseded by a newer one
         // (quick clicks on the period arrows in Jahr/Alle) stops instead of finishing for nothing.
         var token = cts.Token;
-        var (summary, targetConfig) = await Task.Run(() =>
+        var (summary, targetConfig, trendStartBalance) = await Task.Run(() =>
         {
           DatabaseService.InitializeDatabase(path);
           FileService.MigrateToSqlite(path);
           var periodSummary = DatabaseService.CalculatePeriodSummary(path, fromDate, toDate, token);
           var config = DatabaseService.GetTargetHoursConfig(path);
-          return (periodSummary, config);
+
+          // Experimental overtime trend card: the balance before the period (only needed, and only read,
+          // for a period of two days or more). Cancellable like the rest of the refresh.
+          TimeSpan? startBalance = fromDate < toDate ? DatabaseService.GetOvertimeBalanceBefore(path, fromDate, token) : null;
+          return (periodSummary, config, startBalance);
         }, cts.Token);
 
         if (cts.Token.IsCancellationRequested) return;
@@ -2449,7 +2453,7 @@ namespace ArbeitszeitBericht.Views
         OverviewsCtrl.BindDailySummaries(summary.DailySummaries);
         OverviewsCtrl.BindProjectSummaries(summary.ProjectSummaries);
 
-        AnalyticsCtrl.RenderData(summary.ProjectSummaries, summary.DailySummaries, targetConfig, fromDate, toDate);
+        AnalyticsCtrl.RenderData(summary.ProjectSummaries, summary.DailySummaries, targetConfig, fromDate, toDate, summary.DayBalances, trendStartBalance);
       }
       catch (OperationCanceledException)
       {

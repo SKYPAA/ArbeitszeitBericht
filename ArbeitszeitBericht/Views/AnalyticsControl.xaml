@@ -5,6 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
              xmlns:effects="clr-namespace:ArbeitszeitBericht.Effects"
+             xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="650"
              UseLayoutRounding="True"
@@ -225,6 +226,10 @@
                         </Grid>
                     </StackPanel>
                 </Border>
+
+                <!-- Section 3: Overtime trend. EXPERIMENTAL - to try it out; see the note in OvertimeTrendChart.xaml for
+                     how to remove it. Shown only for periods of two days or more (SetData hides it otherwise). -->
+                <local:OvertimeTrendChart x:Name="OvertimeChart" Margin="6,15,6,0"/>
 
             </StackPanel>
         </ScrollViewer>
