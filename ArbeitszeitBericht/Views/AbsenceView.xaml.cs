@@ -11,13 +11,61 @@ using Serilog;
 
 namespace ArbeitszeitBericht.Views
 {
+    /// <summary>The days (inclusive) whose stored entries an AbsenceView action changed.</summary>
+    public sealed class AbsenceSavedEventArgs : EventArgs
+    {
+        public AbsenceSavedEventArgs(DateTime from, DateTime to)
+        {
+            From = from.Date;
+            To = to.Date;
+        }
+
+        public DateTime From { get; }
+        public DateTime To { get; }
+    }
+
     public partial class AbsenceView : UserControl
     {
         private string _directoryPath = string.Empty;
         private bool _isViewLoaded = false;
         private bool _isNarrow = false;
 
-        public event EventHandler? AbsenceSaved;
+        public event EventHandler<AbsenceSavedEventArgs>? AbsenceSaved;
+
+        private void RaiseAbsenceSaved(DateTime from, DateTime to) =>
+            AbsenceSaved?.Invoke(this, new AbsenceSavedEventArgs(from, to));
+
+        // The toast after a destructive action carries "Rückgängig": it puts the days back the way the
+        // snapshot (taken before the action) recorded them, then reloads the calendar and tells the host
+        // (dashboard and open editor tabs reload) like any other change.
+        private void ShowUndoToast(string message, List<DaySnapshot> snapshot, DateTime from, DateTime to)
+        {
+            string path = _directoryPath;
+            ToastService.ShowWithAction(message, ToastType.Success, "Rückgängig", () => UndoDays(path, snapshot, from, to));
+        }
+
+        private void UndoDays(string path, List<DaySnapshot> snapshot, DateTime from, DateTime to)
+        {
+            try
+            {
+                DatabaseService.RestoreDays(path, snapshot);
+                Log.Information($"Abwesenheits-Änderung rückgängig gemacht ({from:yyyy-MM-dd} bis {to:yyyy-MM-dd}).");
+                HasChanges = true;
+
+                if (string.Equals(path, _directoryPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    LoadMonthData();
+                    UpdatePreview();
+                }
+
+                ToastService.Info("Änderung rückgängig gemacht.");
+                RaiseAbsenceSaved(from, to);
+            }
+            catch (Exception ex)
+            {
+                CustomMessageBox.Show(Window.GetWindow(this), $"Fehler beim Rückgängigmachen: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
 
         public bool HasChanges { get; private set; } = false;
 
@@ -342,7 +390,7 @@ namespace ArbeitszeitBericht.Views
                 {
                     LoadMonthData();
                     UpdatePreview();
-                    AbsenceSaved?.Invoke(this, EventArgs.Empty);
+                    RaiseAbsenceSaved(date, date);
                 }
             }
         }
@@ -370,6 +418,10 @@ namespace ArbeitszeitBericht.Views
             try
             {
                 bool skipWeekends = CheckBoxSkipWeekends.IsChecked == true;
+
+                // This removes EVERYTHING stored on the day(s), work entries included, and asks nothing -
+                // so the toast offers "Rückgängig".
+                var snapshot = DatabaseService.SnapshotDays(_directoryPath, fromDate, toDate);
                 int deletedCount = DatabaseService.DeleteAbsenceRange(_directoryPath, fromDate, toDate, skipWeekends);
                 Log.Information($"Abwesenheit per Kontextmenü gelöscht ({deletedCount} Tage).");
                 HasChanges = true;
@@ -377,9 +429,11 @@ namespace ArbeitszeitBericht.Views
                 LoadMonthData();
                 UpdatePreview();
 
-                ToastService.Success($"Abwesenheit für {deletedCount} Tag{(deletedCount == 1 ? "" : "e")} entfernt.");
+                string message = $"Abwesenheit für {deletedCount} Tag{(deletedCount == 1 ? "" : "e")} entfernt.";
+                if (deletedCount > 0) ShowUndoToast(message, snapshot, fromDate, toDate);
+                else ToastService.Success(message);
 
-                AbsenceSaved?.Invoke(this, EventArgs.Empty);
+                RaiseAbsenceSaved(fromDate, toDate);
             }
             catch (Exception ex)
             {
@@ -847,6 +901,12 @@ namespace ArbeitszeitBericht.Views
 
             try
             {
+                // Recorded before the change so the toast can offer "Rückgängig" (a booking that
+                // overwrote days, or a removal).
+                var snapshot = isRemoveMode || existingDates.Count > 0
+                    ? DatabaseService.SnapshotDays(_directoryPath, fromDate, toDate)
+                    : null;
+
                 if (isRemoveMode)
                 {
                     int deletedCount = DatabaseService.DeleteAbsenceRange(_directoryPath, fromDate, toDate, skipWeekends);
@@ -856,9 +916,11 @@ namespace ArbeitszeitBericht.Views
                     LoadMonthData();
                     UpdatePreview();
 
-                    ToastService.Success($"Abwesenheit für {deletedCount} Tag{(deletedCount == 1 ? "" : "e")} entfernt.");
+                    string message = $"Abwesenheit für {deletedCount} Tag{(deletedCount == 1 ? "" : "e")} entfernt.";
+                    if (snapshot != null && deletedCount > 0) ShowUndoToast(message, snapshot, fromDate, toDate);
+                    else ToastService.Success(message);
 
-                    AbsenceSaved?.Invoke(this, EventArgs.Empty);
+                    RaiseAbsenceSaved(fromDate, toDate);
                 }
                 else
                 {
@@ -869,9 +931,11 @@ namespace ArbeitszeitBericht.Views
                     LoadMonthData();
                     UpdatePreview();
 
-                    ToastService.Success($"'{selectedProject}' ({savedCount} Tag{(savedCount == 1 ? "" : "e")}) gespeichert.");
+                    string message = $"'{selectedProject}' ({savedCount} Tag{(savedCount == 1 ? "" : "e")}) gespeichert.";
+                    if (snapshot != null && savedCount > 0) ShowUndoToast(message, snapshot, fromDate, toDate);
+                    else ToastService.Success(message);
 
-                    AbsenceSaved?.Invoke(this, EventArgs.Empty);
+                    RaiseAbsenceSaved(fromDate, toDate);
                 }
             }
             catch (Exception ex)

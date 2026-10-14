@@ -34,12 +34,29 @@ namespace ArbeitszeitBericht.Views
             _dismissTimer.Tick += DismissTimer_Tick;
         }
 
+        // The action of the toast on screen. Dropped when the toast closes or is replaced, so a
+        // late click can never run the action of a toast that is gone.
+        private Action? _action;
+
         public void ShowToast(string message, ToastType type, int durationMs = 2800)
+        {
+            ShowToast(new ToastRequest(message, type, durationMs));
+        }
+
+        public void ShowToast(ToastRequest request)
         {
             _dismissTimer.Stop();
 
+            string message = request.Message;
+            ToastType type = request.Type;
+            int durationMs = request.DurationMs;
+
             TextMessage.Text = message;
             ConfigureTypeAppearance(type);
+
+            _action = request.Action;
+            ButtonAction.Content = request.ActionText;
+            ButtonAction.Visibility = request.Action != null && !string.IsNullOrEmpty(request.ActionText) ? Visibility.Visible : Visibility.Collapsed;
 
             Visibility = Visibility.Visible;
             _isShowing = true;
@@ -83,6 +100,7 @@ namespace ArbeitszeitBericht.Views
             if (!_isShowing && Visibility == Visibility.Collapsed) return;
             _dismissTimer.Stop();
             _isShowing = false;
+            _action = null;
 
             // Animate Slide Out back upwards (Y: 12 -> -60) and Fade Out (Opacity: 1 -> 0)
             var storyboard = new Storyboard();
@@ -131,8 +149,42 @@ namespace ArbeitszeitBericht.Views
 
         private void Toast_MouseDown(object sender, MouseButtonEventArgs e)
         {
+            // The action button needs the card to stay while the mouse button is down (a slow click
+            // would otherwise find it already fading out); its own Click closes the toast.
+            if (IsInsideActionButton(e.OriginalSource as DependencyObject))
+            {
+                return;
+            }
+
             Dismiss();
             e.Handled = true;
+        }
+
+        private bool IsInsideActionButton(DependencyObject? source)
+        {
+            while (source != null)
+            {
+                if (ReferenceEquals(source, ButtonAction)) return true;
+                source = source is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
+            }
+            return false;
+        }
+
+        private void ButtonAction_Click(object sender, RoutedEventArgs e)
+        {
+            var action = _action;
+            _action = null;
+            Dismiss();
+            e.Handled = true;
+
+            try
+            {
+                action?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Error(ex, "Aktion eines Hinweises ist fehlgeschlagen");
+            }
         }
 
         private void ConfigureTypeAppearance(ToastType type)

@@ -428,11 +428,11 @@ namespace ArbeitszeitBericht.Views
 
     #endregion
 
-    private void ToastService_OnShowToast(string message, ToastType type, int durationMs)
+    private void ToastService_OnShowToast(ToastRequest request)
     {
       Dispatcher.Invoke(() =>
       {
-        ToastControl?.ShowToast(message, type, durationMs);
+        ToastControl?.ShowToast(request);
       });
     }
 
@@ -1837,9 +1837,25 @@ namespace ArbeitszeitBericht.Views
       }
     }
 
-    private void AbsenceCtrl_AbsenceSaved(object? sender, EventArgs e)
+    private void AbsenceCtrl_AbsenceSaved(object? sender, AbsenceSavedEventArgs e)
     {
+      ReloadOpenEditorTabs(e.From, e.To);
       RefreshDashboardIfValid();
+    }
+
+    // Absence bookings, removals and their undo change the stored entries of whole date ranges
+    // underneath any editor tab that is open for one of those days. A tab without unsaved changes
+    // reloads, so it never shows (and later saves back) stale rows; a tab with unsaved changes is left
+    // alone - the user's edits win until they save or discard them.
+    private void ReloadOpenEditorTabs(DateTime from, DateTime to)
+    {
+      foreach (var tab in EditorTabs)
+      {
+        if (tab.Date.Date >= from.Date && tab.Date.Date <= to.Date && !tab.Control.IsDirty)
+        {
+          tab.Control.Reload();
+        }
+      }
     }
 
     private void ProjectsCtrl_ProjectsChanged(object? sender, EventArgs e)

@@ -2172,6 +2172,113 @@ namespace ArbeitszeitBericht.Services
       }
     }
 
+    /// <summary>
+    /// Records what is stored for every date from <paramref name="from"/> to <paramref name="to"/>
+    /// (inclusive; a date without entries is included with no rows), so a destructive action on that
+    /// range (a booking that overwrites days, removing absences) can be undone with
+    /// <see cref="RestoreDays"/>. The raw rows are kept, not the editor's (time, project) list, so the
+    /// restore is exact (seconds, cap rows and legacy rows included).
+    /// </summary>
+    public static List<DaySnapshot> SnapshotDays(string directoryPath, DateTime from, DateTime to)
+    {
+      var snapshot = new List<DaySnapshot>();
+      from = from.Date;
+      to = to.Date;
+      if (to < from) return snapshot;
+
+      var rowsByDate = new Dictionary<DateTime, List<DayRow>>();
+      if (DatabaseExists(directoryPath))
+      {
+        InitializeDatabase(directoryPath);
+
+        using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+        connection.Open();
+
+        var command = connection.CreateCommand();
+        command.CommandText = @"
+          SELECT te.EntryDate, te.StartTime, te.EndTime, te.DurationTicks, p.Name
+          FROM   TimeEntries te
+          JOIN   Projects    p  ON p.Id = te.ProjectId
+          WHERE  te.EntryDate >= @from AND te.EntryDate <= @to
+          ORDER BY te.EntryDate, te.StartTime, te.Id";
+        command.Parameters.AddWithValue("@from", from.ToString("yyyy-MM-dd"));
+        command.Parameters.AddWithValue("@to", to.ToString("yyyy-MM-dd"));
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+          if (!DateTime.TryParseExact(reader.GetString(0), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime date)) continue;
+
+          if (!rowsByDate.TryGetValue(date.Date, out var rows))
+          {
+            rowsByDate[date.Date] = rows = new List<DayRow>();
+          }
+          rows.Add(new DayRow(reader.GetString(1), reader.GetString(2), reader.GetInt64(3), reader.GetString(4)));
+        }
+      }
+
+      for (DateTime dt = from; dt <= to; dt = dt.AddDays(1))
+      {
+        snapshot.Add(new DaySnapshot(dt, rowsByDate.TryGetValue(dt, out var found) ? found : new List<DayRow>()));
+      }
+      return snapshot;
+    }
+
+    /// <summary>
+    /// Puts every date of a snapshot back the way it was: the day's current entries are deleted and the
+    /// snapshot's rows inserted (a date with no rows ends up without entries). One transaction.
+    /// </summary>
+    public static void RestoreDays(string directoryPath, IEnumerable<DaySnapshot> snapshot)
+    {
+      if (!DatabaseExists(directoryPath)) return;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+      using var transaction = connection.BeginTransaction();
+
+      try
+      {
+        foreach (var day in snapshot)
+        {
+          string dateStr = day.Date.ToString("yyyy-MM-dd");
+
+          var deleteCmd = connection.CreateCommand();
+          deleteCmd.Transaction = transaction;
+          deleteCmd.CommandText = "DELETE FROM TimeEntries WHERE EntryDate = @date";
+          deleteCmd.Parameters.AddWithValue("@date", dateStr);
+          deleteCmd.ExecuteNonQuery();
+
+          foreach (var row in day.Rows)
+          {
+            long projectId = GetOrCreateProjectId(connection, transaction, row.Project);
+
+            var insertCmd = connection.CreateCommand();
+            insertCmd.Transaction = transaction;
+            insertCmd.CommandText = @"
+              INSERT INTO TimeEntries (EntryDate, StartTime, EndTime, DurationTicks, ProjectId)
+              VALUES (@date, @start, @end, @ticks, @projectId)";
+            insertCmd.Parameters.AddWithValue("@date", dateStr);
+            insertCmd.Parameters.AddWithValue("@start", row.StartTime);
+            insertCmd.Parameters.AddWithValue("@end", row.EndTime);
+            insertCmd.Parameters.AddWithValue("@ticks", row.DurationTicks);
+            insertCmd.Parameters.AddWithValue("@projectId", projectId);
+            insertCmd.ExecuteNonQuery();
+          }
+        }
+
+        transaction.Commit();
+        InvalidateReadCache(directoryPath);
+        Log.Information($"Tage wiederhergestellt ({snapshot.Count()} Tage).");
+      }
+      catch (Exception ex)
+      {
+        transaction.Rollback();
+        Log.Error($"Fehler beim Wiederherstellen der Tage: {ex.Message}");
+        throw;
+      }
+    }
+
     public static int DeleteAbsenceRange(string directoryPath, DateTime startDate, DateTime endDate, bool skipWeekends)
     {
       if (!DatabaseExists(directoryPath)) return 0;

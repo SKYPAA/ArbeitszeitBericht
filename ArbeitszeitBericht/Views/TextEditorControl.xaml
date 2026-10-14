@@ -285,6 +285,11 @@
                 <!-- Enters the current time (rounded per Einstellungen > Rundung für "Jetzt"); only shown while the editor shows today. -->
                 <Button x:Name="ButtonNow" DockPanel.Dock="Left" Content="Jetzt" Style="{StaticResource AddEntryButtonStyle}" Padding="12,6" Click="NowButton_Click" Margin="0,0,10,0"
                         ToolTip="Aktuelle Uhrzeit eintragen (Strg+J)" Visibility="Collapsed"/>
+                <!-- Undo / redo of this day's rows (Strg+Z / Strg+Y); enabled only while there is a step. -->
+                <Button x:Name="ButtonUndo" DockPanel.Dock="Left" Content="↶" Style="{StaticResource AddEntryButtonStyle}" Padding="10,6" Margin="0,0,4,0" IsEnabled="False"
+                        ToolTip="Rückgängig (Strg+Z)" Click="UndoButton_Click"/>
+                <Button x:Name="ButtonRedo" DockPanel.Dock="Left" Content="↷" Style="{StaticResource AddEntryButtonStyle}" Padding="10,6" Margin="0,0,10,0" IsEnabled="False"
+                        ToolTip="Wiederholen (Strg+Y)" Click="RedoButton_Click"/>
                 <!-- Public holiday of the configured region (Soll-Zeiten > Gesetzliche Feiertage); collapsed otherwise. -->
                 <Border x:Name="BorderHolidayChip" DockPanel.Dock="Left" Visibility="Collapsed" VerticalAlignment="Center"
                         Padding="10,4" CornerRadius="6" BorderThickness="1"

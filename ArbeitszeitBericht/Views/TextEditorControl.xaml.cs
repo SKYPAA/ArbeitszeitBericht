@@ -119,6 +119,10 @@ namespace ArbeitszeitBericht.Views
             CommandBindings.Add(new CommandBinding(ApplicationCommands.Save, (s, e) => SaveCurrentFile()));
             InputBindings.Add(new KeyBinding(ApplicationCommands.Save, Key.S, ModifierKeys.Control));
 
+            // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) undo and redo the rows. Handled on PreviewKeyDown: a KeyBinding
+            // would never fire, because TextBox has its own class-level Undo binding for Ctrl+Z.
+            PreviewKeyDown += OnEditorPreviewKeyDown;
+
             // Ctrl+J = "Jetzt" (enter the current time), same as the button.
             CommandBindings.Add(new CommandBinding(NowCommand, (s, e) => InsertNow()));
             InputBindings.Add(new KeyBinding(NowCommand, Key.J, ModifierKeys.Control));
@@ -414,6 +418,7 @@ namespace ArbeitszeitBericht.Views
                     {
                         first.Project = GetDefaultProjectForNewRow(null);
                     }
+                    CommitUndoPoint();
                     FocusRowProject(first);
                 }
                 else
@@ -446,6 +451,7 @@ namespace ArbeitszeitBericht.Views
             UpdateDurationsAndValidation();
             MarkAsDirty();
             UpdatePreview();
+            CommitUndoPoint();
             return newItem;
         }
 
@@ -604,7 +610,17 @@ namespace ArbeitszeitBericht.Views
             {
                 UpdateDurationsAndValidation();
                 UpdatePreview();
+
+                // The names in the history snapshots are stale now (an undo would bring back a name that
+                // no longer exists): start the history over.
+                ResetUndoHistory(markSaved: !_isDirty);
             }
+        }
+
+        /// <summary>Reads the open day from the database again (an absence booking or its undo changed it).</summary>
+        public void Reload()
+        {
+            LoadDate(_viewModel.DirectoryPath, _viewModel.CurrentDate);
         }
 
         public void LoadDate(string directoryPath, DateTime date)
@@ -633,6 +649,7 @@ namespace ArbeitszeitBericht.Views
             UpdateDurationsAndValidation();
             _isLoading = false;
             SetDirtyState(false);
+            ResetUndoHistory(markSaved: true);
             UpdatePreview();
             LoadActivityData();
             UpdateActivityRefreshTimer();
@@ -874,6 +891,7 @@ namespace ArbeitszeitBericht.Views
         public bool SaveCurrentFile()
         {
             CommitAllPendingEdits();
+            CommitUndoPoint();
 
             string dateFormatted = _viewModel.CurrentDate.ToString("dd.MM.yyyy");
 
@@ -884,10 +902,12 @@ namespace ArbeitszeitBericht.Views
             }
 
             var entries = TimelineItems.ToList();
+            var stateToSave = CaptureState();
 
             if (_viewModel.SaveEntries(entries))
             {
                 SetDirtyState(false);
+                _savedState = stateToSave;
                 ToastService.Success($"Einträge vom {dateFormatted} gespeichert.");
                 LoadAvailableProjects();
                 Saved?.Invoke(this, EventArgs.Empty);
@@ -904,6 +924,7 @@ namespace ArbeitszeitBericht.Views
         {
             _previewTimer.Stop();
             UpdatePreview();
+            UpdateUndoButtons();
             // Recomputed on the same debounced timer as the preview, not on every keystroke -
             // an edited Time shifts that row's interval boundaries, so the activity bars
             // (which are computed from ALL rows' Time values, see LoadActivityData) can go
@@ -1025,6 +1046,141 @@ namespace ArbeitszeitBericht.Views
         private static TimeSpan RoundTimeSpan(TimeSpan ts) =>
             TimeRounding.Round(ts, Properties.Settings.Default.TimeRoundingMinutes, RoundingMode.Nearest);
 
+        // -- Undo / redo ------------------------------------------------------------------------------
+        // The history works on commit points, not keystrokes (the project box pushes every keystroke to
+        // its row): a field losing focus, a row added/inserted/deleted, "Jetzt", a suggestion applied.
+        // _lastCommittedState is the state at the last commit point; at the next one, if the rows differ,
+        // it is pushed as an undo step. _savedState is what is stored in the database, so undoing back to it
+        // makes the day clean again.
+
+        private readonly EditorUndoStack _undoStack = new();
+        private IReadOnlyList<(string Time, string Project)> _lastCommittedState = Array.Empty<(string, string)>();
+        private IReadOnlyList<(string Time, string Project)> _savedState = Array.Empty<(string, string)>();
+
+        private IReadOnlyList<(string Time, string Project)> CaptureState() =>
+            TimelineItems.Select(i => (i.Time ?? string.Empty, i.Project ?? string.Empty)).ToList();
+
+        private void CommitUndoPoint()
+        {
+            if (_isLoading) return;
+
+            var current = CaptureState();
+            if (!EditorUndoStack.AreEqual(current, _lastCommittedState))
+            {
+                _undoStack.Commit(_lastCommittedState);
+                _lastCommittedState = current;
+            }
+            UpdateUndoButtons();
+        }
+
+        // markSaved: the rows as they are now are what the database holds (a freshly loaded day).
+        private void ResetUndoHistory(bool markSaved)
+        {
+            _undoStack.Clear();
+            _lastCommittedState = CaptureState();
+            if (markSaved) _savedState = _lastCommittedState;
+            UpdateUndoButtons();
+        }
+
+        private void UpdateUndoButtons()
+        {
+            if (ButtonUndo == null || ButtonRedo == null) return;
+
+            // Typing that is not at a commit point yet can already be undone (it becomes a step first).
+            ButtonUndo.IsEnabled = _undoStack.CanUndo || !EditorUndoStack.AreEqual(CaptureState(), _lastCommittedState);
+            ButtonRedo.IsEnabled = _undoStack.CanRedo;
+        }
+
+        private void OnEditorPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Z && e.Key != Key.Y) return;
+
+            ModifierKeys modifiers = Keyboard.Modifiers;
+            bool undo = e.Key == Key.Z && modifiers == ModifierKeys.Control;
+            bool redo = (e.Key == Key.Y && modifiers == ModifierKeys.Control)
+                        || (e.Key == Key.Z && modifiers == (ModifierKeys.Control | ModifierKeys.Shift));
+            if (!undo && !redo) return;
+
+            if (undo) UndoEditor(); else RedoEditor();
+            e.Handled = true;
+        }
+
+        private void UndoButton_Click(object sender, RoutedEventArgs e) => UndoEditor();
+
+        private void RedoButton_Click(object sender, RoutedEventArgs e) => RedoEditor();
+
+        public void UndoEditor()
+        {
+            // Typing in the focused field counts: it is committed first, so Strg+Z while typing reverts that field.
+            CommitAllPendingEdits();
+            CommitUndoPoint();
+
+            var restored = _undoStack.Undo(CaptureState());
+            if (restored != null) RestoreState(restored);
+        }
+
+        public void RedoEditor()
+        {
+            CommitAllPendingEdits();
+            CommitUndoPoint();
+
+            var restored = _undoStack.Redo(CaptureState());
+            if (restored != null) RestoreState(restored);
+        }
+
+        // Puts the rows back IN PLACE: the existing items get the old time/project and rows are only
+        // removed or added at the end - no Items.Refresh() (performance rule 13: it re-creates every
+        // visible row). The PropertyChanged reactions (dirty, preview timer, "deleted project" flag) are
+        // suppressed like during LoadDate.
+        private void RestoreState(IReadOnlyList<(string Time, string Project)> state)
+        {
+            bool wasLoading = _isLoading;
+            _isLoading = true;
+            try
+            {
+                while (TimelineItems.Count > state.Count)
+                {
+                    TimelineItems.RemoveAt(TimelineItems.Count - 1);
+                }
+
+                for (int i = 0; i < TimelineItems.Count; i++)
+                {
+                    var item = TimelineItems[i];
+                    if (!string.Equals(item.Time, state[i].Time, StringComparison.Ordinal)) item.Time = state[i].Time;
+                    if (!string.Equals(item.Project, state[i].Project, StringComparison.Ordinal))
+                    {
+                        item.Project = state[i].Project;
+                        item.IsDeletedProject = false;
+                    }
+                }
+
+                while (TimelineItems.Count < state.Count)
+                {
+                    var added = new TimeEntryItem { Time = state[TimelineItems.Count].Time, Project = state[TimelineItems.Count].Project };
+                    added.PropertyChanged += TimelineItem_PropertyChanged;
+                    TimelineItems.Add(added);
+                }
+            }
+            finally
+            {
+                _isLoading = wasLoading;
+            }
+
+            // The time box that has the focus must not take the restored value for something the user typed
+            // (the rounding of an edited box, see IsTimeEditedSinceFocus).
+            if (_timeFocusItem != null)
+            {
+                _timeFocusText = _timeFocusItem.Time;
+            }
+
+            _lastCommittedState = state;
+            UpdateDurationsAndValidation();
+            UpdatePreview();
+            LoadActivityData();   // the activity bars are computed from the rows' times
+            SetDirtyState(!EditorUndoStack.AreEqual(state, _savedState));
+            UpdateUndoButtons();
+        }
+
         // -- "Jetzt" ------------------------------------------------------------------------------
 
         private void UpdateNowButtonVisibility()
@@ -1059,6 +1215,7 @@ namespace ArbeitszeitBericht.Views
             if (last != null && string.IsNullOrWhiteSpace(last.Time))
             {
                 last.Time = nowText;
+                CommitUndoPoint();
                 FocusRowProject(last);
                 return;
             }
@@ -1133,6 +1290,8 @@ namespace ArbeitszeitBericht.Views
                     ts = RoundTimeSpan(ts);
                     item.Time = ts.ToString(@"hh\:mm");
                 }
+
+                CommitUndoPoint();
             }
         }
 
@@ -1212,6 +1371,7 @@ namespace ArbeitszeitBericht.Views
 
                 item.Project = confirmedText;
                 comboBox.Text = confirmedText;
+                CommitUndoPoint();
 
                 if (editableTextBox != null)
                 {
@@ -1265,6 +1425,7 @@ namespace ArbeitszeitBericht.Views
             {
                 var expression = comboBox.GetBindingExpression(ComboBox.TextProperty);
                 expression?.UpdateSource();
+                CommitUndoPoint();
             }
         }
 
@@ -1282,6 +1443,7 @@ namespace ArbeitszeitBericht.Views
                     UpdateDurationsAndValidation();
                     MarkAsDirty();
                     UpdatePreview();
+                    CommitUndoPoint();
 
                     FocusRowTime(newItem);
                 }
@@ -1297,6 +1459,7 @@ namespace ArbeitszeitBericht.Views
                 UpdateDurationsAndValidation();
                 MarkAsDirty();
                 UpdatePreview();
+                CommitUndoPoint();
 
                 if (TimelineItems.Count > 0)
                 {
@@ -1336,6 +1499,7 @@ namespace ArbeitszeitBericht.Views
             UpdateDurationsAndValidation();
             MarkAsDirty();
             UpdatePreview();
+            CommitUndoPoint();
 
             FocusRowTime(newItem);
         }

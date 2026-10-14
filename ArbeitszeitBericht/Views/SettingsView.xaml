@@ -816,6 +816,8 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
                                     <TextBlock Grid.Row="0" Grid.Column="0" Text="Strg + 1 … 5" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="0" Grid.Column="1" Text="Hauptübersicht, Abwesenheiten, Projekte, Soll-Zeiten, Einstellungen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
@@ -837,6 +839,10 @@
                                     <TextBlock Grid.Row="8" Grid.Column="1" Text="Editor: Speichern" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="9" Grid.Column="0" Text="Strg + J" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="9" Grid.Column="1" Text="Editor: aktuelle Uhrzeit eintragen („Jetzt“)" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="10" Grid.Column="0" Text="Strg + Z" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="10" Grid.Column="1" Text="Editor: Rückgängig" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="11" Grid.Column="0" Text="Strg + Y / Strg + Umschalt + Z" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="11" Grid.Column="1" Text="Editor: Wiederholen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
                                 </Grid>
                             </StackPanel>
                         </Border>

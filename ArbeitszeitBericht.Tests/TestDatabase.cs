@@ -52,6 +52,30 @@ public sealed class TestDatabase : IDisposable
         return command.ExecuteScalar();
     }
 
+    /// <summary>Runs a query and returns every row as its columns joined with '|'.</summary>
+    public List<string> Query(string sql)
+    {
+        var rows = new List<string>();
+        using var connection = new SqliteConnection($"Data Source={DbPath}");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var columns = new string[reader.FieldCount];
+            for (int i = 0; i < columns.Length; i++) columns[i] = Convert.ToString(reader.GetValue(i), System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+            rows.Add(string.Join("|", columns));
+        }
+        return rows;
+    }
+
+    /// <summary>Every stored time-entry row (without its id), in a stable order.</summary>
+    public List<string> RawRows() => Query(@"
+        SELECT te.EntryDate, te.StartTime, te.EndTime, te.DurationTicks, p.Name
+        FROM TimeEntries te JOIN Projects p ON p.Id = te.ProjectId
+        ORDER BY te.EntryDate, te.StartTime, te.Id");
+
     public void Execute(string sql)
     {
         using var connection = new SqliteConnection($"Data Source={DbPath}");
