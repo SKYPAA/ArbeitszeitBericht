@@ -287,7 +287,7 @@ namespace ArbeitszeitBericht.Views
       var validDays = new List<DateTime>();
       for (DateTime dt = fromDate.Date; dt <= toDate.Date; dt = dt.AddDays(1))
       {
-        if (targetConfig.GetTargetHoursForDay(dt.DayOfWeek) > 0)
+        if (targetConfig.GetTargetHoursForDate(dt) > 0)
         {
           validDays.Add(dt);
         }
@@ -333,7 +333,7 @@ namespace ArbeitszeitBericht.Views
         {
           maxHours = Math.Ceiling(item.Duration.TotalHours + 1.0);
         }
-        double target = targetConfig.GetTargetHoursForDay(dt.DayOfWeek);
+        double target = targetConfig.GetTargetHoursForDate(dt);
         if (target > maxHours) maxHours = Math.Ceiling(target + 1.0);
       }
 
@@ -582,7 +582,7 @@ namespace ArbeitszeitBericht.Views
       {
         DateTime dt = validDays[idx];
         double xCenter = chartLeft + (idx + 0.5) * slotWidth;
-        double targetVal = targetConfig.GetTargetHoursForDay(dt.DayOfWeek);
+        double targetVal = targetConfig.GetTargetHoursForDate(dt);
         double targetY = chartTopMargin + chartHeight - (targetVal / maxHours * chartHeight);
 
         targetLine.Points.Add(new Point(xCenter, targetY));

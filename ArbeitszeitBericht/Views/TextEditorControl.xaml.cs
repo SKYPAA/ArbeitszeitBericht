@@ -467,6 +467,7 @@ namespace ArbeitszeitBericht.Views
             _isLoading = true;
             _viewModel.DirectoryPath = directoryPath;
             _viewModel.CurrentDate = date;
+            UpdateHolidayChip();
 
             TimelineItems.Clear();
             var entries = _viewModel.GetEntries();
@@ -489,6 +490,30 @@ namespace ArbeitszeitBericht.Views
 
             DateChanged?.Invoke(this, date);
         }
+
+        // "Feiertag: {Name}" next to the buttons when the day is a public holiday of the region
+        // configured in Soll-Zeiten (the config is cached by DatabaseService, so this is cheap).
+        private void UpdateHolidayChip()
+        {
+            string? name = null;
+            try
+            {
+                if (!string.IsNullOrEmpty(_viewModel.DirectoryPath))
+                {
+                    name = DatabaseService.GetTargetHoursConfig(_viewModel.DirectoryPath).GetHolidayName(_viewModel.CurrentDate);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Feiertag konnte nicht ermittelt werden: {ex.Message}");
+            }
+
+            TextHolidayChip.Text = name == null ? string.Empty : $"🎉 Feiertag: {name}";
+            BorderHolidayChip.Visibility = name == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>Re-reads the holiday chip (the holiday settings were saved in Soll-Zeiten while this tab stayed open).</summary>
+        public void RefreshHoliday() => UpdateHolidayChip();
 
         private void UpdateNeighborLinks()
         {

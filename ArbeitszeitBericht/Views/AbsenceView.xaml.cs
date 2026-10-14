@@ -211,7 +211,17 @@ namespace ArbeitszeitBericht.Views
         private void LoadMonthData()
         {
             if (string.IsNullOrEmpty(_directoryPath)) return;
-            DayDurations = DatabaseService.LoadMonthDayDetails(_directoryPath, CustomCalendar.DisplayDate);
+
+            // The holiday names go to the calendar first (a plain property, no rebuild of its own),
+            // so the single rebuild triggered by assigning DayDurations already shows them. They are
+            // kept apart from DayDetails on purpose: DayDetails feeds the heatmaps, and a day
+            // without entries must not appear there as a 0 h day.
+            DateTime display = CustomCalendar.DisplayDate;
+            var firstOfMonth = new DateTime(display.Year, display.Month, 1);
+            CustomCalendar.HolidayNames = DatabaseService.GetTargetHoursConfig(_directoryPath)
+                .GetHolidayNames(firstOfMonth.AddDays(-10), firstOfMonth.AddMonths(1).AddDays(10));
+
+            DayDurations = DatabaseService.LoadMonthDayDetails(_directoryPath, display);
         }
 
         private void CustomCalendar_DisplayDateChanged(object? sender, EventArgs e)
@@ -404,7 +414,22 @@ namespace ArbeitszeitBericht.Views
                 }
                 else
                 {
-                    double hours = useTargetHours ? targetConfig.GetTargetHoursForDay(dt.DayOfWeek) : customHours;
+                    // Computed public holidays are never booked (see DatabaseService.SaveAbsenceRange).
+                    string? holidayName = targetConfig.GetHolidayName(dt);
+                    if (holidayName != null)
+                    {
+                        previewItems.Add(new AbsencePreviewItem
+                        {
+                            DateText = dt.ToString("dd.MM.yyyy"),
+                            DayOfWeekText = culture.DateTimeFormat.GetDayName(dt.DayOfWeek),
+                            ProjectName = "-",
+                            HoursText = "0,0 h",
+                            StatusText = $"Feiertag: {holidayName} (übersprungen)"
+                        });
+                        continue;
+                    }
+
+                    double hours = useTargetHours ? targetConfig.GetTargetHoursForDate(dt) : customHours;
 
                     if (hours <= 0)
                     {
@@ -702,6 +727,12 @@ namespace ArbeitszeitBericht.Views
             bool isRemoveMode = RadioRemove?.IsChecked == true;
 
             var existingDates = DatabaseService.GetDatesWithExistingEntries(_directoryPath, fromDate, toDate, skipWeekends);
+            if (!isRemoveMode)
+            {
+                // A booking skips the computed public holidays, so those days are not overwritten.
+                var holidayConfig = DatabaseService.GetTargetHoursConfig(_directoryPath);
+                existingDates = existingDates.Where(d => !holidayConfig.IsHoliday(d)).ToList();
+            }
             if (existingDates.Count > 0)
             {
                 string dateList = FormatDateListForWarning(existingDates);

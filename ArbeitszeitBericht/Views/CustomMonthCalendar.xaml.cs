@@ -32,6 +32,12 @@ namespace ArbeitszeitBericht.Views
             set => SetValue(DayDetailsProperty, value);
         }
 
+        // Public holidays (date -> name) of the displayed grid, set by the host BEFORE it assigns
+        // DayDetails (whose change rebuilds the grid). Deliberately not part of DayDetails: those feed
+        // the heatmaps, and a day without entries must not show up there as a 0 h day. A plain
+        // property - setting it alone does not rebuild anything, so a month is built only once.
+        public Dictionary<DateTime, string>? HolidayNames { get; set; }
+
         public DateTime DisplayDate
         {
             get => _displayDate;
@@ -213,6 +219,8 @@ namespace ArbeitszeitBericht.Views
                     // Check DayDetails for absence badge or work heatmap fill
                     Brush? statusFill = null;
                     string badgeText = string.Empty;
+                    string? holidayName = null;
+                    HolidayNames?.TryGetValue(cellDate, out holidayName);
 
                     if (DayDetails != null && DayDetails.TryGetValue(cellDate, out var details))
                     {
@@ -254,6 +262,13 @@ namespace ArbeitszeitBericht.Views
                             badgeText = $"{details.Duration.TotalHours:F1}h";
                             statusFill = DayColorConverter.GetBrushForHours(details.Duration.TotalHours, details.TargetHours);
                         }
+                    }
+
+                    // A public holiday without any other status gets the "Feiertag" look of a booked one.
+                    if (holidayName != null && statusFill == null && TryFindResource("AbsenceFeiertagBrush") is Brush holidayBrush)
+                    {
+                        statusFill = holidayBrush;
+                        badgeText = "🎉";
                     }
 
                     Border? fillOverlay = null;
@@ -298,6 +313,20 @@ namespace ArbeitszeitBericht.Views
                     }
 
                     contentPanel.Children.Add(topHeader);
+
+                    if (holidayName != null)
+                    {
+                        contentPanel.Children.Add(new TextBlock
+                        {
+                            Text = holidayName,
+                            FontSize = 9.5,
+                            Margin = new Thickness(0, 2, 0, 0),
+                            TextTrimming = TextTrimming.CharacterEllipsis,
+                            Foreground = (Brush)FindResource("TextBrush")
+                        });
+                        cellBorder.ToolTip = $"Feiertag: {holidayName}";
+                    }
+
                     cellGrid.Children.Add(contentPanel);
 
                     cellBorder.Child = cellGrid;

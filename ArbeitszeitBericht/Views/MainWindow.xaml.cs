@@ -1728,6 +1728,11 @@ namespace ArbeitszeitBericht.Views
 
     private void TargetHoursCtrl_TargetHoursSaved(object? sender, EventArgs e)
     {
+      // The holiday region may have changed: open editor tabs show a "Feiertag" chip.
+      foreach (var tab in EditorTabs)
+      {
+        tab.Control?.RefreshHoliday();
+      }
       RefreshDashboardIfValid();
     }
 
@@ -2272,7 +2277,16 @@ namespace ArbeitszeitBericht.Views
           SetDashboardContentShown(hasEntries);
           if (!hasEntries && TextNoEntriesSubtitle != null)
           {
-            TextNoEntriesSubtitle.Text = $"Für den Zeitraum '{TextPeriodTitle.Text.Replace("\n", " – ")}' wurden keine Arbeitszeiteinträge in der Datenbank gefunden.";
+            // A single day that is a public holiday of the configured region: say so instead of
+            // reporting missing entries (there is nothing to book there).
+            string? holidayName = fromDate == toDate ? targetConfig.GetHolidayName(fromDate) : null;
+            if (TextNoEntriesTitle != null)
+            {
+              TextNoEntriesTitle.Text = holidayName != null ? $"Feiertag – {holidayName}" : "Keine Arbeitszeiten im ausgewählten Zeitraum";
+            }
+            TextNoEntriesSubtitle.Text = holidayName != null
+              ? $"Der {fromDate:dd.MM.yyyy} ist ein gesetzlicher Feiertag (Sollzeit 0 Std.). Es wurden keine Arbeitszeiteinträge erfasst."
+              : $"Für den Zeitraum '{TextPeriodTitle.Text.Replace("\n", " – ")}' wurden keine Arbeitszeiteinträge in der Datenbank gefunden.";
           }
         }
 

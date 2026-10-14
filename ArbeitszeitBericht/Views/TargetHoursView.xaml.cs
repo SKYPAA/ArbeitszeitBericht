@@ -24,6 +24,7 @@ namespace ArbeitszeitBericht.Views
         public TargetHoursView()
         {
             InitializeComponent();
+            ComboBoxHolidayRegion.ItemsSource = HolidayCalculator.Regions;
             Loaded += TargetHoursView_Loaded;
             SizeChanged += TargetHoursView_SizeChanged;
         }
@@ -98,11 +99,74 @@ namespace ArbeitszeitBericht.Views
                 SetDayValue(SliderSun, TxtSun, LblSun, Config.Sunday);
 
                 TxtInitialOvertime.Text = Config.InitialOvertimeHours.ToString("0.##", CultureInfo.CurrentCulture);
+
+                CheckBoxHolidays.IsChecked = Config.HolidaysEnabled;
+                ComboBoxHolidayRegion.SelectedValue = Config.HolidaysEnabled ? Config.HolidayRegion : null;
+                CheckBoxHolidayBavaria.IsChecked = Config.HolidayAssumptionBavaria;
+                UpdateHolidayControls();
             }
             finally
             {
                 _isUpdating = false;
             }
+        }
+
+        public class HolidayRow
+        {
+            public string DateText { get; init; } = string.Empty;
+            public string Name { get; init; } = string.Empty;
+        }
+
+        private static readonly CultureInfo GermanCulture = CultureInfo.GetCultureInfo("de-DE");
+
+        // Enables/shows the holiday controls according to the check boxes and lists the holidays
+        // of the selected region for the current year, so the user can check them. The list follows
+        // the (unsaved) state of the controls; the numbers only change once the view is saved.
+        private void UpdateHolidayControls()
+        {
+            bool enabled = CheckBoxHolidays.IsChecked == true;
+            string region = enabled ? ComboBoxHolidayRegion.SelectedValue as string ?? string.Empty : string.Empty;
+
+            ComboBoxHolidayRegion.IsEnabled = enabled;
+            CheckBoxHolidayBavaria.Visibility = region == HolidayCalculator.Bavaria ? Visibility.Visible : Visibility.Collapsed;
+
+            if (region.Length == 0)
+            {
+                ItemsHolidayList.ItemsSource = null;
+                TextHolidayListTitle.Text = string.Empty;
+                TextHolidayListTitle.Visibility = Visibility.Collapsed;
+                TextHolidayListHint.Text = enabled
+                    ? "Bitte ein Bundesland bzw. Österreich auswählen."
+                    : "Feiertage sind ausgeschaltet: es gelten die Sollzeiten der Wochentage.";
+                TextHolidayListHint.Visibility = Visibility.Visible;
+                return;
+            }
+
+            int year = DateTime.Today.Year;
+            var holidays = HolidayCalculator.GetHolidays(region, year, CheckBoxHolidayBavaria.IsChecked == true);
+            ItemsHolidayList.ItemsSource = holidays
+                .OrderBy(h => h.Key)
+                .Select(h => new HolidayRow { DateText = h.Key.ToString("ddd dd.MM.yyyy", GermanCulture), Name = h.Value })
+                .ToList();
+            TextHolidayListTitle.Text = $"Feiertage {year} – {HolidayCalculator.GetRegionName(region)}";
+            TextHolidayListTitle.Visibility = Visibility.Visible;
+            TextHolidayListHint.Visibility = Visibility.Collapsed;
+        }
+
+        private void CheckBoxHolidays_Click(object sender, RoutedEventArgs e)
+        {
+            UpdateHolidayControls();
+        }
+
+        private void ComboBoxHolidayRegion_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdating) return;
+            UpdateHolidayControls();
+        }
+
+        private void CheckBoxHolidayBavaria_Click(object sender, RoutedEventArgs e)
+        {
+            UpdateHolidayControls();
         }
 
         private void SetDayValue(Slider slider, TextBox textBox, TextBlock label, double hours)
@@ -240,6 +304,14 @@ namespace ArbeitszeitBericht.Views
                 return false;
             }
 
+            bool holidaysOn = CheckBoxHolidays.IsChecked == true;
+            string holidayRegion = ComboBoxHolidayRegion.SelectedValue as string ?? string.Empty;
+            if (holidaysOn && holidayRegion.Length == 0)
+            {
+                CustomMessageBox.Show(Window.GetWindow(this), "Bitte wählen Sie ein Bundesland bzw. Österreich für die gesetzlichen Feiertage aus (oder schalten Sie die Feiertage aus).", "Region fehlt", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+
             Config.Monday = Math.Max(0, mon);
             Config.Tuesday = Math.Max(0, tue);
             Config.Wednesday = Math.Max(0, wed);
@@ -248,6 +320,8 @@ namespace ArbeitszeitBericht.Views
             Config.Saturday = Math.Max(0, sat);
             Config.Sunday = Math.Max(0, sun);
             Config.InitialOvertimeHours = initOvertime;
+            Config.HolidayRegion = holidaysOn ? holidayRegion : string.Empty;
+            Config.HolidayAssumptionBavaria = CheckBoxHolidayBavaria.IsChecked == true;
 
             try
             {

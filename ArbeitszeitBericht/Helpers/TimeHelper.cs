@@ -19,7 +19,7 @@ namespace ArbeitszeitBericht.Helpers
             targetDay = targetDay.AddDays(step);
             iterations++;
             if (targetConfig == null) break;
-            if (targetConfig.GetTargetHoursForDay(targetDay.DayOfWeek) > 0) break;
+            if (targetConfig.GetTargetHoursForDate(targetDay) > 0) break;
           } while (iterations < 14);
 
           return (targetDay, targetDay);

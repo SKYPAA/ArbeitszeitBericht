@@ -16,6 +16,9 @@ namespace ArbeitszeitBericht.Models
     public List<SummaryObject> ProjectSummaries { get; set; } = new();
     public List<DayStat> DayStats { get; set; } = new();
 
+    /// <summary>One record per day with entries, in date order (the sums of these are the totals above).</summary>
+    public List<DayBalance> DayBalances { get; set; } = new();
+
     public TimeSpan? AverageStartTime
     {
       get

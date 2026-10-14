@@ -275,6 +275,48 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Public holidays: computed from the selected region (never stored in the database) -->
+                <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20,15" Margin="4,15,4,0" ClipToBounds="False">
+                    <StackPanel>
+                        <TextBlock Text="Gesetzliche Feiertage" FontSize="15" FontWeight="Bold" Margin="0,0,0,6" Foreground="{DynamicResource PrimaryBrush}"/>
+                        <TextBlock Text="An gesetzlichen Feiertagen beträgt die Sollzeit 0 Std.; die Tage werden berechnet und nicht in der Datenbank gespeichert. Ausgeschaltet gelten wieder die Sollzeiten der Wochentage."
+                                   Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                        <CheckBox x:Name="CheckBoxHolidays" Content="Feiertage automatisch berücksichtigen" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,12" Click="CheckBoxHolidays_Click"/>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Bundesland / Land:" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <ComboBox x:Name="ComboBoxHolidayRegion" Grid.Column="1" HorizontalAlignment="Left" MinWidth="220" MaxWidth="320" Padding="10,6" FontSize="12"
+                                      DisplayMemberPath="Name" SelectedValuePath="Code" SelectionChanged="ComboBoxHolidayRegion_SelectionChanged"/>
+                        </Grid>
+
+                        <CheckBox x:Name="CheckBoxHolidayBavaria" Visibility="Collapsed" FontSize="12" Margin="0,0,0,12" Click="CheckBoxHolidayBavaria_Click">
+                            <TextBlock Text="Mariä Himmelfahrt (Gemeinde mit überwiegend katholischer Bevölkerung)" TextWrapping="Wrap"/>
+                        </CheckBox>
+
+                        <TextBlock x:Name="TextHolidayListTitle" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,6" Foreground="{DynamicResource TextBrush}"/>
+                        <ItemsControl x:Name="ItemsHolidayList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,1">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding DateText}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="TextHolidayListHint" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
             </StackPanel>
         </ScrollViewer>
         </Border>

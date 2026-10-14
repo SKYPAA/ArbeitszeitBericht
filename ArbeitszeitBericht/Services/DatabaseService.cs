@@ -776,6 +776,19 @@ namespace ArbeitszeitBericht.Services
       {
         string key = reader.GetString(0);
         string val = reader.GetString(1);
+
+        // The holiday settings are text/flags; everything else in AppSettings is a number.
+        if (key == "Holiday_Region")
+        {
+          config.HolidayRegion = HolidayCalculator.NormalizeRegion(val);
+          continue;
+        }
+        if (key == "Holiday_BY_Assumption")
+        {
+          config.HolidayAssumptionBavaria = val.Trim() is "1" or "true" or "True";
+          continue;
+        }
+
         if (double.TryParse(val, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double parsedVal))
         {
           switch (key)
@@ -803,16 +816,19 @@ namespace ArbeitszeitBericht.Services
       connection.Open();
 
       using var tx = connection.BeginTransaction();
-      var settings = new Dictionary<string, double>
+      string Number(double value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+      var settings = new Dictionary<string, string>
       {
-        ["Target_Mon"] = config.Monday,
-        ["Target_Tue"] = config.Tuesday,
-        ["Target_Wed"] = config.Wednesday,
-        ["Target_Thu"] = config.Thursday,
-        ["Target_Fri"] = config.Friday,
-        ["Target_Sat"] = config.Saturday,
-        ["Target_Sun"] = config.Sunday,
-        ["InitialOvertimeHours"] = config.InitialOvertimeHours
+        ["Target_Mon"] = Number(config.Monday),
+        ["Target_Tue"] = Number(config.Tuesday),
+        ["Target_Wed"] = Number(config.Wednesday),
+        ["Target_Thu"] = Number(config.Thursday),
+        ["Target_Fri"] = Number(config.Friday),
+        ["Target_Sat"] = Number(config.Saturday),
+        ["Target_Sun"] = Number(config.Sunday),
+        ["InitialOvertimeHours"] = Number(config.InitialOvertimeHours),
+        ["Holiday_Region"] = HolidayCalculator.NormalizeRegion(config.HolidayRegion),
+        ["Holiday_BY_Assumption"] = config.HolidayAssumptionBavaria ? "1" : "0"
       };
 
       foreach (var kvp in settings)
@@ -821,7 +837,7 @@ namespace ArbeitszeitBericht.Services
         cmd.Transaction = tx;
         cmd.CommandText = "INSERT INTO AppSettings (Key, Value) VALUES (@key, @val) ON CONFLICT(Key) DO UPDATE SET Value = @val";
         cmd.Parameters.AddWithValue("@key", kvp.Key);
-        cmd.Parameters.AddWithValue("@val", kvp.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("@val", kvp.Value);
         cmd.ExecuteNonQuery();
       }
       tx.Commit();
@@ -859,45 +875,28 @@ namespace ArbeitszeitBericht.Services
       var summary = new PeriodSummary();
       var targetConfig = GetTargetHoursConfig(directoryPath);
 
-      var (dailySummaries, projectSummaries, dayStats) = ReadFilesInRange(directoryPath, fromDate, toDate, cancellationToken: cancellationToken);
+      var read = ReadRange(directoryPath, fromDate, toDate, string.Empty, targetConfig, cancellationToken);
+      var dailySummaries = read.DailySummaries;
+      var dayStats = read.DayStats;
       summary.DailySummaries = dailySummaries;
-      summary.ProjectSummaries = projectSummaries;
+      summary.ProjectSummaries = read.ProjectSummaries;
       summary.DayStats = dayStats;
+      summary.DayBalances = read.DayBalances;
 
-      var loggedDates = dailySummaries
-          .Where(s => !string.IsNullOrEmpty(s.FilePath) && DateTime.TryParseExact(s.FilePath, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _))
-          .Select(s => DateTime.ParseExact(s.FilePath!, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture).Date)
-          .ToHashSet();
-
+      // The totals are the sums of the per-day records. Only days that have entries count towards
+      // the target (a day without entries - a weekend, vacation not booked yet - neither adds target
+      // nor counts as worked); on a public holiday the target is 0 and the absence credit is ignored.
       TimeSpan targetTotal = TimeSpan.Zero;
-      foreach (var dt in loggedDates)
-      {
-        if (dt >= fromDate.Date && dt <= toDate.Date)
-        {
-          targetTotal += TimeSpan.FromHours(targetConfig.GetTargetHoursForDay(dt.DayOfWeek));
-        }
-      }
-      summary.RawTargetDuration = targetTotal;
-
       TimeSpan actualWork = TimeSpan.Zero;
       TimeSpan absenceWork = TimeSpan.Zero;
-
-      foreach (var proj in projectSummaries)
+      foreach (var day in read.DayBalances)
       {
-        if (proj.Name == "Gesamt") continue;
-        if (IsAbsenceProject(proj.Name))
-        {
-          if (!IsOvertimeReductionAbsence(proj.Name))
-          {
-            absenceWork += proj.Duration;
-          }
-        }
-        else
-        {
-          actualWork += proj.Duration;
-        }
+        targetTotal += day.Target;
+        actualWork += day.Work;
+        absenceWork += day.AbsenceCredit;
       }
 
+      summary.RawTargetDuration = targetTotal;
       summary.TotalActualDuration = actualWork;
       summary.TotalAbsenceDuration = absenceWork;
       summary.TotalTargetDuration = targetTotal > absenceWork ? targetTotal - absenceWork : TimeSpan.Zero;
@@ -1463,7 +1462,7 @@ namespace ArbeitszeitBericht.Services
         {
           Duration = totalDuration,
           PrimaryAbsence = primaryAbsence,
-          TargetHours = targetConfig.GetTargetHoursForDay(date.DayOfWeek)
+          TargetHours = targetConfig.GetTargetHoursForDate(date)
         };
       }
 
@@ -1484,12 +1483,24 @@ namespace ArbeitszeitBericht.Services
     public static (List<SummaryObject> dailySummaries, List<SummaryObject> projectSummaries, List<DayStat> dayStats)
         ReadFilesInRange(string directoryPath, DateTime fromDate, DateTime toDate, string searchProject = "", CancellationToken cancellationToken = default)
     {
+      var read = ReadRange(directoryPath, fromDate, toDate, searchProject, null, cancellationToken);
+      return (read.DailySummaries, read.ProjectSummaries, read.DayStats);
+    }
+
+    // Everything one pass over the rows of a period produces. DayBalances is filled only without a
+    // project search (a search sums up one project, not a day's overtime arithmetic).
+    private sealed record RangeRead(List<SummaryObject> DailySummaries, List<SummaryObject> ProjectSummaries, List<DayStat> DayStats, List<DayBalance> DayBalances);
+
+    // targetConfig: the per-day target of the DayBalances comes from it (null = a target of 0 for every day).
+    private static RangeRead ReadRange(string directoryPath, DateTime fromDate, DateTime toDate, string searchProject, TargetHoursConfig? targetConfig, CancellationToken cancellationToken)
+    {
       List<SummaryObject> dailySummaries = [];
       List<SummaryObject> projectSummaries = [];
       var projectIndex = new Dictionary<string, SummaryObject>();
       List<DayStat> dayStats = [];
+      List<DayBalance> dayBalances = [];
 
-      if (!DatabaseExists(directoryPath)) return (dailySummaries, projectSummaries, dayStats);
+      if (!DatabaseExists(directoryPath)) return new RangeRead(dailySummaries, projectSummaries, dayStats, dayBalances);
       InitializeDatabase(directoryPath);
 
       using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
@@ -1541,6 +1552,7 @@ namespace ArbeitszeitBericht.Services
         TimeSpan maxWorkDur = TimeSpan.Zero;
 
         TimeSpan actualWorkTotal = TimeSpan.Zero;
+        TimeSpan absenceCreditTotal = TimeSpan.Zero;
 
         foreach (var entry in kvp.Value)
         {
@@ -1556,6 +1568,11 @@ namespace ArbeitszeitBericht.Services
               AddOrUpdateSummaryObject(projectSummaries, projectIndex, entry.project, entry.duration, entry.tfsId);
               if (IsAbsenceProject(entry.project))
               {
+                // Freizeitausgleich/Zeitausgleich give no credit: the day's target still counts in full.
+                if (!IsOvertimeReductionAbsence(entry.project))
+                {
+                  absenceCreditTotal += entry.duration;
+                }
                 if (entry.duration > maxAbsenceDur)
                 {
                   maxAbsenceDur = entry.duration;
@@ -1603,10 +1620,19 @@ namespace ArbeitszeitBericht.Services
 
           dailySummaries.Add(new SummaryObject(TimeHelper.FormatDateTime(date), dailyTotal, date.ToString("yyyyMMdd"), primaryProject: primaryProj, hasWarning: hasWarning, warningMessage: warningMsg, date: date));
           dayStats.Add(new DayStat(dailyTotal, breakTotal, dayStart, dayEnd));
+
+          if (string.IsNullOrEmpty(searchProject))
+          {
+            // On a public holiday the target is 0 and a booked absence is not credited on top
+            // (otherwise a manual "Feiertag" there would turn into +8 h); work counts fully.
+            bool isHoliday = targetConfig != null && targetConfig.IsHoliday(date);
+            TimeSpan target = targetConfig == null ? TimeSpan.Zero : TimeSpan.FromHours(targetConfig.GetTargetHoursForDate(date));
+            dayBalances.Add(new DayBalance(date, actualWorkTotal, isHoliday ? TimeSpan.Zero : absenceCreditTotal, target));
+          }
         }
       }
 
-      return (dailySummaries, projectSummaries, dayStats);
+      return new RangeRead(dailySummaries, projectSummaries, dayStats, dayBalances);
     }
 
     public static List<string> GetUniqueProjects(string directoryPath)
@@ -2004,7 +2030,10 @@ namespace ArbeitszeitBericht.Services
             continue;
           }
 
-          double hours = useTargetHours ? targetConfig.GetTargetHoursForDay(dt.DayOfWeek) : customHoursPerDay;
+          // Computed public holidays are never booked (in either hours mode): the day is already free.
+          if (targetConfig.IsHoliday(dt)) continue;
+
+          double hours = useTargetHours ? targetConfig.GetTargetHoursForDate(dt) : customHoursPerDay;
           if (hours <= 0) continue;
 
           string dateStr = dt.ToString("yyyy-MM-dd");
