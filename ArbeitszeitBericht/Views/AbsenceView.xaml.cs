@@ -222,6 +222,99 @@ namespace ArbeitszeitBericht.Views
                 .GetHolidayNames(firstOfMonth.AddDays(-10), firstOfMonth.AddMonths(1).AddDays(10));
 
             DayDurations = DatabaseService.LoadMonthDayDetails(_directoryPath, display);
+
+            RefreshVacationCard();
+        }
+
+        private static readonly CultureInfo VacationCulture = CultureInfo.GetCultureInfo("de-DE");
+
+        private static string FormatDays(double days) =>
+            $"{days.ToString("0.##", VacationCulture)} {(Math.Abs(days - 1.0) < 0.0001 ? "Tag" : "Tage")}";
+
+        // The vacation account of the year the calendar shows ("Urlaubskonto {Jahr}"). It reads the
+        // database, so it runs when the month changes or data was saved (LoadMonthData), not on every
+        // selection change.
+        private void RefreshVacationCard()
+        {
+            if (CardVacation == null || string.IsNullOrEmpty(_directoryPath)) return;
+
+            int year = CustomCalendar.DisplayDate.Year;
+            TextVacationTitle.Text = $"Urlaubskonto {year}";
+
+            TargetHoursConfig config = DatabaseService.GetTargetHoursConfig(_directoryPath);
+            VacationBalance balance = DatabaseService.GetVacationBalance(_directoryPath, config, year, DateTime.Today);
+
+            if (!balance.IsConfigured || !balance.IsTracked)
+            {
+                TextVacationHint.Text = balance.IsConfigured
+                    ? $"Das Urlaubskonto wird erst ab {config.VacationStartYear} geführt (einstellbar unter „Soll-Zeiten“ > „Urlaubsanspruch“)."
+                    : "Der Urlaubsanspruch ist noch nicht eingerichtet. Tragen Sie ihn unter „Soll-Zeiten“ > „Urlaubsanspruch“ ein.";
+                TextVacationHint.Visibility = Visibility.Visible;
+                GridVacation.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            TextVacationHint.Visibility = Visibility.Collapsed;
+            GridVacation.Visibility = Visibility.Visible;
+            TextVacationEntitlement.Text = FormatDays(balance.Entitlement);
+            TextVacationCarryOver.Text = FormatDays(balance.CarryOver);
+            TextVacationTaken.Text = FormatDays(balance.Taken);
+            TextVacationPlanned.Text = FormatDays(balance.Planned);
+            TextVacationRemaining.Text = FormatDays(balance.Remaining);
+            TextVacationRemaining.Foreground = (Brush)FindResource(balance.Remaining < 0 ? "ErrorBrush" : "TextBrush");
+        }
+
+        // "Diese Buchung: X Tage -> danach verbleibend Y" while "Urlaub" and a range are selected.
+        // Days of the range that are already booked as Urlaub are not counted twice (the booking
+        // replaces everything on the day), and the same rules as the booking apply: weekends,
+        // holidays and days without target are no vacation days.
+        private void UpdateVacationBookingLine(TargetHoursConfig config, DateTime from, DateTime to, bool skipWeekends, bool useTargetHours, double customHours)
+        {
+            if (TextVacationBooking == null) return;
+            if (RadioUrlaub?.IsChecked != true || !config.VacationConfigured || string.IsNullOrEmpty(_directoryPath))
+            {
+                TextVacationBooking.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var existing = DatabaseService.GetVacationDurations(_directoryPath, from, to);
+            var deltaByYear = new SortedDictionary<int, double>();
+            double total = 0;
+            for (DateTime dt = from; dt <= to; dt = dt.AddDays(1))
+            {
+                if (skipWeekends && (dt.DayOfWeek == DayOfWeek.Saturday || dt.DayOfWeek == DayOfWeek.Sunday)) continue;
+                if (config.IsHoliday(dt)) continue;
+
+                double target = config.GetTargetHoursForDate(dt);
+                double hours = useTargetHours ? target : customHours;
+                if (hours <= 0) continue;
+
+                double delta = VacationCalculator.DayShare(TimeSpan.FromHours(hours), target)
+                             - VacationCalculator.DayShare(existing.GetValueOrDefault(dt), target);
+                total += delta;
+                deltaByYear[dt.Year] = deltaByYear.GetValueOrDefault(dt.Year) + delta;
+            }
+
+            var after = new List<string>();
+            bool negative = false;
+            foreach (var (year, delta) in deltaByYear)
+            {
+                VacationBalance balance = DatabaseService.GetVacationBalance(_directoryPath, config, year, DateTime.Today);
+                if (!balance.IsTracked) continue;
+
+                double remaining = balance.Remaining - delta;
+                negative |= remaining < 0;
+                after.Add(deltaByYear.Count > 1 ? $"{FormatDays(remaining)} ({year})" : FormatDays(remaining));
+            }
+
+            string text = $"Diese Buchung: {FormatDays(total)}";
+            if (after.Count > 0)
+            {
+                text += " → danach verbleibend " + string.Join(", ", after);
+            }
+            TextVacationBooking.Text = text;
+            TextVacationBooking.Foreground = (Brush)FindResource(negative ? "ErrorBrush" : "PrimaryBrush");
+            TextVacationBooking.Visibility = Visibility.Visible;
         }
 
         private void CustomCalendar_DisplayDateChanged(object? sender, EventArgs e)
@@ -340,6 +433,7 @@ namespace ArbeitszeitBericht.Views
                 TextWeekendDays.Text = "0 Tage";
                 TextTotalHours.Text = "0,0 h";
                 SaveBar.IsSaveEnabled = false;
+                if (TextVacationBooking != null) TextVacationBooking.Visibility = Visibility.Collapsed;
                 return;
             }
 
@@ -483,6 +577,8 @@ namespace ArbeitszeitBericht.Views
             TextWorkDays.Text = $"{workDays} Tag{(workDays == 1 ? "" : "e")}";
             TextWeekendDays.Text = $"{weekendDays} Tag{(weekendDays == 1 ? "" : "e")}";
             TextTotalHours.Text = totalHours.ToString("F1", culture) + " h";
+
+            UpdateVacationBookingLine(targetConfig, fromDate, toDate, skipWeekends, useTargetHours, customHours);
         }
 
         private RadioButton? GetCheckedCategoryRadio()

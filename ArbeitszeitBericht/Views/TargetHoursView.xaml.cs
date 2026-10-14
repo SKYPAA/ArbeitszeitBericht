@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -25,6 +26,7 @@ namespace ArbeitszeitBericht.Views
         {
             InitializeComponent();
             ComboBoxHolidayRegion.ItemsSource = HolidayCalculator.Regions;
+            ItemsVacationOverrides.ItemsSource = _vacationOverrides;
             Loaded += TargetHoursView_Loaded;
             SizeChanged += TargetHoursView_SizeChanged;
         }
@@ -100,6 +102,19 @@ namespace ArbeitszeitBericht.Views
 
                 TxtInitialOvertime.Text = Config.InitialOvertimeHours.ToString("0.##", CultureInfo.CurrentCulture);
 
+                TxtVacationDays.Text = Config.VacationDaysPerYear > 0 ? Config.VacationDaysPerYear.ToString("0.##", CultureInfo.CurrentCulture) : string.Empty;
+                TxtVacationStartYear.Text = Config.VacationStartYear > 0 ? Config.VacationStartYear.ToString(CultureInfo.InvariantCulture) : string.Empty;
+                TxtVacationCarryOver.Text = Config.VacationCarryOverDays.ToString("0.##", CultureInfo.CurrentCulture);
+                _vacationOverrides.Clear();
+                foreach (var entry in Config.VacationDaysByYear.OrderBy(e => e.Key))
+                {
+                    _vacationOverrides.Add(new VacationOverrideRow
+                    {
+                        YearText = entry.Key.ToString(CultureInfo.InvariantCulture),
+                        DaysText = entry.Value.ToString("0.##", CultureInfo.CurrentCulture)
+                    });
+                }
+
                 CheckBoxHolidays.IsChecked = Config.HolidaysEnabled;
                 ComboBoxHolidayRegion.SelectedValue = Config.HolidaysEnabled ? Config.HolidayRegion : null;
                 CheckBoxHolidayBavaria.IsChecked = Config.HolidayAssumptionBavaria;
@@ -109,6 +124,89 @@ namespace ArbeitszeitBericht.Views
             {
                 _isUpdating = false;
             }
+        }
+
+        // One "abweichender Anspruch" line; plain text properties, parsed when the view is saved.
+        public class VacationOverrideRow
+        {
+            public string YearText { get; set; } = string.Empty;
+            public string DaysText { get; set; } = string.Empty;
+        }
+
+        private readonly ObservableCollection<VacationOverrideRow> _vacationOverrides = new();
+
+        private void ButtonAddVacationOverride_Click(object sender, RoutedEventArgs e)
+        {
+            int lastYear = _vacationOverrides.Select(r => int.TryParse(r.YearText, out int y) ? y : 0).DefaultIfEmpty(0).Max();
+            _vacationOverrides.Add(new VacationOverrideRow
+            {
+                YearText = (lastYear > 0 ? lastYear + 1 : DateTime.Today.Year).ToString(CultureInfo.InvariantCulture),
+                DaysText = TxtVacationDays.Text
+            });
+        }
+
+        private void ButtonRemoveVacationOverride_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { Tag: VacationOverrideRow row })
+            {
+                _vacationOverrides.Remove(row);
+            }
+        }
+
+        // Parses the vacation card. Returns false (after telling the user) when something is invalid.
+        private bool TryReadVacationSettings(out double daysPerYear, out int startYear, out double carryOver, out Dictionary<int, double> overrides)
+        {
+            daysPerYear = 0;
+            startYear = 0;
+            carryOver = 0;
+            overrides = new Dictionary<int, double>();
+
+            string problem = string.Empty;
+            string daysText = TxtVacationDays.Text.Trim();
+            string yearText = TxtVacationStartYear.Text.Trim();
+            string carryText = TxtVacationCarryOver.Text.Trim();
+
+            if (daysText.Length > 0 && (!TryParse(daysText, out daysPerYear) || daysPerYear < 0 || daysPerYear > 366))
+                problem = "Die Urlaubstage pro Jahr müssen eine Zahl zwischen 0 und 366 sein.";
+            else if (carryText.Length > 0 && !TryParse(carryText, out carryOver))
+                problem = "Der Resturlaub zu Beginn muss eine Zahl sein.";
+            else if (yearText.Length > 0 && (!int.TryParse(yearText, NumberStyles.None, CultureInfo.InvariantCulture, out startYear) || startYear < 2000 || startYear > 2100))
+                problem = "„Erfasst ab Jahr“ muss ein Jahr zwischen 2000 und 2100 sein.";
+
+            if (problem.Length == 0)
+            {
+                foreach (var row in _vacationOverrides)
+                {
+                    string rowYear = row.YearText.Trim();
+                    string rowDays = row.DaysText.Trim();
+                    if (rowYear.Length == 0 && rowDays.Length == 0) continue;
+
+                    if (!int.TryParse(rowYear, NumberStyles.None, CultureInfo.InvariantCulture, out int year) || year < 2000 || year > 2100
+                        || !TryParse(rowDays, out double days) || days < 0 || days > 366)
+                    {
+                        problem = "Jeder abweichende Anspruch braucht ein Jahr (2000-2100) und eine Tageszahl zwischen 0 und 366.";
+                        break;
+                    }
+                    if (!overrides.TryAdd(year, days))
+                    {
+                        problem = $"Für das Jahr {year} ist der abweichende Anspruch mehrfach angegeben.";
+                        break;
+                    }
+                }
+            }
+
+            if (problem.Length > 0)
+            {
+                CustomMessageBox.Show(Window.GetWindow(this), problem, "Ungültige Eingabe", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+
+            // Entitlement given but no start year: track from the current year on.
+            if (daysPerYear > 0 && startYear == 0)
+            {
+                startYear = DateTime.Today.Year;
+            }
+            return true;
         }
 
         public class HolidayRow
@@ -312,6 +410,11 @@ namespace ArbeitszeitBericht.Views
                 return false;
             }
 
+            if (!TryReadVacationSettings(out double vacationDays, out int vacationStartYear, out double vacationCarryOver, out var vacationOverrides))
+            {
+                return false;
+            }
+
             Config.Monday = Math.Max(0, mon);
             Config.Tuesday = Math.Max(0, tue);
             Config.Wednesday = Math.Max(0, wed);
@@ -320,6 +423,14 @@ namespace ArbeitszeitBericht.Views
             Config.Saturday = Math.Max(0, sat);
             Config.Sunday = Math.Max(0, sun);
             Config.InitialOvertimeHours = initOvertime;
+            Config.VacationDaysPerYear = vacationDays;
+            Config.VacationStartYear = vacationStartYear;
+            Config.VacationCarryOverDays = vacationCarryOver;
+            Config.VacationDaysByYear = vacationOverrides;
+            if (vacationStartYear > 0 && TxtVacationStartYear.Text.Trim().Length == 0)
+            {
+                TxtVacationStartYear.Text = vacationStartYear.ToString(CultureInfo.InvariantCulture);
+            }
             Config.HolidayRegion = holidaysOn ? holidayRegion : string.Empty;
             Config.HolidayAssumptionBavaria = CheckBoxHolidayBavaria.IsChecked == true;
 

@@ -317,6 +317,57 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Vacation entitlement: feeds the "Urlaubskonto" card of the Abwesenheiten view -->
+                <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20,15" Margin="4,15,4,0" ClipToBounds="False">
+                    <StackPanel>
+                        <TextBlock Text="Urlaubsanspruch" FontSize="15" FontWeight="Bold" Margin="0,0,0,6" Foreground="{DynamicResource PrimaryBrush}"/>
+                        <TextBlock Text="Der Anspruch wird in Urlaubstagen angegeben. Gezählt werden die als „Urlaub“ gebuchten Tage (halbe Tage möglich); Wochenenden und Feiertage zählen nicht. Leer lassen, um das Urlaubskonto nicht zu verwenden."
+                                   Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Urlaubstage pro Jahr:" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBox Grid.Column="1" x:Name="TxtVacationDays" HorizontalAlignment="Left" Width="90" VerticalAlignment="Center" Padding="8,5"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Erfasst ab Jahr:" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBox Grid.Column="1" x:Name="TxtVacationStartYear" HorizontalAlignment="Left" Width="90" VerticalAlignment="Center" Padding="8,5"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Resturlaub zu Beginn (Tage):" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBox Grid.Column="1" x:Name="TxtVacationCarryOver" HorizontalAlignment="Left" Width="90" VerticalAlignment="Center" Padding="8,5"/>
+                        </Grid>
+
+                        <TextBlock Text="Abweichender Anspruch einzelner Jahre" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,6" Foreground="{DynamicResource TextBrush}"/>
+                        <ItemsControl x:Name="ItemsVacationOverrides">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="Jahr" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        <TextBox Text="{Binding YearText, Mode=TwoWay}" Width="70" Padding="6,4" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Tage" VerticalAlignment="Center" Margin="12,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        <TextBox Text="{Binding DaysText, Mode=TwoWay}" Width="70" Padding="6,4" VerticalAlignment="Center"/>
+                                        <Button Content="✕" Margin="10,0,0,0" Padding="8,3" ToolTip="Entfernen" Style="{StaticResource SecondaryButtonStyle}"
+                                                Tag="{Binding}" Click="ButtonRemoveVacationOverride_Click"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="+ Jahr hinzufügen" HorizontalAlignment="Left" Padding="10,5" Style="{StaticResource SecondaryButtonStyle}" Click="ButtonAddVacationOverride_Click"/>
+                    </StackPanel>
+                </Border>
+
             </StackPanel>
         </ScrollViewer>
         </Border>

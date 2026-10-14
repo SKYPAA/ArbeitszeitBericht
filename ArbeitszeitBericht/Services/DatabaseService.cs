@@ -801,6 +801,17 @@ namespace ArbeitszeitBericht.Services
             case "Target_Sat": config.Saturday = parsedVal; break;
             case "Target_Sun": config.Sunday = parsedVal; break;
             case "InitialOvertimeHours": config.InitialOvertimeHours = parsedVal; break;
+            case "Vacation_DaysPerYear": config.VacationDaysPerYear = parsedVal; break;
+            case "Vacation_StartYear": config.VacationStartYear = (int)parsedVal; break;
+            case "Vacation_CarryOverDays": config.VacationCarryOverDays = parsedVal; break;
+            default:
+              // Vacation_Year_<yyyy>: the entitlement of a single year that differs from the default.
+              if (key.StartsWith("Vacation_Year_", StringComparison.Ordinal)
+                  && int.TryParse(key.AsSpan("Vacation_Year_".Length), out int overrideYear))
+              {
+                config.VacationDaysByYear[overrideYear] = parsedVal;
+              }
+              break;
           }
         }
       }
@@ -828,8 +839,23 @@ namespace ArbeitszeitBericht.Services
         ["Target_Sun"] = Number(config.Sunday),
         ["InitialOvertimeHours"] = Number(config.InitialOvertimeHours),
         ["Holiday_Region"] = HolidayCalculator.NormalizeRegion(config.HolidayRegion),
-        ["Holiday_BY_Assumption"] = config.HolidayAssumptionBavaria ? "1" : "0"
+        ["Holiday_BY_Assumption"] = config.HolidayAssumptionBavaria ? "1" : "0",
+        ["Vacation_DaysPerYear"] = Number(config.VacationDaysPerYear),
+        ["Vacation_StartYear"] = config.VacationStartYear.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ["Vacation_CarryOverDays"] = Number(config.VacationCarryOverDays)
       };
+      foreach (var (year, days) in config.VacationDaysByYear)
+      {
+        settings[$"Vacation_Year_{year}"] = Number(days);
+      }
+
+      // The per-year overrides are a set: rows of years that were removed in the UI must go.
+      using (var clearCmd = connection.CreateCommand())
+      {
+        clearCmd.Transaction = tx;
+        clearCmd.CommandText = "DELETE FROM AppSettings WHERE substr(Key, 1, 14) = 'Vacation_Year_'";
+        clearCmd.ExecuteNonQuery();
+      }
 
       foreach (var kvp in settings)
       {
@@ -842,6 +868,62 @@ namespace ArbeitszeitBericht.Services
       }
       tx.Commit();
       InvalidateReadCache(directoryPath);
+    }
+
+    // -------------------------------------------------------------------------
+    // Vacation account ("Urlaubskonto")
+    // -------------------------------------------------------------------------
+
+    /// <summary>
+    /// The total duration booked as "Urlaub" (case-insensitive) per date between two dates
+    /// (inclusive). Filters on the bare EntryDate column so the date index is used.
+    /// </summary>
+    public static Dictionary<DateTime, TimeSpan> GetVacationDurations(string directoryPath, DateTime from, DateTime to)
+    {
+      var result = new Dictionary<DateTime, TimeSpan>();
+      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return result;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var command = connection.CreateCommand();
+      command.CommandText = @"
+        SELECT te.EntryDate, SUM(te.DurationTicks)
+        FROM   TimeEntries te
+        JOIN   Projects    p  ON p.Id = te.ProjectId
+        WHERE  te.EntryDate >= @from AND te.EntryDate <= @to
+               AND te.DurationTicks > 0 AND LOWER(TRIM(p.Name)) = 'urlaub'
+        GROUP BY te.EntryDate";
+      command.Parameters.AddWithValue("@from", from.ToString("yyyy-MM-dd"));
+      command.Parameters.AddWithValue("@to", to.ToString("yyyy-MM-dd"));
+
+      using var reader = command.ExecuteReader();
+      while (reader.Read())
+      {
+        if (DateTime.TryParseExact(reader.GetString(0), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime date))
+        {
+          result[date.Date] = TimeSpan.FromTicks(reader.GetInt64(1));
+        }
+      }
+      return result;
+    }
+
+    /// <summary>The vacation account of one year (see <see cref="VacationCalculator"/>); today splits taken from planned.</summary>
+    public static VacationBalance GetVacationBalance(string directoryPath, int year, DateTime today)
+    {
+      var config = GetTargetHoursConfig(directoryPath);
+      return GetVacationBalance(directoryPath, config, year, today);
+    }
+
+    /// <summary>Same, for a config the caller already holds (the target hours decide what a day is worth).</summary>
+    public static VacationBalance GetVacationBalance(string directoryPath, TargetHoursConfig config, int year, DateTime today)
+    {
+      int startYear = config.VacationStartYear > 0 ? config.VacationStartYear : year;
+      var vacation = config.VacationConfigured && year >= startYear
+        ? GetVacationDurations(directoryPath, new DateTime(startYear, 1, 1), new DateTime(year, 12, 31))
+        : new Dictionary<DateTime, TimeSpan>();
+      return VacationCalculator.Calculate(config, vacation, year, today);
     }
 
     // Called per time entry by the period read (thousands of times for a long period), so the

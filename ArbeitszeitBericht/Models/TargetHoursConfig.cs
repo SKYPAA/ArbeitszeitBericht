@@ -25,8 +25,34 @@ namespace ArbeitszeitBericht.Models
     /// <summary>Bayern only: whether Mariä Himmelfahrt counts (stored as "Holiday_BY_Assumption").</summary>
     public bool HolidayAssumptionBavaria { get; set; } = true;
 
-    /// <summary>A copy, so a caller can edit it without touching DatabaseService's cached instance.</summary>
-    public TargetHoursConfig Clone() => (TargetHoursConfig)MemberwiseClone();
+    /// <summary>
+    /// Vacation entitlement per year in days (AppSettings "Vacation_DaysPerYear"). 0 = the vacation
+    /// account is not set up.
+    /// </summary>
+    public double VacationDaysPerYear { get; set; } = 0.0;
+
+    /// <summary>Entitlement of single years that differs from the default (part-time, partial year); "Vacation_Year_&lt;yyyy&gt;".</summary>
+    public Dictionary<int, double> VacationDaysByYear { get; set; } = new();
+
+    /// <summary>First year the account is tracked from ("Vacation_StartYear"); 0 = not set.</summary>
+    public int VacationStartYear { get; set; } = 0;
+
+    /// <summary>Remaining vacation brought into the start year ("Vacation_CarryOverDays").</summary>
+    public double VacationCarryOverDays { get; set; } = 0.0;
+
+    public bool VacationConfigured => this.VacationDaysPerYear > 0;
+
+    /// <summary>The entitlement of one year: its override, otherwise the default.</summary>
+    public double GetVacationEntitlement(int year) =>
+      this.VacationDaysByYear.TryGetValue(year, out double days) ? days : this.VacationDaysPerYear;
+
+    /// <summary>A copy, so a caller can edit it without touching DatabaseService's cached instance (the dictionary is copied too).</summary>
+    public TargetHoursConfig Clone()
+    {
+      var clone = (TargetHoursConfig)MemberwiseClone();
+      clone.VacationDaysByYear = new Dictionary<int, double>(this.VacationDaysByYear);
+      return clone;
+    }
 
     public double GetTargetHoursForDay(DayOfWeek dayOfWeek) => dayOfWeek switch
     {
