@@ -607,6 +607,8 @@ namespace ArbeitszeitBericht.Views
       TextBoxDataPath.Text = Properties.Settings.Default.FolderPath;
       ComboBoxPresets.ItemsSource = DatePreset.Presets;
       string startupPresetName = Properties.Settings.Default.DefaultTimeframePreset;
+      // The settings (and the toolbar buttons) call the last preset "Alle"; the preset itself is "Alle bis heute".
+      if (string.Equals(startupPresetName, "Alle", StringComparison.OrdinalIgnoreCase)) startupPresetName = "Alle bis heute";
       var defaultPreset = DatePreset.Presets.FirstOrDefault(p => string.Equals(p.Name, startupPresetName, StringComparison.OrdinalIgnoreCase))
                           ?? DatePreset.Presets.FirstOrDefault(p => p.Name == "Tag");
       // Selecting the preset sets the dates but must not load yet: the one startup load is the
@@ -614,6 +616,21 @@ namespace ArbeitszeitBericht.Views
       _suppressAutoRefresh = true;
       try
       {
+        // The segmented buttons (Tag/Woche/Monat/Jahr/Alle) must show the start preset too; they only checked
+        // "Tag" by default, so the toolbar and the period title kept saying Tag. Set before the selection, whose
+        // handler builds the title from them (the sliding pill is placed in MainWindow_Loaded).
+        RadioButton? startRadio = defaultPreset?.Name switch
+        {
+          "Woche" => RadioPresetWoche,
+          "Monat" => RadioPresetMonat,
+          "Jahr" => RadioPresetJahr,
+          "Alle bis heute" => RadioPresetAlle,
+          "eEvo Monat" => null,
+          _ => RadioPresetTag
+        };
+        RadioPresetTag.IsChecked = startRadio == RadioPresetTag;
+        if (startRadio != null) startRadio.IsChecked = true;
+
         if (defaultPreset != null)
         {
           ComboBoxPresets.SelectedItem = defaultPreset;
