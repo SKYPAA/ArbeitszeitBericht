@@ -282,6 +282,9 @@
             <DockPanel LastChildFill="False">
                 <Button DockPanel.Dock="Left" Content="Speichern (Ctrl+S)" Style="{StaticResource PrimaryButton}" Padding="12,6" FontWeight="SemiBold" Click="ButtonSave_Click" Margin="0,0,10,0"/>
                 <Button DockPanel.Dock="Left" Content="+ Eintrag hinzufügen" Style="{StaticResource AddEntryButtonStyle}" Padding="12,6" Click="AddEntryButton_Click" Margin="0,0,10,0"/>
+                <!-- Enters the current time (rounded per Einstellungen > Rundung für "Jetzt"); only shown while the editor shows today. -->
+                <Button x:Name="ButtonNow" DockPanel.Dock="Left" Content="Jetzt" Style="{StaticResource AddEntryButtonStyle}" Padding="12,6" Click="NowButton_Click" Margin="0,0,10,0"
+                        ToolTip="Aktuelle Uhrzeit eintragen (Strg+J)" Visibility="Collapsed"/>
                 <!-- Public holiday of the configured region (Soll-Zeiten > Gesetzliche Feiertage); collapsed otherwise. -->
                 <Border x:Name="BorderHolidayChip" DockPanel.Dock="Left" Visibility="Collapsed" VerticalAlignment="Center"
                         Padding="10,4" CornerRadius="6" BorderThickness="1"
@@ -588,6 +591,7 @@
                             <!-- Time Input -->
                             <TextBox Grid.Column="2" Grid.RowSpan="2" Text="{Binding Time, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" 
                                          HorizontalContentAlignment="Center" Margin="2" Padding="4,4"
+                                         GotKeyboardFocus="TimeTextBox_GotKeyboardFocus"
                                          LostFocus="TimeTextBox_LostFocus"
                                          KeyDown="TimeTextBox_KeyDown"
                                          PreviewKeyDown="TimeTextBox_PreviewKeyDown"/>

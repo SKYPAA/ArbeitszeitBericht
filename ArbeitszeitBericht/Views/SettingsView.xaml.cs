@@ -314,6 +314,22 @@ namespace ArbeitszeitBericht.Views
                     }
                 }
 
+                // Sync "Jetzt" rounding
+                string nowMode = Helpers.TimeRounding.ParseMode(Properties.Settings.Default.NowRoundingMode).ToString();
+                foreach (ComboBoxItem item in ComboBoxNowRoundingMode.Items)
+                {
+                    if (item.Tag is string tag && tag == nowMode)
+                    {
+                        ComboBoxNowRoundingMode.SelectedItem = item;
+                        break;
+                    }
+                }
+                int nowMinutes = Properties.Settings.Default.NowRoundingMinutes;
+                ComboBoxNowRoundingMinutes.SelectedItem = ComboBoxNowRoundingMinutes.Items.Cast<ComboBoxItem>()
+                    .FirstOrDefault(i => i.Tag is string tag && int.TryParse(tag, out var m) && m == nowMinutes)
+                    ?? ComboBoxNowRoundingMinutes.Items[0];
+                ComboBoxNowRoundingMinutes.IsEnabled = nowMode != nameof(Helpers.RoundingMode.None);
+
                 // Sync Default Project Mode & Custom Name
                 string projMode = Properties.Settings.Default.DefaultProjectMode ?? "None";
                 foreach (ComboBoxItem item in ComboBoxDefaultProjectMode.Items)
@@ -790,6 +806,27 @@ namespace ArbeitszeitBericht.Views
             if (ComboBoxTimeRounding.SelectedItem is ComboBoxItem item && item.Tag is string tag && int.TryParse(tag, out var minutes))
             {
                 Properties.Settings.Default.TimeRoundingMinutes = minutes;
+                Properties.Settings.Default.Save();
+            }
+        }
+
+        private void ComboBoxNowRoundingMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+            if (ComboBoxNowRoundingMode.SelectedItem is ComboBoxItem item && item.Tag is string tag)
+            {
+                Properties.Settings.Default.NowRoundingMode = tag;
+                Properties.Settings.Default.Save();
+                ComboBoxNowRoundingMinutes.IsEnabled = tag != nameof(Helpers.RoundingMode.None);
+            }
+        }
+
+        private void ComboBoxNowRoundingMinutes_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+            if (ComboBoxNowRoundingMinutes.SelectedItem is ComboBoxItem item && item.Tag is string tag && int.TryParse(tag, out var minutes))
+            {
+                Properties.Settings.Default.NowRoundingMinutes = minutes;
                 Properties.Settings.Default.Save();
             }
         }

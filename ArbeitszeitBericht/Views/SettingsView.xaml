@@ -627,6 +627,29 @@
                                      </ComboBox>
                                  </Grid>
 
+                                 <!-- "Jetzt" button of the day editor -->
+                                 <Grid Margin="0,0,0,14">
+                                     <Grid.ColumnDefinitions>
+                                         <ColumnDefinition Width="Auto" MinWidth="220"/>
+                                         <ColumnDefinition Width="*"/>
+                                     </Grid.ColumnDefinitions>
+                                     <TextBlock Text="Rundung für „Jetzt“:" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" Margin="0,0,15,0"/>
+                                     <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                                         <ComboBox x:Name="ComboBoxNowRoundingMode" HorizontalAlignment="Left" MinWidth="200" MaxWidth="320" Padding="10,6" FontSize="12" Margin="0,0,10,4" SelectionChanged="ComboBoxNowRoundingMode_SelectionChanged">
+                                             <ComboBoxItem Tag="None" Content="Nicht runden"/>
+                                             <ComboBoxItem Tag="Nearest" Content="Kaufmännisch (nächstgelegen)"/>
+                                             <ComboBoxItem Tag="Down" Content="Immer abrunden"/>
+                                             <ComboBoxItem Tag="Up" Content="Immer aufrunden"/>
+                                         </ComboBox>
+                                         <ComboBox x:Name="ComboBoxNowRoundingMinutes" HorizontalAlignment="Left" MinWidth="140" Padding="10,6" FontSize="12" Margin="0,0,0,4" SelectionChanged="ComboBoxNowRoundingMinutes_SelectionChanged">
+                                             <ComboBoxItem Tag="5" Content="auf 5 Minuten"/>
+                                             <ComboBoxItem Tag="10" Content="auf 10 Minuten"/>
+                                             <ComboBoxItem Tag="15" Content="auf 15 Minuten"/>
+                                             <ComboBoxItem Tag="30" Content="auf 30 Minuten"/>
+                                         </ComboBox>
+                                     </WrapPanel>
+                                 </Grid>
+
                                  <!-- Default Project Setting -->
                                  <Grid>
                                      <Grid.ColumnDefinitions>

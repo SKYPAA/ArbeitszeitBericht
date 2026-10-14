@@ -49,7 +49,7 @@ Starting version: 1.9.3.5.
 | 3 | Test project + characterization tests | Build (tooling, app unchanged) | 1.9.4.2 | done |
 | 4 | Public holidays (opt-in, all German states + Austria) | Minor (first feature of the batch) | 1.10.0.0 | done |
 | 5 | Vacation balance ("Urlaubskonto") | third segment | 1.10.1.0 | done |
-| 6 | "Jetzt" button with selectable rounding | third segment | 1.10.2.0 | open |
+| 6 | "Jetzt" button with selectable rounding | third segment | 1.10.2.0 | done |
 | 7 | Suggestions from activity data | third segment | 1.10.3.0 | open |
 | 8 | Keyboard shortcuts | third segment | 1.10.4.0 | open |
 | 9 | Undo / redo | third segment | 1.10.5.0 | open |

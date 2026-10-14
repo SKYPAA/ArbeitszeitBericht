@@ -31,6 +31,8 @@ namespace ArbeitszeitBericht.Views
         public DateTime CurrentDate => _viewModel.CurrentDate;
         public bool IsDirty => _isDirty;
 
+        private static readonly RoutedUICommand NowCommand = new("Jetzt", "Now", typeof(TextEditorControl));
+
         // Performance mode: independent DependencyProperties so the timeline node's inline
         // shadow (ShowNodeShadow) and the track-segment gradient (ShowTimelineGradient) can
         // each be gated by their own setting from XAML DataTriggers. Neither is a shared
@@ -112,6 +114,17 @@ namespace ArbeitszeitBericht.Views
             // Command bindings for Ctrl+S inside editor
             CommandBindings.Add(new CommandBinding(ApplicationCommands.Save, (s, e) => SaveCurrentFile()));
             InputBindings.Add(new KeyBinding(ApplicationCommands.Save, Key.S, ModifierKeys.Control));
+
+            // Ctrl+J = "Jetzt" (enter the current time), same as the button.
+            CommandBindings.Add(new CommandBinding(NowCommand, (s, e) => InsertNow()));
+            InputBindings.Add(new KeyBinding(NowCommand, Key.J, ModifierKeys.Control));
+
+            // An editor can stay open past midnight: re-check whether it still shows today whenever it
+            // becomes visible again (LoadDate and the click re-check as well).
+            IsVisibleChanged += (s, e) =>
+            {
+                if (IsVisible) UpdateNowButtonVisibility();
+            };
 
             // Performance mode: read the current settings once at construction (matches how
             // PreviewDelay is already read once here), then keep this control's own toggle
@@ -468,6 +481,7 @@ namespace ArbeitszeitBericht.Views
             _viewModel.DirectoryPath = directoryPath;
             _viewModel.CurrentDate = date;
             UpdateHolidayChip();
+            UpdateNowButtonVisibility();
 
             TimelineItems.Clear();
             var entries = _viewModel.GetEntries();
@@ -698,7 +712,8 @@ namespace ArbeitszeitBericht.Views
             {
                 timeBinding.UpdateSource();
                 // Same normalization as TimeTextBox_LostFocus ("830" -> "08:30", rounded).
-                if (TimeEntryItem.TryParseTime(timeItem.Time, out var ts))
+                // Rounded only when the text was changed since the box got focus (see IsTimeEditedSinceFocus).
+                if (IsTimeEditedSinceFocus(timeItem) && TimeEntryItem.TryParseTime(timeItem.Time, out var ts))
                 {
                     timeItem.Time = RoundTimeSpan(ts).ToString(@"hh\:mm");
                 }
@@ -868,18 +883,95 @@ namespace ArbeitszeitBericht.Views
             return false;
         }
 
-        private static TimeSpan RoundTimeSpan(TimeSpan ts)
-        {
-            int roundMinutes = Properties.Settings.Default.TimeRoundingMinutes;
-            if (roundMinutes <= 1) return ts;
+        // The editor's automatic rounding of a typed time (Einstellungen > Automatische Zeitrundung):
+        // to the nearest step, never past 23:59.
+        private static TimeSpan RoundTimeSpan(TimeSpan ts) =>
+            TimeRounding.Round(ts, Properties.Settings.Default.TimeRoundingMinutes, RoundingMode.Nearest);
 
-            double totalMinutes = ts.TotalMinutes;
-            double roundedMinutes = Math.Round(totalMinutes / roundMinutes, MidpointRounding.AwayFromZero) * roundMinutes;
-            int roundedTotal = (int)roundedMinutes;
-            int hours = (roundedTotal / 60) % 24;
-            int minutes = roundedTotal % 60;
-            return new TimeSpan(hours, minutes, 0);
+        // -- "Jetzt" ------------------------------------------------------------------------------
+
+        private void UpdateNowButtonVisibility()
+        {
+            ButtonNow.Visibility = _viewModel.CurrentDate.Date == DateTime.Today ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        private void NowButton_Click(object sender, RoutedEventArgs e)
+        {
+            InsertNow();
+        }
+
+        /// <summary>
+        /// Enters the current time, rounded per the "Jetzt" settings: into the last row when that has no
+        /// time yet, otherwise as a new row when the time is later than the last row's; if it is not
+        /// later (e.g. rounded down right after an entry) nothing is added and the last row is focused.
+        /// </summary>
+        private void InsertNow()
+        {
+            // The editor may have stayed open past midnight: it no longer shows today.
+            UpdateNowButtonVisibility();
+            if (_viewModel.CurrentDate.Date != DateTime.Today) return;
+
+            CommitAllPendingEdits();
+
+            var mode = TimeRounding.ParseMode(Properties.Settings.Default.NowRoundingMode);
+            TimeSpan now = TimeRounding.Round(DateTime.Now.TimeOfDay, Properties.Settings.Default.NowRoundingMinutes, mode);
+            string nowText = now.ToString(@"hh\:mm");
+
+            var last = TimelineItems.Count > 0 ? TimelineItems[^1] : null;
+
+            if (last != null && string.IsNullOrWhiteSpace(last.Time))
+            {
+                last.Time = nowText;
+                FocusRowProject(last);
+                return;
+            }
+
+            if (last != null)
+            {
+                if (!TimeEntryItem.TryParseTime(last.Time, out var lastTime))
+                {
+                    ShowStatusMessage("Der letzte Eintrag hat keine gültige Uhrzeit.");
+                    FocusRowTime(last);
+                    return;
+                }
+
+                if (now <= lastTime)
+                {
+                    ShowStatusMessage($"Letzter Eintrag ist bereits {lastTime.ToString(@"hh\:mm")}");
+                    FocusRowProject(last);
+                    return;
+                }
+            }
+
+            var newItem = new TimeEntryItem { Time = nowText, Project = GetDefaultProjectForNewRow(last) };
+            newItem.PropertyChanged += TimelineItem_PropertyChanged;
+            TimelineItems.Add(newItem);
+
+            UpdateDurationsAndValidation();
+            MarkAsDirty();
+            UpdatePreview();
+
+            FocusRowProject(newItem);
+        }
+
+        // The time boxes round what the user TYPED when they lose focus. Without a check they would
+        // also round an untouched value just by tabbing through it - a "Jetzt" value of 08:07 (rounding
+        // "Nicht runden") would become 08:05 with an editor rounding of 5 minutes. So the text is
+        // remembered when a box gets focus and rounding happens only if it changed since.
+        private TimeEntryItem? _timeFocusItem;
+        private string? _timeFocusText;
+
+        private void TimeTextBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            if (sender is TextBox textBox && textBox.DataContext is TimeEntryItem item)
+            {
+                _timeFocusItem = item;
+                _timeFocusText = item.Time;
+            }
+        }
+
+        private bool IsTimeEditedSinceFocus(TimeEntryItem item) =>
+            !ReferenceEquals(item, _timeFocusItem) || !string.Equals(item.Time, _timeFocusText, StringComparison.Ordinal);
 
         private string GetDefaultProjectForNewRow(TimeEntryItem? precedingItem = null)
         {
@@ -904,7 +996,10 @@ namespace ArbeitszeitBericht.Views
         {
             if (sender is TextBox textBox && textBox.DataContext is TimeEntryItem item)
             {
-                if (TimeEntryItem.TryParseTime(item.Time, out var ts))
+                // Make sure the typed text is in the row before comparing it with the text at focus.
+                textBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+
+                if (IsTimeEditedSinceFocus(item) && TimeEntryItem.TryParseTime(item.Time, out var ts))
                 {
                     ts = RoundTimeSpan(ts);
                     item.Time = ts.ToString(@"hh\:mm");
