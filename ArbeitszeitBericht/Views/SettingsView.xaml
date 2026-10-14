@@ -713,6 +713,10 @@
                                     </ComboBox>
                                 </Grid>
 
+                                <!-- Autostart: the registry is the source of truth (re-read on every visit), see StartupRegistrationService -->
+                                <CheckBox x:Name="CheckBoxLaunchAtStartup" Content="Beim Windows-Start automatisch starten" FontWeight="SemiBold" FontSize="13" Click="CheckBoxLaunchAtStartup_Click"/>
+                                <TextBlock Text="Standardmäßig aus. Der Eintrag gilt nur für Ihr Benutzerkonto und lässt sich auch im Task-Manager oder unter Windows-Einstellungen &gt; Apps &gt; Autostart ändern." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="24,4,0,12" TextWrapping="Wrap"/>
+
                                 <Grid Margin="0,0,0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" MinWidth="220"/>

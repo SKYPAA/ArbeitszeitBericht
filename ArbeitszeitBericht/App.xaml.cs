@@ -282,6 +282,24 @@ namespace ArbeitszeitBericht
                     }
                 });
             }
+
+            // Housekeeping of the "Beim Windows-Start automatisch starten" entry, off the UI thread: if the
+            // app is registered but the registered file is gone (the user moved the app) it is repointed.
+            // It never creates the entry - that is only done by the checkbox in the settings.
+            Task.Run(() =>
+            {
+                try
+                {
+                    if (StartupRegistrationService.Default.UpdatePathIfRegistered())
+                    {
+                        Log.Information("Autostart-Eintrag auf den aktuellen Pfad der Anwendung aktualisiert.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "Autostart-Eintrag konnte nicht geprüft werden");
+                }
+            });
         }
 
         public static void SetThemeMode(AppThemeMode mode)

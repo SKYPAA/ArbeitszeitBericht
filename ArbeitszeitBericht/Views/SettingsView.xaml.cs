@@ -305,6 +305,9 @@ namespace ArbeitszeitBericht.Views
                     }
                 }
 
+                // Autostart: the registry decides (Task-Manager / Windows Settings can change it too)
+                RefreshLaunchAtStartupCheckBox();
+
                 // Sync Time Rounding ComboBox
                 int rounding = Properties.Settings.Default.TimeRoundingMinutes;
                 foreach (ComboBoxItem item in ComboBoxTimeRounding.Items)
@@ -808,6 +811,41 @@ namespace ArbeitszeitBericht.Views
                     }
                 }
             }
+        }
+
+        private void RefreshLaunchAtStartupCheckBox()
+        {
+            try
+            {
+                CheckBoxLaunchAtStartup.IsChecked = Services.StartupRegistrationService.Default.IsEnabled();
+                CheckBoxLaunchAtStartup.IsEnabled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Autostart-Status konnte nicht gelesen werden");
+                CheckBoxLaunchAtStartup.IsChecked = false;
+                CheckBoxLaunchAtStartup.IsEnabled = false;
+            }
+        }
+
+        private void CheckBoxLaunchAtStartup_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+
+            bool enable = CheckBoxLaunchAtStartup.IsChecked == true;
+            try
+            {
+                Services.StartupRegistrationService.Default.SetEnabled(enable);
+                Log.Information("Autostart {Status}.", enable ? "aktiviert" : "deaktiviert");
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Autostart konnte nicht geändert werden");
+                Services.ToastService.Error("Der Autostart-Eintrag konnte nicht geändert werden.");
+            }
+
+            // Show what the registry says now, whatever happened.
+            RefreshLaunchAtStartupCheckBox();
         }
 
         private void ComboBoxTimeRounding_SelectionChanged(object sender, SelectionChangedEventArgs e)

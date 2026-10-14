@@ -54,7 +54,7 @@ Starting version: 1.9.3.5.
 | 8 | Keyboard shortcuts | third segment | 1.10.4.0 | done |
 | 9 | Undo / redo | third segment | 1.10.5.0 | done |
 | 10 | Archive projects | third segment | 1.10.6.0 | done |
-| 11 | Launch at Windows startup (opt-in) | third segment | 1.10.7.0 | open |
+| 11 | Launch at Windows startup (opt-in) | third segment | 1.10.7.0 | done |
 | 12 | Overtime trend chart (experimental) | third segment | 1.10.8.0 | open |
 
 Why this order: the data-loss fix comes first. The test project comes before the holidays because
