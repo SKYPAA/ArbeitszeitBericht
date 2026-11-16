@@ -448,7 +448,7 @@
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,6">
                                             <TextBlock Text="Grafische Vorschau des Farbverlaufs (0h – 10h+):" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
-                                            <TextBlock Text="● Soll-Arbeitszeit: 8,0 Std." HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            <TextBlock x:Name="TextHeatMapTargetLegend" Text="● Soll-Arbeitszeit: 8,0 Std." HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                         </DockPanel>
 
                                         <!-- The Continuous / Stepped Gradient Bar Canvas Container -->
@@ -459,9 +459,9 @@
                                                 <!-- Target hours indicator line (8h marker) -->
                                                 <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                                                     <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="8*"/>
+                                                        <ColumnDefinition x:Name="ColHeatMapTargetBefore" Width="8*"/>
                                                         <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="2*"/>
+                                                        <ColumnDefinition x:Name="ColHeatMapTargetAfter" Width="2*"/>
                                                     </Grid.ColumnDefinitions>
                                                     <Border Grid.Column="1" Width="2" Background="White" Opacity="0.8" HorizontalAlignment="Center">
                                                         <Border.Style>
@@ -521,7 +521,7 @@
                                                     <!-- Day 1: 2h -->
                                                     <Border x:Name="PreviewDay2h" Grid.Column="0" MinWidth="42" MaxWidth="55" Height="40" CornerRadius="4" Margin="0,0,6,0" Padding="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
                                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                            <TextBlock Text="2,0h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                                                            <TextBlock x:Name="TextPreviewHours1" Text="2,0h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                                             <TextBlock Text="Teilzeit" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                                         </StackPanel>
                                                     </Border>
@@ -529,7 +529,7 @@
                                                     <!-- Day 2: 5.5h -->
                                                     <Border x:Name="PreviewDay5h" Grid.Column="1" MinWidth="42" MaxWidth="55" Height="40" CornerRadius="4" Margin="0,0,6,0" Padding="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
                                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                            <TextBlock Text="5,5h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                                                            <TextBlock x:Name="TextPreviewHours2" Text="5,5h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                                             <TextBlock Text="Halbtag" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                                         </StackPanel>
                                                     </Border>
@@ -537,7 +537,7 @@
                                                     <!-- Day 3: 8h (Soll) -->
                                                     <Border x:Name="PreviewDay8h" Grid.Column="2" MinWidth="42" MaxWidth="55" Height="40" CornerRadius="4" Margin="0,0,6,0" Padding="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
                                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                            <TextBlock Text="8,0h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                                                            <TextBlock x:Name="TextPreviewHours3" Text="8,0h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                                             <TextBlock Text="Sollzeit" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                                         </StackPanel>
                                                     </Border>
@@ -545,16 +545,16 @@
                                                     <!-- Day 4: 9.0h -->
                                                     <Border x:Name="PreviewDay9h" Grid.Column="3" MinWidth="42" MaxWidth="55" Height="40" CornerRadius="4" Margin="0,0,6,0" Padding="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
                                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                            <TextBlock Text="9,0h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
-                                                            <TextBlock Text="+1,0h" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                            <TextBlock x:Name="TextPreviewHours4" Text="9,0h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                                                            <TextBlock x:Name="TextPreviewDelta4" Text="+1,0h" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                                         </StackPanel>
                                                     </Border>
 
                                                     <!-- Day 5: 10.0h -->
                                                     <Border x:Name="PreviewDay10h" Grid.Column="4" MinWidth="42" MaxWidth="55" Height="40" CornerRadius="4" Margin="0" Padding="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
                                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                            <TextBlock Text="10,0h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
-                                                            <TextBlock Text="+2,0h" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                            <TextBlock x:Name="TextPreviewHours5" Text="10,0h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                                                            <TextBlock x:Name="TextPreviewDelta5" Text="+2,0h" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                                         </StackPanel>
                                                     </Border>
                                                 </Grid>

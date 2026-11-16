@@ -961,6 +961,26 @@ namespace ArbeitszeitBericht.Views
         private string? _heatMapEditorStopsKey;
         private object? _heatMapEditorThemeDictionary;
 
+        /// <summary>
+        /// The target hours shown in the heatmap editor: the most common non-zero weekday target of
+        /// the configured Soll-Zeiten (ties: the larger one); 8 h when none is configured.
+        /// </summary>
+        private static double GetReferenceTargetHours()
+        {
+            try
+            {
+                var config = Services.DatabaseService.GetTargetHoursConfig(Properties.Settings.Default.FolderPath);
+                var days = new[] { config.Monday, config.Tuesday, config.Wednesday, config.Thursday, config.Friday, config.Saturday, config.Sunday }
+                    .Where(h => h > 0.001).ToList();
+                if (days.Count == 0) return 8.0;
+                return days.GroupBy(h => h).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key).First().Key;
+            }
+            catch
+            {
+                return 8.0;
+            }
+        }
+
         private void UpdateHeatMapEditorUI(bool force = true)
         {
             var config = HeatMapConfig.Current;
@@ -969,8 +989,10 @@ namespace ArbeitszeitBericht.Views
                 config = HeatMapConfig.CreateThemeDefault();
             }
 
+            double targetHours = GetReferenceTargetHours();
             string stopsKey = string.Join(";", config.Stops.Select(stop =>
-                $"{stop.Hours.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{stop.ColorHex}|{stop.TransitionMode}"));
+                $"{stop.Hours.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{stop.ColorHex}|{stop.TransitionMode}"))
+                + "|T" + targetHours.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var themeDictionaries = Application.Current?.Resources.MergedDictionaries;
             object? themeDictionary = themeDictionaries != null && themeDictionaries.Count > 0 ? themeDictionaries[^1] : null;
             if (!force && stopsKey == _heatMapEditorStopsKey && ReferenceEquals(themeDictionary, _heatMapEditorThemeDictionary)
@@ -987,12 +1009,29 @@ namespace ArbeitszeitBericht.Views
                 // 1. Render Graphic Gradient Preview Bar
                 RectGradientPreview.Fill = config.CreatePreviewBrush(10.0);
 
-                // 2. Render Mini Calendar Day Mockups
-                PreviewDay2h.Background = new SolidColorBrush(config.EvaluateColor(2.0, 8.0));
-                PreviewDay5h.Background = new SolidColorBrush(config.EvaluateColor(5.5, 8.0));
-                PreviewDay8h.Background = new SolidColorBrush(config.EvaluateColor(8.0, 8.0));
-                PreviewDay9h.Background = new SolidColorBrush(config.EvaluateColor(9.0, 8.0));
-                PreviewDay10h.Background = new SolidColorBrush(config.EvaluateColor(10.0, 8.0));
+                // Target hours marker + legend: the real configured target (Soll-Zeiten), on the
+                // same hours axis as the bar (CreatePreviewBrush uses max(10, last stop)).
+                double axisMax = Math.Max(10.0, config.Stops.Max(s => s.Hours));
+                double markerHours = Math.Clamp(targetHours, 0.0, axisMax);
+                ColHeatMapTargetBefore.Width = new GridLength(markerHours, GridUnitType.Star);
+                ColHeatMapTargetAfter.Width = new GridLength(axisMax - markerHours, GridUnitType.Star);
+                TextHeatMapTargetLegend.Text = $"● Soll-Arbeitszeit: {targetHours:0.0} Std.";
+
+                // 2. Render Mini Calendar Day Mockups (relative to the target, colors are the real ones for these hours)
+                double h1 = Math.Max(0.5, Math.Round(targetHours * 0.25 * 2) / 2);
+                double h2 = Math.Max(0.5, Math.Round(targetHours * 0.7 * 2) / 2);
+                TextPreviewHours1.Text = $"{h1:0.0}h";
+                TextPreviewHours2.Text = $"{h2:0.0}h";
+                TextPreviewHours3.Text = $"{targetHours:0.0}h";
+                TextPreviewHours4.Text = $"{targetHours + 1.0:0.0}h";
+                TextPreviewHours5.Text = $"{targetHours + 2.0:0.0}h";
+                TextPreviewDelta4.Text = "+1,0h";
+                TextPreviewDelta5.Text = "+2,0h";
+                PreviewDay2h.Background = new SolidColorBrush(config.EvaluateColor(h1, targetHours));
+                PreviewDay5h.Background = new SolidColorBrush(config.EvaluateColor(h2, targetHours));
+                PreviewDay8h.Background = new SolidColorBrush(config.EvaluateColor(targetHours, targetHours));
+                PreviewDay9h.Background = new SolidColorBrush(config.EvaluateColor(targetHours + 1.0, targetHours));
+                PreviewDay10h.Background = new SolidColorBrush(config.EvaluateColor(targetHours + 2.0, targetHours));
 
                 // 3. Render Stop Configuration Cards
                 PanelHeatMapStops.Children.Clear();
