@@ -1879,6 +1879,42 @@ namespace ArbeitszeitBericht.Services
       return projects.OrderBy(p => p).ToList();
     }
 
+    /// <summary>
+    /// The work projects used most recently (latest entry first), for the edge tracker's project picker.
+    /// Only entries since <paramref name="today"/> minus <paramref name="days"/> are looked at (the
+    /// EntryDate index keeps this cheap); Pause, Feierabend, absences and archived projects are left out.
+    /// </summary>
+    public static List<string> GetRecentProjects(string directoryPath, DateTime today, int limit = 8, int days = 60)
+    {
+      var result = new List<string>();
+      if (!DatabaseExists(directoryPath) || limit <= 0) return result;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+      var command = connection.CreateCommand();
+      command.CommandText = @"
+        SELECT   p.Name, MAX(te.EntryDate || ' ' || te.StartTime) AS LastUse
+        FROM     TimeEntries te
+        JOIN     Projects    p  ON p.Id = te.ProjectId
+        WHERE    te.EntryDate >= @since AND te.EntryDate <= @to AND te.DurationTicks > 0 AND p.IsArchived = 0
+        GROUP BY p.Id
+        ORDER BY LastUse DESC";
+      command.Parameters.AddWithValue("@since", today.Date.AddDays(-days).ToString("yyyy-MM-dd"));
+      command.Parameters.AddWithValue("@to", today.Date.ToString("yyyy-MM-dd"));
+
+      using var reader = command.ExecuteReader();
+      while (reader.Read() && result.Count < limit)
+      {
+        string name = reader.GetString(0);
+        if (Helpers.LiveTracker.IsWorkProject(name))
+        {
+          result.Add(name);
+        }
+      }
+      return result;
+    }
+
     public static List<SummaryObject> GetProjectDays(string directoryPath, string projectName)
     {
       var days = new List<SummaryObject>();

@@ -406,6 +406,27 @@ namespace ArbeitszeitBericht
             PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
+        // Live tracker at the screen edge (Views/EdgeTrackerWindow, owned by MainWindow). Off by default:
+        // it is an always-on-top window over every other app. MainWindow listens to EdgeTrackerSettingsChanged
+        // to show/hide it and to move it to another edge.
+        public static bool EdgeTrackerEnabled => ArbeitszeitBericht.Properties.Settings.Default.EnableEdgeTracker;
+
+        public static event EventHandler? EdgeTrackerSettingsChanged;
+
+        public static void SetEdgeTrackerEnabled(bool enabled)
+        {
+            ArbeitszeitBericht.Properties.Settings.Default.EnableEdgeTracker = enabled;
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            EdgeTrackerSettingsChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        public static void SetEdgeTrackerEdge(string edge)
+        {
+            ArbeitszeitBericht.Properties.Settings.Default.EdgeTrackerEdge = edge;
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            EdgeTrackerSettingsChanged?.Invoke(null, EventArgs.Empty);
+        }
+
         public static void SetGlassLevel(int level)
         {
             GlassLevel = ClampGlassLevel(level);

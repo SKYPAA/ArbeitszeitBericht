@@ -308,6 +308,13 @@ namespace ArbeitszeitBericht.Views
                 // Autostart: the registry decides (Task-Manager / Windows Settings can change it too)
                 RefreshLaunchAtStartupCheckBox();
 
+                // Live tracker at the screen edge
+                CheckBoxEdgeTracker.IsChecked = App.EdgeTrackerEnabled;
+                string trackerEdge = Properties.Settings.Default.EdgeTrackerEdge;
+                ComboBoxEdgeTrackerEdge.SelectedItem = ComboBoxEdgeTrackerEdge.Items.OfType<ComboBoxItem>()
+                    .FirstOrDefault(i => string.Equals(i.Tag as string, trackerEdge, StringComparison.OrdinalIgnoreCase))
+                    ?? ComboBoxEdgeTrackerEdge.Items[0];
+
                 // Sync Time Rounding ComboBox
                 int rounding = Properties.Settings.Default.TimeRoundingMinutes;
                 foreach (ComboBoxItem item in ComboBoxTimeRounding.Items)
@@ -528,6 +535,22 @@ namespace ArbeitszeitBericht.Views
             {
                 Properties.Settings.Default.StartupView = tag;
                 Properties.Settings.Default.Save();
+            }
+        }
+
+        private void CheckBoxEdgeTracker_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+            App.SetEdgeTrackerEnabled(CheckBoxEdgeTracker.IsChecked == true);
+        }
+
+        private void ComboBoxEdgeTrackerEdge_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI || !IsLoaded) return;
+            if (ComboBoxEdgeTrackerEdge.SelectedItem is ComboBoxItem { Tag: string edge }
+                && !string.Equals(edge, Properties.Settings.Default.EdgeTrackerEdge, StringComparison.OrdinalIgnoreCase))
+            {
+                App.SetEdgeTrackerEdge(edge);
             }
         }
 

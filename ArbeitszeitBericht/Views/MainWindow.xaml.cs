@@ -88,7 +88,7 @@ namespace ArbeitszeitBericht.Views
     }
   }
 
-  public partial class MainWindow : Window, INotifyPropertyChanged
+  public partial class MainWindow : Window, INotifyPropertyChanged, IEdgeTrackerHost
   {
     public ObservableCollection<EditorTabItem> EditorTabs { get; } = new();
     public ObservableCollection<ProjectSearchTabItem> ProjectSearchTabs { get; } = new();
@@ -193,6 +193,8 @@ namespace ArbeitszeitBericht.Views
       // tab/view is currently showing.
       App.PerformanceSettingsChanged += (s, e) => Dispatcher.Invoke(() => { AnimateSidebarWidth(IsSidebarCollapsed); ApplyDashboardTopLayout(); });
       ApplyDashboardTopLayout();
+
+      App.EdgeTrackerSettingsChanged += (s, e) => Dispatcher.Invoke(ApplyEdgeTrackerSetting);
     }
 
     #region Native window hook (work-area clamping, min size, resize suspend)
@@ -440,7 +442,75 @@ namespace ArbeitszeitBericht.Views
     {
       UpdateNavSlidingIndicatorForCurrentView(animate: false);
       UpdatePresetSlidingIndicator(animate: false);
+      ApplyEdgeTrackerSetting();
     }
+
+    #region Live tracker at the screen edge (EdgeTrackerWindow)
+
+    private EdgeTrackerWindow? _edgeTracker;
+
+    // Shows, moves or closes the tracker after the setting changed (and once at startup). The tracker
+    // has no Owner on purpose: an owned window would be minimized together with this one.
+    private void ApplyEdgeTrackerSetting()
+    {
+      if (App.EdgeTrackerEnabled)
+      {
+        if (_edgeTracker == null)
+        {
+          var tracker = new EdgeTrackerWindow(this);
+          tracker.Closed += (s, e) => { if (ReferenceEquals(_edgeTracker, s)) _edgeTracker = null; };
+          _edgeTracker = tracker;
+          tracker.ShowTracker();
+        }
+        else
+        {
+          _edgeTracker.ReloadPlacement();
+        }
+      }
+      else
+      {
+        CloseEdgeTracker();
+      }
+    }
+
+    private void CloseEdgeTracker()
+    {
+      _edgeTracker?.Close();
+      _edgeTracker = null;
+    }
+
+    string IEdgeTrackerHost.DatabasePath
+    {
+      get
+      {
+        string path = TextBoxDataPath.Text;
+        return string.IsNullOrEmpty(path) ? Properties.Settings.Default.FolderPath ?? string.Empty : path;
+      }
+    }
+
+    TextEditorControl? IEdgeTrackerHost.FindEditor(DateTime date) =>
+      EditorTabs.FirstOrDefault(t => t.Date.Date == date.Date)?.Control;
+
+    void IEdgeTrackerHost.OpenEditorFromTracker(DateTime date)
+    {
+      if (WindowState == WindowState.Minimized)
+      {
+        WindowState = WindowState.Normal;
+      }
+      Activate();
+      OpenOrSelectEditorTab(date);
+    }
+
+    void IEdgeTrackerHost.OnTrackerSavedDay(DateTime date)
+    {
+      // Like any save: a clean editor tab for that day shows the new rows, the dashboard and the
+      // project caches follow (the tracker may have created a new project).
+      ReloadOpenEditorTabs(date, date);
+      MarkProjectsCacheStale();
+      RefreshDashboardIfValid();
+    }
+
+    #endregion
 
     private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -1914,6 +1984,9 @@ namespace ArbeitszeitBericht.Views
 
     private void RefreshDashboardIfValid()
     {
+      // Every save in the app passes here: the edge tracker reads today's rows again.
+      _edgeTracker?.Invalidate();
+
       if (GridDashboard.Visibility != Visibility.Visible)
       {
         _dashboardStale = true;
@@ -2583,6 +2656,8 @@ namespace ArbeitszeitBericht.Views
       }
 
       ToastService.OnShowToast -= ToastService_OnShowToast;
+      // Otherwise the tracker would be the last open window and keep the app running.
+      CloseEdgeTracker();
       foreach (var tab in EditorTabs)
       {
         tab.Control.Detach();

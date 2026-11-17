@@ -465,5 +465,53 @@ namespace ArbeitszeitBericht.Properties {
                 this["EnableActivitySuggestions"] = value;
             }
         }
+    
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool EnableEdgeTracker {
+            get {
+                return ((bool)(this["EnableEdgeTracker"]));
+            }
+            set {
+                this["EnableEdgeTracker"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Right")]
+        public string EdgeTrackerEdge {
+            get {
+                return ((string)(this["EdgeTrackerEdge"]));
+            }
+            set {
+                this["EdgeTrackerEdge"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("0.5")]
+        public double EdgeTrackerPosition {
+            get {
+                return ((double)(this["EdgeTrackerPosition"]));
+            }
+            set {
+                this["EdgeTrackerPosition"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string EdgeTrackerMonitor {
+            get {
+                return ((string)(this["EdgeTrackerMonitor"]));
+            }
+            set {
+                this["EdgeTrackerMonitor"] = value;
+            }
+        }
     }
 }

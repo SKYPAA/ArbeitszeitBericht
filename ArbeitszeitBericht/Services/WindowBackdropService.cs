@@ -32,6 +32,7 @@ namespace ArbeitszeitBericht.Services
         private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
 
         private const int DWMWCP_ROUND = 2;
+        private const int DWMWCP_ROUNDSMALL = 3;
 
         private const int DWMSBT_NONE = 1;
         private const int DWMSBT_MAINWINDOW = 2;       // Mica
@@ -39,6 +40,14 @@ namespace ArbeitszeitBericht.Services
 
         [DllImport("dwmapi.dll", PreserveSig = true)]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+        // Small rounded corners for a window that is too small for the normal radius (the edge tracker's strip).
+        // Read by every Apply, so ApplyTheme keeps it; change it and call Apply again.
+        public static readonly DependencyProperty UseSmallCornersProperty =
+            DependencyProperty.RegisterAttached("UseSmallCorners", typeof(bool), typeof(WindowBackdropService), new PropertyMetadata(false));
+
+        public static bool GetUseSmallCorners(DependencyObject obj) => (bool)obj.GetValue(UseSmallCornersProperty);
+        public static void SetUseSmallCorners(DependencyObject obj, bool value) => obj.SetValue(UseSmallCornersProperty, value);
 
         public static bool IsBackdropSupported => Environment.OSVersion.Version.Build >= 22621;
 
@@ -114,7 +123,7 @@ namespace ArbeitszeitBericht.Services
                     int dark = App.IsDarkMode ? 1 : 0;
                     DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
 
-                    int corners = DWMWCP_ROUND;
+                    int corners = GetUseSmallCorners(window) ? DWMWCP_ROUNDSMALL : DWMWCP_ROUND;
                     DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corners, sizeof(int));
 
                     int backdrop = !glass

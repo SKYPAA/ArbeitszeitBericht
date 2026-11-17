@@ -1243,6 +1243,49 @@ namespace ArbeitszeitBericht.Views
             FocusRowProject(AppendRow(nowText, GetDefaultProjectForNewRow(last)));
         }
 
+        /// <summary>The rows as the editor holds them right now (saved or not), for the edge tracker.</summary>
+        public IReadOnlyList<(string Time, string Project)> GetRowsSnapshot() => CaptureState();
+
+        /// <summary>
+        /// The edge tracker's "switch to <paramref name="project"/> at <paramref name="time"/>" on this editor's
+        /// rows (used while the day has unsaved changes here, so the tracker never writes behind them). Same rules
+        /// as on the database (<see cref="LiveTracker.Plan"/>); the day becomes dirty, nothing is saved, and the
+        /// change is one undo step. Focus is not touched: the user is working in another window.
+        /// </summary>
+        public TrackerEdit ApplyTrackerEntry(TimeSpan time, string project)
+        {
+            CommitAllPendingEdits();
+            CommitUndoPoint();
+
+            var edit = LiveTracker.Plan(CaptureState(), time, project);
+            string timeText = LiveTracker.Format(edit.Time);
+            var last = TimelineItems.Count > 0 ? TimelineItems[^1] : null;
+
+            switch (edit.Kind)
+            {
+                case TrackerEditKind.Appended:
+                    AppendRow(timeText, project.Trim());
+                    break;
+                case TrackerEditKind.FilledLast when last != null:
+                    last.Time = timeText;
+                    last.Project = project.Trim();
+                    break;
+                case TrackerEditKind.ChangedLastProject when last != null:
+                    last.Project = project.Trim();
+                    break;
+                case TrackerEditKind.MovedFeierabend when last != null:
+                    last.Time = timeText;
+                    break;
+            }
+
+            if (edit.Kind != TrackerEditKind.Unchanged)
+            {
+                MarkAsDirty();
+                CommitUndoPoint();
+            }
+            return edit;
+        }
+
         // The time boxes round what the user TYPED when they lose focus. Without a check they would
         // also round an untouched value just by tabbing through it - a "Jetzt" value of 08:07 (rounding
         // "Nicht runden") would become 08:05 with an editor rounding of 5 minutes. So the text is
