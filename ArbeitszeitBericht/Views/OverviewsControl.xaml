@@ -1,6 +1,7 @@
 <UserControl x:Class="ArbeitszeitBericht.Views.OverviewsControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
@@ -34,7 +35,7 @@
             <ColumnDefinition>
                 <ColumnDefinition.Style>
                     <Style TargetType="ColumnDefinition">
-                        <Setter Property="Width" Value="*"/>
+                        <Setter Property="Width" Value="Auto"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsDailySummaryVisible, ElementName=root}" Value="False">
                                 <Setter Property="Width" Value="0"/>
@@ -59,7 +60,10 @@
         </Grid.ColumnDefinitions>
 
         <!-- Daily Summaries -->
-        <TextBlock Grid.Row="0" Grid.Column="0" Text="Tageszusammenfassung" FontSize="15" FontWeight="SemiBold" Margin="6,0,0,5" Foreground="{DynamicResource TextBrush}"/>
+        <!-- In a Canvas so the title does not count towards the width of the auto-sized column. -->
+        <Canvas Grid.Row="0" Grid.Column="0" Height="26" Visibility="{Binding IsDailySummaryVisible, ElementName=root, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="Tageszusammenfassung" FontSize="15" FontWeight="SemiBold" Canvas.Left="6" Foreground="{DynamicResource TextBrush}"/>
+        </Canvas>
         <Grid Grid.Row="1" Grid.Column="0" Style="{StaticResource ListenColumnShadowStyle}" Visibility="{Binding IsDailySummaryVisible, ElementName=root, Converter={StaticResource BoolToVis}}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
@@ -74,7 +78,7 @@
                           SelectionChanged="DataGridDaily_SelectionChanged"
                           MouseDoubleClick="DataGridDaily_MouseDoubleClick">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Tag" Binding="{Binding Name}" SortMemberPath="Date" Width="*"/>
+                    <DataGridTextColumn Header="Tag" Binding="{Binding Name}" SortMemberPath="Date" Width="Auto"/>
                     <DataGridTemplateColumn x:Name="ColumnDailyStatus" Width="Auto" Header="Status">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
@@ -84,7 +88,7 @@
                                             BorderThickness="1" CornerRadius="4" Padding="5,1" Margin="2,0"
                                             ToolTip="{Binding WarningMessage}" HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Help">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="⚠️" FontSize="11" Margin="0,0,3,0" VerticalAlignment="Center"/>
+                                        <local:Icon Kind="Warning" Width="11" Height="11" Margin="0,0,4,0" VerticalAlignment="Center" Fill="{DynamicResource WarningBrush}"/>
                                         <TextBlock Text="ArbZG" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Border>
@@ -138,7 +142,7 @@
                           MouseDoubleClick="DataGridProject_MouseDoubleClick">
                 <DataGrid.ContextMenu>
                     <ContextMenu>
-                        <MenuItem Header="✏️ Im Projekt-Editor öffnen" Click="MenuItemOpenInProjectEditor_Click"/>
+                        <MenuItem Header="Im Projekt-Editor öffnen" Click="MenuItemOpenInProjectEditor_Click"><MenuItem.Icon><local:Icon Kind="Edit"/></MenuItem.Icon></MenuItem>
                     </ContextMenu>
                 </DataGrid.ContextMenu>
                 <DataGrid.Columns>
@@ -149,8 +153,8 @@
                                 <TextBlock VerticalAlignment="Center">
                                     <TextBlock.ContextMenu>
                                         <ContextMenu>
-                                            <MenuItem Header="📋 TFS ID kopieren" Click="MenuItemCopyTfsId_Click"/>
-                                            <MenuItem Header="🌐 Im Browser öffnen" Click="MenuItemOpenTfsId_Click"/>
+                                            <MenuItem Header="TFS ID kopieren" Click="MenuItemCopyTfsId_Click"><MenuItem.Icon><local:Icon Kind="Copy"/></MenuItem.Icon></MenuItem>
+                                            <MenuItem Header="Im Browser öffnen" Click="MenuItemOpenTfsId_Click"><MenuItem.Icon><local:Icon Kind="Globe"/></MenuItem.Icon></MenuItem>
                                         </ContextMenu>
                                     </TextBlock.ContextMenu>
                                         <Hyperlink Click="TfsIdLink_Click" Style="{StaticResource TfsLinkStyle}" ToolTip="Klicken zum Kopieren&#x0a;Strg + Klick zum Öffnen im Browser">

@@ -286,15 +286,18 @@
                 <Button x:Name="ButtonNow" DockPanel.Dock="Left" Content="Jetzt" Style="{StaticResource AddEntryButtonStyle}" Padding="12,6" Click="NowButton_Click" Margin="0,0,10,0"
                         ToolTip="Aktuelle Uhrzeit eintragen (Strg+J)" Visibility="Collapsed"/>
                 <!-- Undo / redo of this day's rows (Strg+Z / Strg+Y); enabled only while there is a step. -->
-                <Button x:Name="ButtonUndo" DockPanel.Dock="Left" Content="↶" Style="{StaticResource AddEntryButtonStyle}" Padding="10,6" Margin="0,0,4,0" IsEnabled="False"
-                        ToolTip="Rückgängig (Strg+Z)" Click="UndoButton_Click"/>
-                <Button x:Name="ButtonRedo" DockPanel.Dock="Left" Content="↷" Style="{StaticResource AddEntryButtonStyle}" Padding="10,6" Margin="0,0,10,0" IsEnabled="False"
-                        ToolTip="Wiederholen (Strg+Y)" Click="RedoButton_Click"/>
+                <Button x:Name="ButtonUndo" DockPanel.Dock="Left" Style="{StaticResource AddEntryButtonStyle}" Padding="10,6" Margin="0,0,4,0" IsEnabled="False"
+                        ToolTip="Rückgängig (Strg+Z)" Click="UndoButton_Click"><local:Icon Kind="Undo" Width="14" Height="14"/></Button>
+                <Button x:Name="ButtonRedo" DockPanel.Dock="Left" Style="{StaticResource AddEntryButtonStyle}" Padding="10,6" Margin="0,0,10,0" IsEnabled="False"
+                        ToolTip="Wiederholen (Strg+Y)" Click="RedoButton_Click"><local:Icon Kind="Redo" Width="14" Height="14"/></Button>
                 <!-- Public holiday of the configured region (Soll-Zeiten > Gesetzliche Feiertage); collapsed otherwise. -->
                 <Border x:Name="BorderHolidayChip" DockPanel.Dock="Left" Visibility="Collapsed" VerticalAlignment="Center"
                         Padding="10,4" CornerRadius="6" BorderThickness="1"
                         Background="{DynamicResource GlassSurfaceSubtleBrush}" BorderBrush="{DynamicResource AbsenceFeiertagBrush}">
-                    <TextBlock x:Name="TextHolidayChip" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <local:Icon Kind="Flag" Width="13" Height="13" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource TextBrush}"/>
+                        <TextBlock x:Name="TextHolidayChip" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </Border>
             </DockPanel>
         </Border>
@@ -320,7 +323,7 @@
                 </Style>
             </Border.Style>
             <DockPanel LastChildFill="True">
-                <TextBlock Text="⚠️" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <local:Icon Kind="Warning" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{DynamicResource WarningBrush}"/>
                 <TextBlock x:Name="TextArbZgWarningMessage" Text="" FontSize="11" FontWeight="SemiBold"
                            Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
             </DockPanel>
@@ -333,7 +336,7 @@
                 Background="{DynamicResource GlassSurfaceSubtleBrush}" BorderBrush="{DynamicResource GlassRimBrush}"
                 Visibility="Collapsed">
             <DockPanel LastChildFill="True">
-                <Button DockPanel.Dock="Right" Content="✕" ToolTip="Für diesen Tag ausblenden" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" Margin="6,0,0,0" Click="ActivitySuggestionDismiss_Click"/>
+                <Button DockPanel.Dock="Right" ToolTip="Für diesen Tag ausblenden" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" Margin="6,0,0,0" Click="ActivitySuggestionDismiss_Click"><local:Icon Kind="Close" Width="11" Height="11"/></Button>
                 <Button DockPanel.Dock="Right" x:Name="ButtonApplySuggestion" Content="Übernehmen" Style="{StaticResource SecondaryButtonStyle}" Padding="10,4" Margin="10,0,0,0" Click="ActivitySuggestionApply_Click"/>
                 <TextBlock x:Name="TextActivitySuggestion" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
             </DockPanel>
@@ -652,15 +655,15 @@
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
                                 </Border>
 
-                                <Button Content="🞢" Width="22" Height="22" Padding="0" Margin="0,0,4,0"
+                                <Button Width="22" Height="22" Padding="0" Margin="0,0,4,0"
                                             Style="{StaticResource InsertEntryButtonStyle}"
                                             Click="InsertEntryButton_Click"
-                                            ToolTip="Eintrag danach einfügen"/>
+                                            ToolTip="Eintrag danach einfügen"><local:Icon Kind="Add" Width="12" Height="12"/></Button>
 
-                                <Button Content="✕" Width="22" Height="22" Padding="0"
+                                <Button Width="22" Height="22" Padding="0"
                                             Style="{StaticResource DeleteEntryButtonStyle}"
                                             Click="DeleteEntryButton_Click"
-                                            ToolTip="Eintrag löschen"/>
+                                            ToolTip="Eintrag löschen"><local:Icon Kind="Delete" Width="12" Height="12"/></Button>
                             </StackPanel>
                         </Grid>
                     </DataTemplate>
@@ -682,8 +685,8 @@
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         MaxWidth="440" IsHitTestVisible="False">
                 <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,10" HorizontalAlignment="Center">
-                    <Path Data="M22,3H14V5H18.59L13.76,9.83L15.17,11.24L20,6.41V11H22V3M11.24,15.17L9.83,13.76L5,18.59V14H3V22H11V20H6.41L11.24,15.17Z"
-                          Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <local:Icon Kind="Resize"
+                          Fill="{DynamicResource SecondaryTextBrush}" Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <TextBlock Text="Wird während der Größenänderung ausgeblendet" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
                 <TextBlock Text="Die Zeiteinträge erscheinen wieder, sobald das Fenster losgelassen wird." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" LineHeight="15"/>

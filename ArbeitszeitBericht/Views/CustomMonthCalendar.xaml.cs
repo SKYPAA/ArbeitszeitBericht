@@ -1,3 +1,4 @@
+using ArbeitszeitBericht.Helpers;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -219,6 +220,7 @@ namespace ArbeitszeitBericht.Views
                     // Check DayDetails for absence badge or work heatmap fill
                     Brush? statusFill = null;
                     string badgeText = string.Empty;
+                    IconKind? badgeIcon = null;
                     string? holidayName = null;
                     HolidayNames?.TryGetValue(cellDate, out holidayName);
 
@@ -227,17 +229,17 @@ namespace ArbeitszeitBericht.Views
                         if (details.IsAbsence)
                         {
                             string lower = details.PrimaryAbsence.Trim().ToLowerInvariant();
-                            badgeText = lower switch
+                            badgeIcon = lower switch
                             {
-                                "urlaub" => "🌴",
-                                "berufsschule" or "schule" => "🏫",
-                                "krankheit" or "krank" => "🏥",
-                                "freizeitausgleich" or "zeitausgleich" => "🏖️",
-                                "feiertag" => "🎉",
-                                _ => string.Empty
+                                "urlaub" => IconKind.AbsenceVacation,
+                                "berufsschule" or "schule" => IconKind.AbsenceSchool,
+                                "krankheit" or "krank" => IconKind.AbsenceSick,
+                                "freizeitausgleich" or "zeitausgleich" => IconKind.AbsenceTimeOff,
+                                "feiertag" => IconKind.AbsenceHoliday,
+                                _ => null
                             };
 
-                            if (!string.IsNullOrEmpty(badgeText))
+                            if (badgeIcon != null)
                             {
                                 string resourceKey = lower switch
                                 {
@@ -268,7 +270,7 @@ namespace ArbeitszeitBericht.Views
                     if (holidayName != null && statusFill == null && TryFindResource("AbsenceFeiertagBrush") is Brush holidayBrush)
                     {
                         statusFill = holidayBrush;
-                        badgeText = "🎉";
+                        badgeIcon = IconKind.AbsenceHoliday;
                     }
 
                     Border? fillOverlay = null;
@@ -300,7 +302,21 @@ namespace ArbeitszeitBericht.Views
                     DockPanel.SetDock(textDay, Dock.Left);
                     topHeader.Children.Add(textDay);
 
-                    if (!string.IsNullOrEmpty(badgeText))
+                    if (badgeIcon != null)
+                    {
+                        var iconBadge = new Icon
+                        {
+                            Kind = badgeIcon,
+                            Width = 13,
+                            Height = 13,
+                            HorizontalAlignment = HorizontalAlignment.Right,
+                            VerticalAlignment = VerticalAlignment.Center
+                        };
+                        iconBadge.SetResourceReference(Icon.FillProperty, "TextBrush");
+                        DockPanel.SetDock(iconBadge, Dock.Right);
+                        topHeader.Children.Add(iconBadge);
+                    }
+                    else if (!string.IsNullOrEmpty(badgeText))
                     {
                         TextBlock textBadge = new TextBlock
                         {
@@ -383,7 +399,8 @@ namespace ArbeitszeitBericht.Views
                     var dayContextMenu = new ContextMenu();
                     var menuOpenEditor = new MenuItem
                     {
-                        Header = "✏️ Im Editor öffnen",
+                        Header = "Im Editor öffnen",
+                        Icon = new Icon { Kind = IconKind.Edit },
                         Tag = cellDate
                     };
                     menuOpenEditor.Click += (s, e) =>
@@ -398,7 +415,8 @@ namespace ArbeitszeitBericht.Views
 
                     var menuRemoveAbsence = new MenuItem
                     {
-                        Header = "🗑️ Abwesenheit entfernen",
+                        Header = "Abwesenheit entfernen",
+                        Icon = new Icon { Kind = IconKind.Delete },
                         Tag = cellDate
                     };
                     menuRemoveAbsence.Click += (s, e) =>

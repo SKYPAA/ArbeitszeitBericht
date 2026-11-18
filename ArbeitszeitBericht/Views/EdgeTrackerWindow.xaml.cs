@@ -748,7 +748,8 @@ namespace ArbeitszeitBericht.Views
                 SubtitleText.Text = noDatabase ? "Bitte in den Einstellungen eine Datenbank wählen." : string.Empty;
                 StateDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "SecondaryTextBrush");
                 NumbersPanel.Visibility = Visibility.Collapsed;
-                HintText.Visibility = Visibility.Collapsed;
+                HintRow.Visibility = Visibility.Collapsed;
+                SubtitleIcon.Visibility = Visibility.Collapsed;
                 NoteText.Visibility = Visibility.Collapsed;
                 ActionsPanel.Visibility = Visibility.Collapsed;
                 ClosePicker(layout: false);
@@ -763,11 +764,13 @@ namespace ArbeitszeitBericht.Views
             string since = status.CurrentSince is TimeSpan s ? LiveTracker.Format(s) : string.Empty;
             string elapsed = LiveTracker.FormatDuration(status.CurrentElapsed);
 
+            SubtitleIcon.Visibility = Visibility.Collapsed;
             switch (status.State)
             {
                 case TrackerState.NotStarted:
                     TitleText.Text = "Noch nicht gestartet";
-                    SubtitleText.Text = holiday != null ? $"🎉 Feiertag: {holiday}"
+                    SubtitleIcon.Visibility = holiday != null ? Visibility.Visible : Visibility.Collapsed;
+                    SubtitleText.Text = holiday != null ? $"Feiertag: {holiday}"
                         : status.Target > TimeSpan.Zero ? $"Soll heute {LiveTracker.FormatDuration(status.Target)} Std."
                         : "Heute kein Soll";
                     break;
@@ -843,9 +846,11 @@ namespace ArbeitszeitBericht.Views
             BalanceText.Text = string.Join(" · ", parts);
             BalanceText.Visibility = parts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-            HintText.Text = status.BreakHint != null ? $"⚠ {status.BreakHint}" : string.Empty;
-            HintText.SetResourceReference(TextBlock.ForegroundProperty, status.BreakHintSevere ? "ErrorBrush" : "WarningBrush");
-            HintText.Visibility = status.BreakHint != null ? Visibility.Visible : Visibility.Collapsed;
+            HintText.Text = status.BreakHint ?? string.Empty;
+            string hintBrush = status.BreakHintSevere ? "ErrorBrush" : "WarningBrush";
+            HintText.SetResourceReference(TextBlock.ForegroundProperty, hintBrush);
+            HintIcon.SetResourceReference(Views.Icon.FillProperty, hintBrush);
+            HintRow.Visibility = status.BreakHint != null ? Visibility.Visible : Visibility.Collapsed;
 
             NoteText.Text = "Ungespeicherte Änderungen im Editor – Einträge landen dort und werden nicht gespeichert.";
             NoteText.Visibility = editor?.IsDirty == true ? Visibility.Visible : Visibility.Collapsed;
@@ -859,14 +864,15 @@ namespace ArbeitszeitBericht.Views
             string? resume = status.State == TrackerState.OnBreak ? LiveTracker.LastWorkProject(_rows) : null;
             ButtonResume.Visibility = resume != null ? Visibility.Visible : Visibility.Collapsed;
             ButtonResume.Tag = resume;
-            ResumeText.Text = resume != null ? $"▶ {resume}" : string.Empty;
+            ResumeText.Text = resume ?? string.Empty;
             ButtonResume.ToolTip = resume != null ? $"Weiter mit '{resume}'" : null;
 
-            ButtonProject.Content = status.State switch
+            ProjectIcon.Kind = status.State is TrackerState.NotStarted or TrackerState.Finished ? IconKind.Play : IconKind.SwitchProject;
+            ProjectText.Text = status.State switch
             {
-                TrackerState.NotStarted => "▶ Arbeitsbeginn",
-                TrackerState.Finished => "▶ Weiterarbeiten",
-                _ => "⇄ Projekt"
+                TrackerState.NotStarted => "Arbeitsbeginn",
+                TrackerState.Finished => "Weiterarbeiten",
+                _ => "Projekt"
             };
             ButtonPause.Visibility = status.State == TrackerState.Working ? Visibility.Visible : Visibility.Collapsed;
             ButtonEnd.Visibility = status.State is TrackerState.Working or TrackerState.OnBreak ? Visibility.Visible : Visibility.Collapsed;

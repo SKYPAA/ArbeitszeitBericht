@@ -1,3 +1,4 @@
+using ArbeitszeitBericht.Helpers;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -189,13 +190,11 @@ namespace ArbeitszeitBericht.Views
 
         private void ConfigureTypeAppearance(ToastType type)
         {
-            var geometryConverter = new GeometryConverter();
-
-            switch (type)
+                        switch (type)
             {
                 case ToastType.Success:
                     // Checkmark
-                    PathIcon.Data = (Geometry)geometryConverter.ConvertFromString("M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z")!;
+                    PathIcon.Kind = IconKind.Check;
                     IconBadgeBorder.Background = new SolidColorBrush(Color.FromArgb(38, 16, 185, 129));
                     PathIcon.Fill = (Brush)FindResource("SuccessBrush");
                     ToastCardBorder.BorderBrush = (Brush)FindResource("SuccessBrush");
@@ -203,7 +202,7 @@ namespace ArbeitszeitBericht.Views
 
                 case ToastType.Warning:
                     // Alert triangle
-                    PathIcon.Data = (Geometry)geometryConverter.ConvertFromString("M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16")!;
+                    PathIcon.Kind = IconKind.Warning;
                     IconBadgeBorder.Background = new SolidColorBrush(Color.FromArgb(38, 245, 158, 11));
                     PathIcon.Fill = (Brush)FindResource("WarningBrush");
                     ToastCardBorder.BorderBrush = (Brush)FindResource("WarningBrush");
@@ -211,7 +210,7 @@ namespace ArbeitszeitBericht.Views
 
                 case ToastType.Error:
                     // Cross circle
-                    PathIcon.Data = (Geometry)geometryConverter.ConvertFromString("M12,2C6.47,2 2,6.47 2,12C2,17.53 6.47,22 12,22C17.53,22 22,17.53 22,12C22,6.47 17.53,2 12,2M13,17H11V15H13V17M13,13H11V7H13V13Z")!;
+                    PathIcon.Kind = IconKind.Error;
                     IconBadgeBorder.Background = new SolidColorBrush(Color.FromArgb(38, 220, 38, 38));
                     PathIcon.Fill = (Brush)FindResource("ErrorBrush");
                     ToastCardBorder.BorderBrush = (Brush)FindResource("ErrorBrush");
@@ -220,7 +219,7 @@ namespace ArbeitszeitBericht.Views
                 case ToastType.Info:
                 default:
                     // Information circle
-                    PathIcon.Data = (Geometry)geometryConverter.ConvertFromString("M11,9H13V7H11M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z")!;
+                    PathIcon.Kind = IconKind.Info;
                     IconBadgeBorder.Background = new SolidColorBrush(Color.FromArgb(38, 59, 130, 246));
                     PathIcon.Fill = (Brush)FindResource("PrimaryBrush");
                     ToastCardBorder.BorderBrush = (Brush)FindResource("PrimaryBrush");

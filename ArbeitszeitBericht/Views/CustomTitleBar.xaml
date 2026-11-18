@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
              mc:Ignorable="d" 
              d:DesignHeight="32" d:DesignWidth="800">
     <UserControl.Resources>
@@ -41,16 +42,16 @@
 
                 <Button Style="{StaticResource MinButtonStyle}" Click="ButtonMinimize_Click" Focusable="False" IsTabStop="False"
                         Visibility="{Binding ShowMinimizeButton, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisConverter}}">
-                    <TextBlock Text="—" Margin="0,0,0,2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    <local:Icon Kind="Minimize" Width="16" Height="16"/>
                 </Button>
 
                 <Button Style="{StaticResource MaxButtonStyle}" Click="ButtonMaximize_Click" Focusable="False" IsTabStop="False"
                         Visibility="{Binding ShowMaximizeButton, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisConverter}}">
-                    <TextBlock Text="☐" FontSize="14" Margin="0,0,0,2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    <local:Icon Kind="Maximize" Width="14" Height="14"/>
                 </Button>
 
                 <Button Style="{StaticResource CloseButtonStyle}" Click="ButtonClose_Click" Focusable="False" IsTabStop="False">
-                    <TextBlock Text="✕" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    <local:Icon Kind="Close" Width="16" Height="16"/>
                 </Button>
             </StackPanel>
         </Grid>

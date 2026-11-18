@@ -126,16 +126,34 @@ namespace ArbeitszeitBericht.Views
             }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
+        /// <summary>Switches to the "Daten & Verknüpfungen" tab (database selection), e.g. from the "no database" banner.</summary>
+        public void ShowDatabaseTab()
+        {
+            if (RadioTabDb != null) RadioTabDb.IsChecked = true;
+        }
+
         private RadioButton? GetCheckedTabRadio()
         {
-            if (RadioTabDb?.IsChecked == true) return RadioTabDb;
-            if (RadioTabAppearance?.IsChecked == true) return RadioTabAppearance;
-            if (RadioTabRules?.IsChecked == true) return RadioTabRules;
-            if (RadioTabGeneral?.IsChecked == true) return RadioTabGeneral;
-            if (RadioTabInfo?.IsChecked == true) return RadioTabInfo;
-            if (RadioTabPerformance?.IsChecked == true) return RadioTabPerformance;
-            return RadioTabDb;
+            foreach (var radio in TabRadios)
+            {
+                if (radio?.IsChecked == true) return radio;
+            }
+            return RadioTabGeneral;
         }
+
+        /// <summary>
+        /// The tab buttons in the order of the pages in <c>TabControlSettings</c>
+        /// (index i of this array selects page i).
+        /// </summary>
+        private RadioButton[] TabRadios => new[]
+        {
+            RadioTabGeneral,     // Allgemein
+            RadioTabTracking,    // Zeiterfassung
+            RadioTabAppearance,  // Darstellung
+            RadioTabPerformance, // Leistung
+            RadioTabDb,          // Daten & Verknüpfungen
+            RadioTabInfo,        // Info & Diagnose
+        };
 
         private void PanelSettingsTabs_SizeChanged(object sender, SizeChangedEventArgs e)
         {
@@ -152,12 +170,8 @@ namespace ArbeitszeitBericht.Views
 
             if (TabControlSettings != null)
             {
-                if (radio == RadioTabDb) TabControlSettings.SelectedIndex = 0;
-                else if (radio == RadioTabAppearance) TabControlSettings.SelectedIndex = 1;
-                else if (radio == RadioTabRules) TabControlSettings.SelectedIndex = 2;
-                else if (radio == RadioTabGeneral) TabControlSettings.SelectedIndex = 3;
-                else if (radio == RadioTabInfo) TabControlSettings.SelectedIndex = 4;
-                else if (radio == RadioTabPerformance) TabControlSettings.SelectedIndex = 5;
+                int index = Array.IndexOf(TabRadios, radio);
+                if (index >= 0) TabControlSettings.SelectedIndex = index;
             }
 
             // One ScrollViewer carries every page: a new page starts at the top.
@@ -660,7 +674,7 @@ namespace ArbeitszeitBericht.Views
             string glassLevelText = "Live-Weichzeichnung hinter Leisten und Benachrichtigungen, auf der Stufe \"Voll\" zusätzlich Lichtbrechung an den Auswahl-Markierungen.";
             if (!glassSelected)
             {
-                glassLevelText += " Nur mit dem Material Liquid Glass wirksam (Einstellungen > Erscheinungsbild).";
+                glassLevelText += " Nur mit dem Material Liquid Glass wirksam (Einstellungen > Darstellung).";
             }
             else if (!Effects.LiquidGlassEffect.IsSupported)
             {
@@ -1356,7 +1370,7 @@ namespace ArbeitszeitBericht.Views
 
             var btnGradient = new Button
             {
-                Content = "⤳ Weicher Verlauf",
+                Content = IconLabel.Create(IconKind.Smooth, "Weicher Verlauf", 12),
                 Padding = new Thickness(8, 3, 8, 3),
                 FontSize = 11,
                 Cursor = Cursors.Hand,
@@ -1364,7 +1378,7 @@ namespace ArbeitszeitBericht.Views
             };
             var btnThreshold = new Button
             {
-                Content = "⏸ Feste Schwelle (Stufe)",
+                Content = IconLabel.Create(IconKind.Step, "Feste Schwelle (Stufe)", 12),
                 Padding = new Thickness(8, 3, 8, 3),
                 FontSize = 11,
                 Cursor = Cursors.Hand
@@ -1463,8 +1477,7 @@ namespace ArbeitszeitBericht.Views
 
             var btnDelete = new Button
             {
-                Content = "🗑",
-                FontSize = 13,
+                Content = new Icon { Kind = IconKind.Delete, Width = 14, Height = 14 },
                 Padding = new Thickness(8, 4, 8, 4),
                 VerticalAlignment = VerticalAlignment.Center,
                 Cursor = Cursors.Hand,

@@ -58,7 +58,7 @@
 
             <!-- Status Icon Badge -->
             <Border x:Name="IconBadgeBorder" Grid.Column="0" Width="26" Height="26" CornerRadius="13" Margin="0,0,10,0" VerticalAlignment="Center" HorizontalAlignment="Center">
-                <Path x:Name="PathIcon" Stretch="Uniform" Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <local:Icon x:Name="PathIcon" Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
 
             <!-- Message Text -->
@@ -92,8 +92,8 @@
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="b" Background="Transparent" CornerRadius="4">
-                            <TextBlock Text="✕" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <local:Icon Kind="Close" Width="11" Height="11" Fill="{DynamicResource SecondaryTextBrush}"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">

@@ -310,7 +310,7 @@
                                                 HorizontalAlignment="Left" VerticalAlignment="Center"
                                                 Margin="2"
                                                 Style="{StaticResource CalendarNavButtonStyle}">
-                                            <Path Data="M 7,3 L 3,7 L 7,11" Stroke="{DynamicResource TextBrush}" StrokeThickness="2.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <views:Icon Kind="ChevronLeft" Width="16" Height="16" Fill="{DynamicResource TextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Button>
 
                                         <Button x:Name="PART_HeaderButton"
@@ -324,7 +324,7 @@
                                                 HorizontalAlignment="Right" VerticalAlignment="Center"
                                                 Margin="2"
                                                 Style="{StaticResource CalendarNavButtonStyle}">
-                                            <Path Data="M 3,3 L 7,7 L 3,11" Stroke="{DynamicResource TextBrush}" StrokeThickness="2.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <views:Icon Kind="ChevronRight" Width="16" Height="16" Fill="{DynamicResource TextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Button>
 
                                         <!-- Month View Grid -->
@@ -1339,11 +1339,7 @@
                                             BorderThickness="0"
                                             Cursor="Hand"
                                             VerticalAlignment="Center">
-                                        <Path Data="M2,19 h16 V6 H2 v13 z M5,3 h2 v2 H5 V3 z M13,3 h2 v2 h-2 V3 z M2,8 h16 V6 H2 v2 z" 
-                                              Fill="{DynamicResource SecondaryTextBrush}" 
-                                              Stretch="Uniform" 
-                                              Width="12" 
-                                              Height="12"/>
+                                        <views:Icon Kind="Calendar" Fill="{DynamicResource SecondaryTextBrush}" Width="14" Height="14"/>
                                     </Button>
 
                                     <Popup x:Name="PART_Popup"
@@ -1457,7 +1453,6 @@
             </Style>
 
             <Style x:Key="MinButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
-                <Setter Property="Content" Value="—"/>
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter Property="Background" Value="{DynamicResource CaptionHoverBackgroundBrush}"/>
@@ -1466,9 +1461,6 @@
             </Style>
 
             <Style x:Key="MaxButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
-                <Setter Property="Content" Value="☐"/>
-                <Setter Property="FontSize" Value="14"/>
-                <Setter Property="Padding" Value="0,0,0,2"/>
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter Property="Background" Value="{DynamicResource CaptionHoverBackgroundBrush}"/>
@@ -1477,7 +1469,6 @@
             </Style>
 
             <Style x:Key="CloseButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
-                <Setter Property="Content" Value="✕"/>
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter Property="Background" Value="{DynamicResource CaptionCloseHoverBackgroundBrush}"/>
@@ -1486,7 +1477,7 @@
                 </Style.Triggers>
             </Style>
 
-            <!-- Small, transparent, icon-only button (a single glyph like ✕, ➕, ✏️) for use
+            <!-- Small, transparent, icon-only button (a single <views:Icon>, e.g. Close, Add, Edit) for use
                  anywhere in ordinary content - a search box's clear button, a closable tab,
                  a row's inline action, etc. Distinct from CaptionButtonStyle above, which is
                  specifically for the window's own title bar (WindowChrome hit-testing, fully

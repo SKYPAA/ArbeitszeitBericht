@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using ArbeitszeitBericht.Helpers;
 
 namespace ArbeitszeitBericht.Views
 {
@@ -16,8 +17,11 @@ namespace ArbeitszeitBericht.Views
         public static readonly DependencyProperty SubtitleProperty =
             DependencyProperty.Register(nameof(Subtitle), typeof(string), typeof(StatCard), new PropertyMetadata(string.Empty));
 
-        public static readonly DependencyProperty IconDataProperty =
-            DependencyProperty.Register(nameof(IconData), typeof(Geometry), typeof(StatCard), new PropertyMetadata(null));
+        public static readonly DependencyProperty IconProperty =
+            DependencyProperty.Register(nameof(Icon), typeof(IconKind?), typeof(StatCard), new PropertyMetadata(null));
+
+        public static readonly DependencyProperty SubtitleIconProperty =
+            DependencyProperty.Register(nameof(SubtitleIcon), typeof(IconKind?), typeof(StatCard), new PropertyMetadata(null));
 
         public static readonly DependencyProperty AccentBrushProperty =
             DependencyProperty.Register(nameof(AccentBrush), typeof(Brush), typeof(StatCard), new PropertyMetadata(Brushes.Transparent));
@@ -55,10 +59,16 @@ namespace ArbeitszeitBericht.Views
             set => SetValue(SubtitleProperty, value);
         }
 
-        public Geometry IconData
+        public IconKind? Icon
         {
-            get => (Geometry)GetValue(IconDataProperty);
-            set => SetValue(IconDataProperty, value);
+            get => (IconKind?)GetValue(IconProperty);
+            set => SetValue(IconProperty, value);
+        }
+
+        public IconKind? SubtitleIcon
+        {
+            get => (IconKind?)GetValue(SubtitleIconProperty);
+            set => SetValue(SubtitleIconProperty, value);
         }
 
         public Brush AccentBrush

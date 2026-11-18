@@ -366,8 +366,8 @@
                                         <TextBox Text="{Binding YearText, Mode=TwoWay}" Width="70" Padding="6,4" VerticalAlignment="Center"/>
                                         <TextBlock Text="Tage" VerticalAlignment="Center" Margin="12,0,6,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                         <TextBox Text="{Binding DaysText, Mode=TwoWay}" Width="70" Padding="6,4" VerticalAlignment="Center"/>
-                                        <Button Content="✕" Margin="10,0,0,0" Padding="8,3" ToolTip="Entfernen" Style="{StaticResource SecondaryButtonStyle}"
-                                                Tag="{Binding}" Click="ButtonRemoveVacationOverride_Click"/>
+                                        <Button Margin="10,0,0,0" Padding="8,3" ToolTip="Entfernen" Style="{StaticResource SecondaryButtonStyle}"
+                                                Tag="{Binding}" Click="ButtonRemoveVacationOverride_Click"><local:Icon Kind="Delete" Width="12" Height="12"/></Button>
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

@@ -53,8 +53,8 @@
                                     <ControlTemplate TargetType="RadioButton">
                                         <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
-                                                <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource AbsenceUrlaubBrush}" Margin="0,0,0,3"
-                                                      Data="M17,18A1,1 0 0,1 16,17A1,1 0 0,1 17,16A1,1 0 0,1 18,17A1,1 0 0,1 17,18M17,14A3,3 0 0,0 14,17A3,3 0 0,0 17,20A3,3 0 0,0 20,17A3,3 0 0,0 17,14M13.5,6.5L12,5L10.5,6.5L9,5L7.5,6.5L6,5V19H12V17.5L13.5,19H19V11.5L17.5,10L19,8.5L17.5,7L19,5.5L17.5,4L16,5.5L14.5,4L13.5,6.5Z"/>
+                                                <local:Icon Width="20" Height="20" Fill="{DynamicResource AbsenceUrlaubBrush}" Margin="0,0,0,3"
+                                                      Kind="AbsenceVacation"/>
                                                 <TextBlock Text="Urlaub" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                             </StackPanel>
                                         </Border>
@@ -68,8 +68,8 @@
                                     <ControlTemplate TargetType="RadioButton">
                                         <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
-                                                <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource AbsenceSchuleBrush}" Margin="0,0,0,3"
-                                                      Data="M12,3L1,9L12,15L21,10.09V17H23V9M5,13.18V17.18L12,21L19,17.18V13.18L12,17L5,13.18Z"/>
+                                                <local:Icon Width="20" Height="20" Fill="{DynamicResource AbsenceSchuleBrush}" Margin="0,0,0,3"
+                                                      Kind="AbsenceSchool"/>
                                                 <TextBlock Text="Berufsschule" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                             </StackPanel>
                                         </Border>
@@ -83,8 +83,8 @@
                                     <ControlTemplate TargetType="RadioButton">
                                         <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
-                                                <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource AbsenceKrankheitBrush}" Margin="0,0,0,3"
-                                                      Data="M19,10.5H13.5V5H10.5V10.5H5V13.5H10.5V19H13.5V13.5H19V10.5Z"/>
+                                                <local:Icon Width="20" Height="20" Fill="{DynamicResource AbsenceKrankheitBrush}" Margin="0,0,0,3"
+                                                      Kind="AbsenceSick"/>
                                                 <TextBlock Text="Krankheit" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                             </StackPanel>
                                         </Border>
@@ -98,8 +98,8 @@
                                     <ControlTemplate TargetType="RadioButton">
                                         <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
-                                                <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource AbsenceFreizeitBrush}" Margin="0,0,0,3"
-                                                      Data="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/>
+                                                <local:Icon Width="20" Height="20" Fill="{DynamicResource AbsenceFreizeitBrush}" Margin="0,0,0,3"
+                                                      Kind="AbsenceTimeOff"/>
                                                 <TextBlock Text="Freizeitausgleich" FontWeight="SemiBold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                             </StackPanel>
                                         </Border>
@@ -113,8 +113,8 @@
                                     <ControlTemplate TargetType="RadioButton">
                                         <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
-                                                <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource AbsenceFeiertagBrush}" Margin="0,0,0,3"
-                                                      Data="M14.4,6L14,4H5V21H7V14H12.6L13,16H20V6H14.4Z"/>
+                                                <local:Icon Width="20" Height="20" Fill="{DynamicResource AbsenceFeiertagBrush}" Margin="0,0,0,3"
+                                                      Kind="AbsenceHoliday"/>
                                                 <TextBlock Text="Feiertag" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                             </StackPanel>
                                         </Border>
@@ -128,8 +128,8 @@
                                     <ControlTemplate TargetType="RadioButton">
                                         <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
-                                                <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource PrimaryBrush}" Margin="0,0,0,3"
-                                                      Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"/>
+                                                <local:Icon Width="20" Height="20" Fill="{DynamicResource PrimaryBrush}" Margin="0,0,0,3"
+                                                      Kind="AbsenceOther"/>
                                                 <TextBlock Text="Sonstiges" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
                                             </StackPanel>
                                         </Border>
@@ -143,8 +143,8 @@
                                     <ControlTemplate TargetType="RadioButton">
                                         <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="border" Background="Transparent" CornerRadius="8" Padding="10,8">
                                             <StackPanel HorizontalAlignment="Center">
-                                                <Path Width="20" Height="20" Stretch="Uniform" Fill="{DynamicResource ErrorBrush}" Margin="0,0,0,3"
-                                                      Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"/>
+                                                <local:Icon Width="20" Height="20" Fill="{DynamicResource ErrorBrush}" Margin="0,0,0,3"
+                                                      Kind="Delete"/>
                                                 <TextBlock Text="Entfernen" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" Foreground="{DynamicResource ErrorBrush}"/>
                                             </StackPanel>
                                         </Border>

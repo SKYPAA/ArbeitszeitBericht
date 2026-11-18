@@ -1,0 +1,55 @@
+using System.Windows;
+using System.Windows.Controls;
+using ArbeitszeitBericht.Views;
+
+namespace ArbeitszeitBericht.Tests;
+
+/// <summary>
+/// Loads the views' XAML (no window is shown) so a typo in a template, a missing resource or an unknown
+/// attribute fails here instead of when the user opens the view. The app resources come from a real
+/// <see cref="App"/> instance (Light theme). Only views whose constructors do no database or window work.
+/// </summary>
+public class XamlLoadSmokeTests
+{
+    private static void Sta(Action action)
+    {
+        Exception? error = null;
+        var thread = new Thread(() => { try { action(); } catch (Exception ex) { error = ex; } });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (error != null) throw error;
+    }
+
+    private static void EnsureApp()
+    {
+        if (Application.Current != null) return;
+        var app = new App();
+        app.InitializeComponent();
+    }
+
+    private static void LoadsAndLaysOut(Func<FrameworkElement> create)
+    {
+        Sta(() =>
+        {
+            EnsureApp();
+            var element = create();
+            element.Measure(new Size(900, 700));
+            element.Arrange(new Rect(0, 0, 900, 700));
+            element.UpdateLayout();
+        });
+    }
+
+    [Fact] public void StatCard() => LoadsAndLaysOut(() => new StatCard { Icon = Helpers.IconKind.Clock, Title = "t" });
+    [Fact] public void CustomTitleBar() => LoadsAndLaysOut(() => new CustomTitleBar());
+    [Fact] public void ToastNotification() => LoadsAndLaysOut(() => new ToastNotificationControl());
+    [Fact] public void Overviews() => LoadsAndLaysOut(() => new OverviewsControl());
+    [Fact] public void Settings() => LoadsAndLaysOut(() => new SettingsView());
+    [Fact] public void Absence() => LoadsAndLaysOut(() => new AbsenceView());
+    [Fact] public void Analytics() => LoadsAndLaysOut(() => new AnalyticsControl());
+    [Fact] public void MonthCalendar() => LoadsAndLaysOut(() => new CustomMonthCalendar());
+    [Fact] public void TextEditor() => LoadsAndLaysOut(() => new TextEditorControl());
+    [Fact] public void ProjectManagement() => LoadsAndLaysOut(() => new ProjectManagementView());
+    [Fact] public void MainWindowShell() => Sta(() => { EnsureApp(); _ = new MainWindow(); });
+    [Fact] public void TargetHours() => LoadsAndLaysOut(() => new TargetHoursView());
+}

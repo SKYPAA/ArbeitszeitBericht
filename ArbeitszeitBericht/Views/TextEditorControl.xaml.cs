@@ -679,7 +679,7 @@ namespace ArbeitszeitBericht.Views
                 Log.Warning($"Feiertag konnte nicht ermittelt werden: {ex.Message}");
             }
 
-            TextHolidayChip.Text = name == null ? string.Empty : $"🎉 Feiertag: {name}";
+            TextHolidayChip.Text = name == null ? string.Empty : $"Feiertag: {name}";
             BorderHolidayChip.Visibility = name == null ? Visibility.Collapsed : Visibility.Visible;
         }
 

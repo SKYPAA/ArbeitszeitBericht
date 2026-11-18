@@ -58,8 +58,8 @@
                             </Style>
                         </TextBox.Style>
                     </TextBox>
-                    <Button Grid.Column="2" x:Name="ButtonClearSearch" Content="✕" Click="ButtonClearSearch_Click"
-                                Width="22" Height="22" Padding="0" Margin="8,0,0, 0" FontSize="10"
+                    <Button Grid.Column="2" x:Name="ButtonClearSearch" Click="ButtonClearSearch_Click"
+                                Width="22" Height="22" Padding="0" Margin="8,0,0, 0"
                                 HorizontalAlignment="Right" VerticalAlignment="Center"
                                 ToolTip="Suche löschen">
                         <Button.Style>
@@ -72,7 +72,7 @@
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
-                    </Button>
+                    <local:Icon Kind="Close" Width="10" Height="10"/></Button>
                     <!-- Archived projects are hidden by default (they only disappear from the editor's autocomplete otherwise) -->
                     <CheckBox Grid.Column="3" x:Name="CheckBoxShowArchived" Content="Archivierte anzeigen" Margin="14,0,0,0" VerticalAlignment="Center" FontSize="12"
                               ToolTip="Archivierte Projekte stehen im Editor nicht mehr zur Auswahl, bleiben aber überall sonst sichtbar."
@@ -238,8 +238,8 @@
                                     <TextBlock VerticalAlignment="Center">
                                         <TextBlock.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="📋 TFS ID kopieren" Click="MenuItemCopyTfsId_Click"/>
-                                                <MenuItem Header="🌐 Im Browser öffnen" Click="MenuItemOpenTfsId_Click"/>
+                                                <MenuItem Header="TFS ID kopieren" Click="MenuItemCopyTfsId_Click"><MenuItem.Icon><local:Icon Kind="Copy"/></MenuItem.Icon></MenuItem>
+                                                <MenuItem Header="Im Browser öffnen" Click="MenuItemOpenTfsId_Click"><MenuItem.Icon><local:Icon Kind="Globe"/></MenuItem.Icon></MenuItem>
                                             </ContextMenu>
                                         </TextBlock.ContextMenu>
                                             <Hyperlink Click="TfsIdLink_Click" Style="{StaticResource TfsLinkStyle}" ToolTip="Klicken zum Kopieren&#x0a;Strg + Klick zum Öffnen im Browser">
@@ -300,12 +300,12 @@
                             ToolTip="Archivierte Projekte stehen im Editor nicht mehr zur Auswahl, bleiben aber überall sonst sichtbar."/>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- Plus icon: visible while adding a new project -->
-                        <Path x:Name="IconAddProject" Data="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"
-                              Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="13" Height="13" Margin="0,0,7,0" VerticalAlignment="Center"
+                        <local:Icon x:Name="IconAddProject" Kind="Add"
+                              Fill="{DynamicResource SecondaryTextBrush}" Width="13" Height="13" Margin="0,0,7,0" VerticalAlignment="Center"
                               Visibility="Visible"/>
                         <!-- Pen icon: visible while editing an existing project -->
-                        <Path x:Name="IconEditProject" Data="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.88,8.88M3,17.25V21H6.75L17.81,9.93L14.07,6.19L3,17.25Z"
-                              Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="13" Height="13" Margin="0,0,7,0" VerticalAlignment="Center"
+                        <local:Icon x:Name="IconEditProject" Kind="Edit"
+                              Fill="{DynamicResource SecondaryTextBrush}" Width="13" Height="13" Margin="0,0,7,0" VerticalAlignment="Center"
                               Visibility="Collapsed"/>
                         <TextBlock x:Name="TextBlockProjectFormHeader" Text="Projekt hinzufügen" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
                     </StackPanel>

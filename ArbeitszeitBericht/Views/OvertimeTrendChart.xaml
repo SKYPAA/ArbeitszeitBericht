@@ -7,17 +7,13 @@
              d:DesignHeight="260" d:DesignWidth="650"
              Visibility="Collapsed"
              Foreground="{DynamicResource TextBrush}">
-    <!-- EXPERIMENTAL "Überstunden-Verlauf" card (the user wants to try it and decide afterwards). Nothing else
+    <!-- "Überstunden-Verlauf" card (was experimental). Nothing else
          depends on it and it has no setting: remove this control, the OvertimeChart element in
          AnalyticsControl.xaml, its SetData call in AnalyticsControl.RenderDataNow and (optionally)
          Helpers/OvertimeTrend + DatabaseService.GetOvertimeBalanceBefore to take it out again. -->
     <Border Style="{StaticResource CardBorderShadowStyle}">
         <StackPanel Margin="10">
             <DockPanel>
-                <Border DockPanel.Dock="Right" Padding="7,1" CornerRadius="4" BorderThickness="1" VerticalAlignment="Center"
-                        Background="{DynamicResource GlassSurfaceSubtleBrush}" BorderBrush="{DynamicResource BorderBrush}">
-                    <TextBlock Text="Experimentell" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                </Border>
                 <TextBlock Text="Überstunden-Verlauf" FontSize="14" FontWeight="SemiBold"/>
             </DockPanel>
             <TextBlock Text="Überstundenkonto: Startwert plus alle Tagessalden bis zum jeweiligen Tag. Der Wert am Ende kann vom Kartenwert „Überstunden“ abweichen, der nur den gewählten Zeitraum zählt."

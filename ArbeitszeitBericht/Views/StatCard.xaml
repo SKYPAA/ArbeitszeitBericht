@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
+             xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
              mc:Ignorable="d" 
              x:Name="self"
              MouseLeftButtonDown="UserControl_MouseLeftButtonDown"
@@ -47,12 +48,24 @@
             <StackPanel Grid.Column="1" Margin="12,10,12,10" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                     <!-- Icon -->
-                    <Path Data="{Binding IconData, ElementName=self}" 
-                          Fill="{DynamicResource SecondaryTextBrush}" Stretch="Uniform" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <local:Icon Kind="{Binding Icon, ElementName=self}" Fill="{DynamicResource SecondaryTextBrush}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
                     <TextBlock Text="{Binding Title, ElementName=self}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
                 <TextBlock Text="{Binding Value, ElementName=self}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
-                <TextBlock Text="{Binding Subtitle, ElementName=self}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0"/>
+                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                    <local:Icon Kind="{Binding SubtitleIcon, ElementName=self}" Width="11" Height="11" Margin="0,0,4,0" VerticalAlignment="Center" Fill="{DynamicResource WarningBrush}">
+                        <local:Icon.Style>
+                            <Style TargetType="local:Icon">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SubtitleIcon, ElementName=self}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </local:Icon.Style>
+                    </local:Icon>
+                    <TextBlock Text="{Binding Subtitle, ElementName=self}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                </StackPanel>
             </StackPanel>
 
             <!-- Edit Mode Badge -->
@@ -73,20 +86,32 @@
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
-                <TextBlock TextAlignment="Center" VerticalAlignment="Center" FontSize="11" FontWeight="Bold">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
-                            <Setter Property="Text" Value="✓"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsCardSelected, ElementName=self}" Value="False">
-                                    <Setter Property="Text" Value="✕"/>
-                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                <Grid>
+                    <!-- selected: check; unselected: cross -->
+                    <local:Icon Kind="Check" Width="12" Height="12" Fill="{DynamicResource PrimaryForegroundBrush}">
+                        <local:Icon.Style>
+                            <Style TargetType="local:Icon">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCardSelected, ElementName=self}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </local:Icon.Style>
+                    </local:Icon>
+                    <local:Icon Kind="Close" Width="12" Height="12" Fill="{DynamicResource SecondaryTextBrush}">
+                        <local:Icon.Style>
+                            <Style TargetType="local:Icon">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCardSelected, ElementName=self}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </local:Icon.Style>
+                    </local:Icon>
+                </Grid>
             </Border>
         </Grid>
     </Border>
