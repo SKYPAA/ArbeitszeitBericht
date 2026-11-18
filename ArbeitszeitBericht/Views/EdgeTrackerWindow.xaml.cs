@@ -29,13 +29,6 @@ namespace ArbeitszeitBericht.Views
         void OnTrackerSavedDay(DateTime date);
     }
 
-    public enum TrackerEdge
-    {
-        Right,
-        Left,
-        Top
-    }
-
     /// <summary>
     /// The live tracker at the screen edge: a thin always-on-top strip that shows how much of today's target is
     /// done (heatmap color) and opens into a card on hover - current project, time since, today vs. target,
@@ -49,8 +42,11 @@ namespace ArbeitszeitBericht.Views
         private const double StripThickness = 6;
         private const double StripLength = 120;
         private const double CardWidth = 300;
+        private const double TargetMarkerThickness = 2;
         private const double CardHorizontalPadding = 28; // CardView.Padding left + right
         private const int DragThresholdPx = 4;
+        // Near a corner the strip keeps its edge until another edge is this much nearer (DIP).
+        private const double CornerHysteresis = 24;
         private const int MaxPickerItems = 8;
 
         private readonly IEdgeTrackerHost _host;
@@ -58,6 +54,8 @@ namespace ArbeitszeitBericht.Views
         private readonly DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
         private readonly DispatcherTimer _collapseTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
         private readonly DispatcherTimer _statusTimer = new() { Interval = TimeSpan.FromSeconds(12) };
+        // Runs only while the mouse button is held on the strip or the card header.
+        private readonly DispatcherTimer _dragTimer = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(15) };
 
         private IntPtr _hwnd;
         private bool _expanded;
@@ -74,6 +72,7 @@ namespace ArbeitszeitBericht.Views
         // Dragging the strip along the edge.
         private bool _mouseDown;
         private bool _dragging;
+        private bool _dragFromStrip;
         private NativeMethods.POINT _downPoint;
 
         // Data. Database reads run in the background; _dbRows are today's stored rows (an open editor tab for
@@ -106,17 +105,18 @@ namespace ArbeitszeitBericht.Views
             InitializeComponent();
             ReadPlacementSettings();
 
-            // The strip is too small for the normal DWM corner radius.
-            WindowBackdropService.SetUseSmallCorners(this, true);
+            // The strip is too thin for DWM's rounded corners and border (see WindowBackdropService.IsFlatStrip).
+            WindowBackdropService.SetIsFlatStrip(this, true);
 
             _minuteTimer.Tick += (s, e) => { ScheduleMinuteTimer(); Refresh(); CheckFullscreen(); };
             _hoverTimer.Tick += (s, e) => { _hoverTimer.Stop(); if (!_mouseDown) Expand(); };
             _collapseTimer.Tick += (s, e) =>
             {
                 _collapseTimer.Stop();
-                if (!_keyboardMode && !IsCursorOverWindow()) Collapse();
+                if (!_keyboardMode && !_mouseDown && !IsCursorOverWindow()) Collapse();
             };
             _statusTimer.Tick += (s, e) => { _statusTimer.Stop(); HideStatus(); };
+            _dragTimer.Tick += DragTimer_Tick;
 
             SourceInitialized += OnSourceInitialized;
             DpiChanged += (s, e) => Dispatcher.BeginInvoke(ApplyLayout, DispatcherPriority.Background);
@@ -184,6 +184,11 @@ namespace ArbeitszeitBericht.Views
             _hoverTimer.Stop();
             _collapseTimer.Stop();
             _statusTimer.Stop();
+            if (_dragTimer.IsEnabled)
+            {
+                _dragTimer.Stop();
+                Mouse.OverrideCursor = null;
+            }
             if (_winEventHook != IntPtr.Zero)
             {
                 NativeMethods.UnhookWinEvent(_winEventHook);
@@ -244,6 +249,11 @@ namespace ArbeitszeitBericht.Views
 
         private double GetMonitorScale(IntPtr monitor)
         {
+            // Already on that monitor: the DPI WPF lays the content out with, so window and content always match.
+            if (_hwnd != IntPtr.Zero && NativeMethods.MonitorFromWindow(_hwnd, NativeMethods.MONITOR_DEFAULTTONEAREST) == monitor)
+            {
+                return VisualTreeHelper.GetDpi(this).DpiScaleX;
+            }
             try
             {
                 if (NativeMethods.GetDpiForMonitor(monitor, 0, out uint dpiX, out _) == 0 && dpiX > 0)
@@ -269,7 +279,7 @@ namespace ArbeitszeitBericht.Views
             var work = info.rcWork;
             double scale = GetMonitorScale(monitor);
 
-            bool vertical = _edge != TrackerEdge.Top;
+            bool vertical = EdgeSnap.IsVertical(_edge);
             double widthDip, heightDip;
             if (_expanded)
             {
@@ -288,6 +298,7 @@ namespace ArbeitszeitBericht.Views
             int w = Math.Min(workWidth, Math.Max(1, (int)Math.Round(widthDip * scale)));
             int h = Math.Min(workHeight, Math.Max(1, (int)Math.Round(heightDip * scale)));
 
+            // Strip and card hug the edge; along it they are centered on the stored position and kept on screen.
             int x, y;
             if (vertical)
             {
@@ -297,7 +308,7 @@ namespace ArbeitszeitBericht.Views
             }
             else
             {
-                y = work.Top;
+                y = _edge == TrackerEdge.Bottom ? work.Bottom - h : work.Top;
                 int center = work.Left + (int)Math.Round(_position * workWidth);
                 x = Math.Clamp(center - w / 2, work.Left, work.Right - w);
             }
@@ -404,12 +415,12 @@ namespace ArbeitszeitBericht.Views
 
         private void Expand()
         {
-            if (_expanded || _hiddenForFullscreen) return;
+            if (_expanded || _hiddenForFullscreen || _mouseDown) return;
             _expanded = true;
             _hoverTimer.Stop();
             StripView.Visibility = Visibility.Collapsed;
             CardView.Visibility = Visibility.Visible;
-            WindowBackdropService.SetUseSmallCorners(this, false);
+            WindowBackdropService.SetIsFlatStrip(this, false);
             WindowBackdropService.Apply(this);
             Refresh(); // renders the card and lays the window out
             ApplyLayout();
@@ -426,7 +437,7 @@ namespace ArbeitszeitBericht.Views
             HideStatus(layout: false);
             CardView.Visibility = Visibility.Collapsed;
             StripView.Visibility = Visibility.Visible;
-            WindowBackdropService.SetUseSmallCorners(this, true);
+            WindowBackdropService.SetIsFlatStrip(this, true);
             WindowBackdropService.Apply(this);
             RenderStrip();
             ApplyLayout();
@@ -448,69 +459,105 @@ namespace ArbeitszeitBericht.Views
             SetNoActivate(true);
         }
 
+        // Dragging: started by pressing on the strip or on the card's header. It follows the real cursor and mouse
+        // button (polled while the button is down) instead of WPF mouse events: the strip is only 6 px wide and
+        // this window never becomes active, so the drag must not depend on the cursor staying over it or on the
+        // mouse capture. Capture is still taken, so the move cursor shows over other windows too.
         private void Strip_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            _hoverTimer.Stop();
-            if (!NativeMethods.GetCursorPos(out _downPoint)) return;
-            _mouseDown = true;
-            _dragging = false;
-            StripView.CaptureMouse();
+            BeginPointerDrag(fromStrip: true);
             e.Handled = true;
         }
 
-        private void Strip_MouseMove(object sender, MouseEventArgs e)
+        private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            if (!_mouseDown || !NativeMethods.GetCursorPos(out var p)) return;
+            BeginPointerDrag(fromStrip: false);
+            e.Handled = true;
+        }
+
+        private void BeginPointerDrag(bool fromStrip)
+        {
+            if (_mouseDown || !NativeMethods.GetCursorPos(out _downPoint)) return;
+            _hoverTimer.Stop();
+            _collapseTimer.Stop();
+            _mouseDown = true;
+            _dragging = false;
+            _dragFromStrip = fromStrip;
+            CaptureMouse();
+            _dragTimer.Start();
+        }
+
+        private void DragTimer_Tick(object? sender, EventArgs e)
+        {
+            if (!IsPrimaryButtonDown())
+            {
+                EndPointerDrag();
+                return;
+            }
+            if (!NativeMethods.GetCursorPos(out var p)) return;
 
             if (!_dragging)
             {
                 if (Math.Abs(p.X - _downPoint.X) < DragThresholdPx && Math.Abs(p.Y - _downPoint.Y) < DragThresholdPx) return;
                 _dragging = true;
+                Mouse.OverrideCursor = Cursors.SizeAll;
+                Collapse(); // dragged from the card: it turns into the strip that snaps to the edges
             }
 
-            // The strip follows the cursor along its edge - onto another monitor, too.
+            DragTo(p);
+        }
+
+        private void EndPointerDrag()
+        {
+            _dragTimer.Stop();
+            bool wasDragging = _dragging;
+            _mouseDown = false;
+            _dragging = false;
+            Mouse.OverrideCursor = null;
+            if (IsMouseCaptured) ReleaseMouseCapture();
+
+            if (wasDragging) SavePlacement();
+            else if (_dragFromStrip) Expand(); // a click on the strip opens the card
+        }
+
+        private static bool IsPrimaryButtonDown()
+        {
+            // The primary button is the right one when the buttons are swapped (left-handed setting).
+            int vk = NativeMethods.GetSystemMetrics(NativeMethods.SM_SWAPBUTTON) != 0 ? NativeMethods.VK_RBUTTON : NativeMethods.VK_LBUTTON;
+            return (NativeMethods.GetAsyncKeyState(vk) & 0x8000) != 0;
+        }
+
+        /// <summary>
+        /// Snaps the strip to the edge nearest to <paramref name="p"/> on the monitor under it; it turns vertical on
+        /// the left/right edge and horizontal on the top/bottom edge.
+        /// </summary>
+        private void DragTo(NativeMethods.POINT p)
+        {
             IntPtr monitor = NativeMethods.MonitorFromPoint(p, NativeMethods.MONITOR_DEFAULTTONEAREST);
             var info = NativeMethods.MONITORINFOEX.Create();
             if (!NativeMethods.GetMonitorInfo(monitor, ref info)) return;
-            var work = info.rcWork;
+            var work = new PixelBounds(info.rcWork.Left, info.rcWork.Top, info.rcWork.Right, info.rcWork.Bottom);
+            bool sameMonitor = string.Equals(info.szDevice, _monitorName, StringComparison.OrdinalIgnoreCase);
+            int hysteresis = (int)Math.Round(CornerHysteresis * GetMonitorScale(monitor));
+
+            var (edge, position) = EdgeSnap.Snap(work, p.X, p.Y, sameMonitor ? _edge : null, hysteresis);
+            bool edgeChanged = edge != _edge;
+            bool changed = edgeChanged || !sameMonitor || Math.Abs(position - _position) > 0.0001;
             _monitorName = info.szDevice;
-            _position = _edge == TrackerEdge.Top
-                ? Math.Clamp((p.X - work.Left) / (double)Math.Max(1, work.Right - work.Left), 0.0, 1.0)
-                : Math.Clamp((p.Y - work.Top) / (double)Math.Max(1, work.Bottom - work.Top), 0.0, 1.0);
-            ApplyLayout();
+            _edge = edge;
+            _position = position;
+            if (edgeChanged) RenderStrip();
+            if (changed) ApplyLayout();
         }
 
-        private void Strip_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        // Saved once at the drop (Settings.Save rewrites user.config - not on every mouse move).
+        private void SavePlacement()
         {
-            bool wasDragging = _dragging;
-            EndStripMouse();
-            e.Handled = true;
-
-            if (wasDragging)
-            {
-                // Saved once at the drop (Settings.Save rewrites user.config - not on every mouse move).
-                var settings = Properties.Settings.Default;
-                settings.EdgeTrackerPosition = _position;
-                settings.EdgeTrackerMonitor = _monitorName;
-                settings.Save();
-            }
-            else
-            {
-                Expand();
-            }
-        }
-
-        private void Strip_LostMouseCapture(object sender, MouseEventArgs e)
-        {
-            _mouseDown = false;
-            _dragging = false;
-        }
-
-        private void EndStripMouse()
-        {
-            _mouseDown = false;
-            _dragging = false;
-            if (StripView.IsMouseCaptured) StripView.ReleaseMouseCapture();
+            var settings = Properties.Settings.Default;
+            settings.EdgeTrackerEdge = _edge.ToString();
+            settings.EdgeTrackerPosition = _position;
+            settings.EdgeTrackerMonitor = _monitorName;
+            settings.Save();
         }
 
         #endregion
@@ -623,7 +670,7 @@ namespace ArbeitszeitBericht.Views
 
         private void RenderStrip()
         {
-            bool vertical = _edge != TrackerEdge.Top;
+            bool vertical = EdgeSnap.IsVertical(_edge);
             var status = _status;
             bool started = status != null && status.State != TrackerState.NotStarted;
 
@@ -648,6 +695,34 @@ namespace ArbeitszeitBericht.Views
 
             StripFill.Background = started ? HeatBrush(status!) : null;
             StripFill.Opacity = status?.State is TrackerState.OnBreak or TrackerState.Finished ? 0.55 : 1.0;
+
+            // Over the target the strip is full and stands for the whole day; a 2 DIP notch across it marks where
+            // the target was reached (measured from the start of the fill: the bottom, or the left end).
+            if (status?.TargetMarker is double marker)
+            {
+                double offset = Math.Clamp(marker * StripLength - TargetMarkerThickness / 2, 0, StripLength - TargetMarkerThickness);
+                StripTargetMarker.Visibility = Visibility.Visible;
+                if (vertical)
+                {
+                    StripTargetMarker.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    StripTargetMarker.VerticalAlignment = VerticalAlignment.Bottom;
+                    StripTargetMarker.Width = double.NaN;
+                    StripTargetMarker.Height = TargetMarkerThickness;
+                    StripTargetMarker.Margin = new Thickness(0, 0, 0, offset);
+                }
+                else
+                {
+                    StripTargetMarker.HorizontalAlignment = HorizontalAlignment.Left;
+                    StripTargetMarker.VerticalAlignment = VerticalAlignment.Stretch;
+                    StripTargetMarker.Width = TargetMarkerThickness;
+                    StripTargetMarker.Height = double.NaN;
+                    StripTargetMarker.Margin = new Thickness(offset, 0, 0, 0);
+                }
+            }
+            else
+            {
+                StripTargetMarker.Visibility = Visibility.Collapsed;
+            }
 
             // An ArbZG hint tints the empty part of the strip.
             string trackKey = status?.BreakHint == null ? "BorderBrush" : (status.BreakHintSevere ? "ErrorBrush" : "WarningBrush");
@@ -722,8 +797,22 @@ namespace ArbeitszeitBericht.Views
                 _ => "SecondaryTextBrush"
             });
 
-            ProgressFill.Width = status.Progress * (CardWidth - CardHorizontalPadding);
+            double barWidth = CardWidth - CardHorizontalPadding;
+            ProgressFill.Width = status.Progress * barWidth;
             ProgressFill.Background = status.Credited > TimeSpan.Zero ? HeatBrush(status) : null;
+
+            if (status.TargetMarker is double marker)
+            {
+                ProgressTargetMarker.Visibility = Visibility.Visible;
+                ProgressTargetMarker.Margin = new Thickness(Math.Clamp(marker * barWidth - 1, 0, barWidth - 2), 0, 0, 0);
+                ProgressTargetMarker.ToolTip = status.TargetReachedAt is TimeSpan reached
+                    ? $"Soll-Zeit erreicht um {LiveTracker.Format(reached)}"
+                    : "Soll-Zeit erreicht";
+            }
+            else
+            {
+                ProgressTargetMarker.Visibility = Visibility.Collapsed;
+            }
 
             HoursText.Text = status.Target > TimeSpan.Zero
                 ? $"{LiveTracker.FormatDuration(status.Credited)} / {LiveTracker.FormatDuration(status.Target)} Std."
@@ -732,7 +821,9 @@ namespace ArbeitszeitBericht.Views
             EtaText.Text = status.EstimatedEnd is TimeSpan end
                 ? $"Feierabend ≈ {LiveTracker.Format(end)}"
                 : status.Target > TimeSpan.Zero && status.Remaining == TimeSpan.Zero
-                    ? $"Soll erreicht ({LiveTracker.FormatDuration(status.Delta, signed: true)})"
+                    ? (status.TargetReachedAt is TimeSpan reachedAt
+                        ? $"Soll erreicht um {LiveTracker.Format(reachedAt)} ({LiveTracker.FormatDuration(status.Delta, signed: true)})"
+                        : $"Soll erreicht ({LiveTracker.FormatDuration(status.Delta, signed: true)})")
                     : string.Empty;
             EtaText.ToolTip = status.EstimatedEnd != null && status.MissingBreak > TimeSpan.Zero
                 ? $"Inklusive {status.MissingBreak.TotalMinutes:0} Min. noch fehlender Pause (ArbZG §4)"
@@ -1064,6 +1155,9 @@ namespace ArbeitszeitBericht.Views
             public const int WM_GETMINMAXINFO = 0x0024;
             public const int WM_SYSCOMMAND = 0x0112;
             public const int SC_CLOSE = 0xF060;
+            public const int SM_SWAPBUTTON = 23;
+            public const int VK_LBUTTON = 0x01;
+            public const int VK_RBUTTON = 0x02;
             public const uint SWP_NOACTIVATE = 0x0010;
             public static readonly IntPtr HWND_TOPMOST = new(-1);
             public const uint MONITOR_DEFAULTTONEAREST = 2;
@@ -1152,6 +1246,12 @@ namespace ArbeitszeitBericht.Views
 
             [DllImport("user32.dll")]
             public static extern bool IsZoomed(IntPtr hWnd);
+
+            [DllImport("user32.dll")]
+            public static extern short GetAsyncKeyState(int vKey);
+
+            [DllImport("user32.dll")]
+            public static extern int GetSystemMetrics(int index);
 
             [DllImport("user32.dll")]
             public static extern IntPtr GetDesktopWindow();

@@ -408,7 +408,7 @@ namespace ArbeitszeitBericht
 
         // Live tracker at the screen edge (Views/EdgeTrackerWindow, owned by MainWindow). Off by default:
         // it is an always-on-top window over every other app. MainWindow listens to EdgeTrackerSettingsChanged
-        // to show/hide it and to move it to another edge.
+        // to show/hide it (the edge is chosen by dragging the strip).
         public static bool EdgeTrackerEnabled => ArbeitszeitBericht.Properties.Settings.Default.EnableEdgeTracker;
 
         public static event EventHandler? EdgeTrackerSettingsChanged;
@@ -416,13 +416,6 @@ namespace ArbeitszeitBericht
         public static void SetEdgeTrackerEnabled(bool enabled)
         {
             ArbeitszeitBericht.Properties.Settings.Default.EnableEdgeTracker = enabled;
-            ArbeitszeitBericht.Properties.Settings.Default.Save();
-            EdgeTrackerSettingsChanged?.Invoke(null, EventArgs.Empty);
-        }
-
-        public static void SetEdgeTrackerEdge(string edge)
-        {
-            ArbeitszeitBericht.Properties.Settings.Default.EdgeTrackerEdge = edge;
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             EdgeTrackerSettingsChanged?.Invoke(null, EventArgs.Empty);
         }

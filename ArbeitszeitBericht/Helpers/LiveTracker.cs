@@ -32,7 +32,8 @@ namespace ArbeitszeitBericht.Helpers
         TimeSpan? EstimatedEnd,
         TimeSpan MissingBreak,
         string? BreakHint,
-        bool BreakHintSevere)
+        bool BreakHintSevere,
+        TimeSpan? TargetReachedAt = null)
     {
         /// <summary>Work plus absence credit: what counts against the target.</summary>
         public TimeSpan Credited => Work + AbsenceCredit;
@@ -44,6 +45,14 @@ namespace ArbeitszeitBericht.Helpers
         public double Progress => Target > TimeSpan.Zero
             ? Math.Clamp(Credited.TotalMinutes / Target.TotalMinutes, 0.0, 1.0)
             : (Credited > TimeSpan.Zero ? 1.0 : 0.0);
+
+        /// <summary>
+        /// Once the target is exceeded the bar is full and stands for the whole credited time; this is where on it
+        /// (0..1) the target was reached, e.g. 0.8 for 10 h of 8 h. Null while the target is not exceeded (or 0).
+        /// </summary>
+        public double? TargetMarker => Target > TimeSpan.Zero && Credited > Target
+            ? Target.TotalMinutes / Credited.TotalMinutes
+            : null;
     }
 
     /// <summary>How a tracker action changes the rows of the day.</summary>
@@ -104,21 +113,43 @@ namespace ArbeitszeitBericht.Helpers
             TimeSpan target = TimeSpan.FromHours(Math.Max(0.0, targetHours));
             TimeSpan work = TimeSpan.Zero, breaks = TimeSpan.Zero, credit = TimeSpan.Zero;
 
-            void AddSegment(string project, TimeSpan duration)
+            // The time of day at which work + credit reached the target (walking the segments in order).
+            TimeSpan counted = TimeSpan.Zero;
+            TimeSpan? reachedAt = null;
+
+            void AddSegment(TimeSpan start, string project, TimeSpan duration)
             {
                 if (duration <= TimeSpan.Zero) return;
+                bool counts = false;
                 if (IsPause(project)) breaks += duration;
                 else if (IsFeierabend(project) || string.IsNullOrEmpty(project)) { }
                 else if (DatabaseService.IsAbsenceProject(project))
                 {
-                    if (!DatabaseService.IsOvertimeReductionAbsence(project)) credit += duration;
+                    if (!DatabaseService.IsOvertimeReductionAbsence(project))
+                    {
+                        credit += duration;
+                        counts = !isHoliday;
+                    }
                 }
-                else work += duration;
+                else
+                {
+                    work += duration;
+                    counts = true;
+                }
+
+                if (counts)
+                {
+                    if (reachedAt == null && target > TimeSpan.Zero && counted + duration >= target)
+                    {
+                        reachedAt = start + (target - counted);
+                    }
+                    counted += duration;
+                }
             }
 
             for (int i = 0; i + 1 < timed.Count; i++)
             {
-                AddSegment(timed[i].Project, timed[i + 1].Time - timed[i].Time);
+                AddSegment(timed[i].Time, timed[i].Project, timed[i + 1].Time - timed[i].Time);
             }
 
             TrackerState state = TrackerState.NotStarted;
@@ -141,7 +172,7 @@ namespace ArbeitszeitBericht.Helpers
                 // The open last segment runs until now (only work and breaks run; an absence row is a booking).
                 if (state is TrackerState.Working or TrackerState.OnBreak)
                 {
-                    AddSegment(last.Project, elapsed);
+                    AddSegment(last.Time, last.Project, elapsed);
                 }
             }
 
@@ -163,7 +194,7 @@ namespace ArbeitszeitBericht.Helpers
 
             (string? hint, bool severe) = checkBreakRules ? BreakHintFor(work, breaks, state == TrackerState.Working) : (null, false);
 
-            return new TrackerStatus(state, current, since, elapsed, work, breaks, credit, target, remaining, end, missing, hint, severe);
+            return new TrackerStatus(state, current, since, elapsed, work, breaks, credit, target, remaining, end, missing, hint, severe, reachedAt);
         }
 
         /// <summary>ArbZG §4: 30 minutes after more than 6 hours of work, 45 minutes after more than 9.</summary>

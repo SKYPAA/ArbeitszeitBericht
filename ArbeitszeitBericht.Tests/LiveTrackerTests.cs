@@ -142,6 +142,51 @@ public class LiveTrackerTests
     }
 
     [Fact]
+    public void BelowOrAtTarget_HasNoMarker()
+    {
+        var below = LiveTracker.Compute(Rows(("08:00", "ProjA")), T("15:00"), 8, false, true);
+        Assert.Null(below.TargetMarker);
+        Assert.Null(below.TargetReachedAt);
+
+        var exactly = LiveTracker.Compute(Rows(("08:00", "ProjA"), ("16:00", "Feierabend")), T("17:00"), 8, false, true);
+        Assert.Null(exactly.TargetMarker);
+        Assert.Equal(T("16:00"), exactly.TargetReachedAt);
+    }
+
+    [Fact]
+    public void OverTarget_MarkerSitsWhereTheTargetWasReached()
+    {
+        // 07:00 - 12:00 work (5 h), 12:00 - 12:30 Pause, 12:30 - now (17:30) work (5 h) = 10 h of 8 h.
+        var rows = Rows(("07:00", "ProjA"), ("12:00", "Pause"), ("12:30", "ProjB"));
+        var s = LiveTracker.Compute(rows, T("17:30"), 8, false, true);
+
+        Assert.Equal(1.0, s.Progress);
+        Assert.Equal(0.8, s.TargetMarker!.Value, 3);
+        // 5 h before the break, the remaining 3 h after it: 12:30 + 3:00.
+        Assert.Equal(T("15:30"), s.TargetReachedAt);
+    }
+
+    [Fact]
+    public void TargetReachedAt_CountsAbsenceCredit_ButNotPauseOrFreizeitausgleich()
+    {
+        // 4 h Urlaub (credited) + work from 13:00: the 8 h are reached at 17:00.
+        var rows = Rows(("08:00", "Urlaub"), ("12:00", "Pause"), ("13:00", "ProjA"));
+        Assert.Equal(T("17:00"), LiveTracker.Compute(rows, T("18:00"), 8, false, true).TargetReachedAt);
+
+        var reduction = Rows(("08:00", "Freizeitausgleich"), ("12:00", "ProjA"));
+        Assert.Equal(T("20:00"), LiveTracker.Compute(reduction, T("21:00"), 8, false, true).TargetReachedAt);
+    }
+
+    [Fact]
+    public void NoTarget_NoMarker()
+    {
+        var s = LiveTracker.Compute(Rows(("10:00", "ProjA")), T("15:00"), 0, false, true);
+
+        Assert.Null(s.TargetMarker);
+        Assert.Null(s.TargetReachedAt);
+    }
+
+    [Fact]
     public void EstimatedEnd_PastMidnight_IsNotShown()
     {
         var s = LiveTracker.Compute(Rows(("22:00", "ProjA")), T("22:30"), 8, false, true);

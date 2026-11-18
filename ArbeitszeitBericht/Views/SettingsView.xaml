@@ -741,23 +741,10 @@
                         <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
                             <StackPanel>
                                 <TextBlock Text="Live-Tracker am Bildschirmrand" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
-                                <TextBlock Text="Ein schmaler Streifen am Bildschirmrand zeigt, wie viel der heutigen Soll-Zeit geschafft ist. Mit der Maus darüber öffnet sich eine Karte mit aktuellem Projekt, Feierabend-Prognose und Saldo; dort lassen sich Projektwechsel, Pause und Feierabend zur aktuellen Uhrzeit eintragen (gerundet wie „Jetzt“, sofort gespeichert, mit „Rückgängig“). Den Streifen können Sie entlang des Randes ziehen, auch auf einen anderen Bildschirm." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
+                                <TextBlock Text="Ein schmaler Streifen am Bildschirmrand zeigt, wie viel der heutigen Soll-Zeit geschafft ist. Mit der Maus darüber öffnet sich eine Karte mit aktuellem Projekt, Feierabend-Prognose und Saldo; dort lassen sich Projektwechsel, Pause und Feierabend zur aktuellen Uhrzeit eintragen (gerundet wie „Jetzt“, sofort gespeichert, mit „Rückgängig“). Zum Verschieben den Streifen oder die Kopfzeile der Karte (⠿) mit gedrückter Maustaste an einen beliebigen Bildschirmrand ziehen, auch auf einen anderen Bildschirm: Er rastet am nächsten Rand ein und richtet sich dort senkrecht (links/rechts) oder waagerecht (oben/unten) aus." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
 
                                 <CheckBox x:Name="CheckBoxEdgeTracker" Content="Live-Tracker anzeigen" FontWeight="SemiBold" FontSize="13" Click="CheckBoxEdgeTracker_Click"/>
-                                <TextBlock Text="Standardmäßig aus. Der Tracker läuft, solange die App geöffnet ist (auch minimiert), und blendet sich bei Vollbild-Anwendungen aus." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="24,4,0,12" TextWrapping="Wrap"/>
-
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" MinWidth="220"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Bildschirmrand:" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" Margin="0,0,15,0"/>
-                                    <ComboBox x:Name="ComboBoxEdgeTrackerEdge" Grid.Column="1" HorizontalAlignment="Left" MinWidth="200" MaxWidth="320" Padding="10,6" FontSize="12" SelectionChanged="ComboBoxEdgeTrackerEdge_SelectionChanged">
-                                        <ComboBoxItem Tag="Right" Content="Rechts"/>
-                                        <ComboBoxItem Tag="Left" Content="Links"/>
-                                        <ComboBoxItem Tag="Top" Content="Oben"/>
-                                    </ComboBox>
-                                </Grid>
+                                <TextBlock Text="Standardmäßig aus. Der Tracker läuft, solange die App geöffnet ist (auch minimiert), und blendet sich bei Vollbild-Anwendungen aus." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="24,4,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
 

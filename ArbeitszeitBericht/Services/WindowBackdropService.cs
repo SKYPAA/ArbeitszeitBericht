@@ -31,8 +31,13 @@ namespace ArbeitszeitBericht.Services
         private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
         private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
 
+        private const int DWMWA_BORDER_COLOR = 34;
+
+        private const int DWMWCP_DONOTROUND = 1;
         private const int DWMWCP_ROUND = 2;
-        private const int DWMWCP_ROUNDSMALL = 3;
+
+        private const int DWMWA_COLOR_DEFAULT = unchecked((int)0xFFFFFFFF);
+        private const int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
 
         private const int DWMSBT_NONE = 1;
         private const int DWMSBT_MAINWINDOW = 2;       // Mica
@@ -41,13 +46,14 @@ namespace ArbeitszeitBericht.Services
         [DllImport("dwmapi.dll", PreserveSig = true)]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
-        // Small rounded corners for a window that is too small for the normal radius (the edge tracker's strip).
+        // Square corners and no DWM border, for a window too thin for rounding (the edge tracker's 6 px strip, which
+        // sits flush on the screen edge): DWM rounds even its smallest radius into a squashed, jagged outline on it.
         // Read by every Apply, so ApplyTheme keeps it; change it and call Apply again.
-        public static readonly DependencyProperty UseSmallCornersProperty =
-            DependencyProperty.RegisterAttached("UseSmallCorners", typeof(bool), typeof(WindowBackdropService), new PropertyMetadata(false));
+        public static readonly DependencyProperty IsFlatStripProperty =
+            DependencyProperty.RegisterAttached("IsFlatStrip", typeof(bool), typeof(WindowBackdropService), new PropertyMetadata(false));
 
-        public static bool GetUseSmallCorners(DependencyObject obj) => (bool)obj.GetValue(UseSmallCornersProperty);
-        public static void SetUseSmallCorners(DependencyObject obj, bool value) => obj.SetValue(UseSmallCornersProperty, value);
+        public static bool GetIsFlatStrip(DependencyObject obj) => (bool)obj.GetValue(IsFlatStripProperty);
+        public static void SetIsFlatStrip(DependencyObject obj, bool value) => obj.SetValue(IsFlatStripProperty, value);
 
         public static bool IsBackdropSupported => Environment.OSVersion.Version.Build >= 22621;
 
@@ -123,8 +129,13 @@ namespace ArbeitszeitBericht.Services
                     int dark = App.IsDarkMode ? 1 : 0;
                     DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
 
-                    int corners = GetUseSmallCorners(window) ? DWMWCP_ROUNDSMALL : DWMWCP_ROUND;
+                    bool flat = GetIsFlatStrip(window);
+                    int corners = flat ? DWMWCP_DONOTROUND : DWMWCP_ROUND;
                     DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corners, sizeof(int));
+
+                    // Set every time (DWM keeps the value), so a window that stops being a strip gets its border back.
+                    int border = flat ? DWMWA_COLOR_NONE : DWMWA_COLOR_DEFAULT;
+                    DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
 
                     int backdrop = !glass
                         ? DWMSBT_NONE
