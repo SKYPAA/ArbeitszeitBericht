@@ -68,9 +68,6 @@ namespace ArbeitszeitBericht.Views
     // soon as it is shown. The latest pending data is drawn when the control becomes visible.
     private Action? _pendingRender;
 
-    /// <summary>New data arrived while the control was hidden and is drawn when it is shown (the expensive part of showing it).</summary>
-    public bool HasPendingRender => _pendingRender != null;
-
     private void AnalyticsControl_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
       if (e.NewValue is not true || _pendingRender == null) return;

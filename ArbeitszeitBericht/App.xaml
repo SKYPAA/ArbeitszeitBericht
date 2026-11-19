@@ -456,8 +456,8 @@
 
             <SolidColorBrush x:Key="PrimaryTintBrush" Color="{DynamicResource PrimaryColor}" Opacity="0.12"/>
             <SolidColorBrush x:Key="PrimaryTintHoverBrush" Color="{DynamicResource PrimaryColor}" Opacity="0.22"/>
-            <!-- Bitmap cache for chrome that sits over scrolling content or carries a shadow (bars in overlay
-                 mode, cards and stat cards with a shadow): see the triggers that set it. One frozen instance
+            <!-- Bitmap cache for chrome that sits over scrolling content or carries a shadow (header/footer bars
+                 in overlay mode, stat cards with a shadow): see the triggers that set it. One frozen instance
                  holds only the settings; WPF keeps the actual cache per element. -->
             <BitmapCache x:Key="ChromeBitmapCache" SnapsToDevicePixels="True"/>
             <DropShadowEffect x:Key="PrimaryShadowEffect" x:Shared="False" BlurRadius="10" ShadowDepth="1.5" Direction="270" Color="{DynamicResource PrimaryColor}" Opacity="0.45" RenderingBias="Performance"/>
@@ -648,18 +648,12 @@
                 <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
             </Style>
 
-            <!-- Cards with a shadow are bitmap-cached while the shadow is on (Schatten above Aus): scrolling
-                 then moves a bitmap instead of re-running the shadow effect over the whole card on every frame.
-                 Tied to the shadow because an Effect already renders the card's text without ClearType, so the
-                 cache changes nothing visible; with shadows off the card stays uncached and keeps ClearType. -->
             <Style x:Key="CardBorderShadowStyle" TargetType="Border" BasedOn="{StaticResource CardBorderStyle}">
                 <Setter Property="Effect" Value="{DynamicResource GroupBoxShadowEffect}"/>
-                <Setter Property="CacheMode" Value="{StaticResource ChromeBitmapCache}"/>
                 <Style.Triggers>
                     <!-- Performance mode: shadows off - see PerformanceState.cs -->
                     <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
                         <Setter Property="Effect" Value="{x:Null}"/>
-                        <Setter Property="CacheMode" Value="{x:Null}"/>
                     </DataTrigger>
                 </Style.Triggers>
             </Style>
@@ -757,8 +751,8 @@
             <!-- Dashboard: the Listen/Visuell strip is its own control (headers only, stretched over the full
                  width, shadow as the old TabControl had) and the pages sit in a headerless TabControl, so that
                  the strip can float over the scrolling Visuell page (Helpers/OverlayBars). Both are bound by
-                 SelectedIndex (MainWindow.xaml). The pages control keeps both pages alive (see
-                 DashboardPagesTabControlStyle). -->
+                 SelectedIndex (MainWindow.xaml). The ItemsPresenter of the pages control must stay in the template
+                 (it generates the TabItem containers) but is squashed to zero size - see SettingsView. -->
             <Style x:Key="DashboardStripTabControlStyle" TargetType="TabControl">
                 <Setter Property="Background" Value="Transparent"/>
                 <Setter Property="BorderThickness" Value="0"/>
@@ -801,48 +795,24 @@
                 <Setter Property="Background" Value="Transparent"/>
                 <Setter Property="BorderThickness" Value="0"/>
                 <Setter Property="Padding" Value="0"/>
-                <!-- Both pages stay alive: every TabItem presents its own page and only the selected one is
-                     visible (the items share one Grid cell). The usual SelectedContent host would unload the
-                     Listen page with all its DataGrid rows when Visuell is selected and build it again on the
-                     way back (and the same for the charts). A hidden page is Collapsed, so it costs no layout
-                     or rendering; AnalyticsControl draws new data only once it is visible again. -->
-                <Setter Property="ItemsPanel">
-                    <Setter.Value>
-                        <ItemsPanelTemplate>
-                            <Grid/>
-                        </ItemsPanelTemplate>
-                    </Setter.Value>
-                </Setter>
                 <Setter Property="ItemContainerStyle">
                     <Setter.Value>
-                        <!-- BasedOn the default TabItem style: its FontSize/FontWeight are inherited by the page. The
-                             template is only the page (no header), the text color is the normal one. -->
+                        <!-- BasedOn the default TabItem style: its FontSize/Foreground are inherited by the page. -->
                         <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
                             <Setter Property="Visibility" Value="Collapsed"/>
-                            <Setter Property="Margin" Value="0"/>
-                            <Setter Property="Padding" Value="0"/>
-                            <Setter Property="Focusable" Value="False"/>
-                            <Setter Property="IsTabStop" Value="False"/>
-                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="TabItem">
-                                        <ContentPresenter ContentSource="Content" KeyboardNavigation.DirectionalNavigation="Contained"/>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                            <Style.Triggers>
-                                <Trigger Property="IsSelected" Value="True">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </Trigger>
-                            </Style.Triggers>
                         </Style>
                     </Setter.Value>
                 </Setter>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="TabControl">
-                            <ItemsPresenter KeyboardNavigation.TabNavigation="Local"/>
+                            <Grid KeyboardNavigation.TabNavigation="Local">
+                                <Border Height="0" ClipToBounds="True" IsHitTestVisible="False" VerticalAlignment="Top">
+                                    <ItemsPresenter KeyboardNavigation.TabIndex="1" Focusable="False" KeyboardNavigation.IsTabStop="False"/>
+                                </Border>
+                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
+                                                  KeyboardNavigation.DirectionalNavigation="Contained" KeyboardNavigation.TabIndex="2"/>
+                            </Grid>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
