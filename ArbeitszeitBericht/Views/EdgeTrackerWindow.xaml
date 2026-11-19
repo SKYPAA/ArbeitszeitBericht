@@ -45,14 +45,45 @@
 
     <Border Background="{DynamicResource WindowBackgroundBrush}">
         <Grid>
-            <!-- Collapsed: a thin strip whose fill is the share of today's target (heatmap color). -->
-            <!-- Click = open the card, press and drag = move it to another edge (see BeginPointerDrag). -->
-            <Grid x:Name="StripView" Background="Transparent" Cursor="SizeAll"
-                  MouseLeftButtonDown="Strip_MouseLeftButtonDown">
-                <Border x:Name="StripTrack" Background="{DynamicResource BorderBrush}"/>
-                <Border x:Name="StripFill"/>
-                <!-- Over the target: where on the (full) bar the target was reached. Placed by RenderStrip. -->
-                <Border x:Name="StripTargetMarker" Background="{DynamicResource TextBrush}" Visibility="Collapsed"/>
+            <!-- Collapsed: one of three looks (setting EdgeTrackerStyle, see RenderStrip); only the active one is visible.
+                 Click = open the card, press and drag = move it to another edge (see BeginPointerDrag),
+                 right-click = choose the look.
+                 Its size is set in code (ApplyLayout) to the tile's own size and it is anchored top-left: WPF lays a
+                 window out at no less than the system minimum window size (136 x 39) even when the window itself is
+                 smaller, so a stretched content would be laid out too wide and be cut off at the window's edge. -->
+            <Grid x:Name="StripView" Background="Transparent" Cursor="SizeAll" HorizontalAlignment="Left" VerticalAlignment="Top"
+                  MouseLeftButtonDown="Strip_MouseLeftButtonDown"
+                  MouseRightButtonUp="Strip_MouseRightButtonUp">
+                <!-- Linie: the share of today's target in the heatmap color. -->
+                <Grid x:Name="LineView">
+                    <Border x:Name="StripTrack" Background="{DynamicResource BorderBrush}"/>
+                    <Border x:Name="StripFill"/>
+                    <!-- Over the target: where on the (full) bar the target was reached. Placed by RenderLine. -->
+                    <Border x:Name="StripTargetMarker" Background="{DynamicResource TextBrush}" Visibility="Collapsed"/>
+                </Grid>
+
+                <!-- Zeitleiste: the day's blocks in project colors, drawn into the canvas by RenderTimeline. -->
+                <Grid x:Name="TimelineView" Visibility="Collapsed">
+                    <Border x:Name="TimelineTrack" Background="{DynamicResource BorderBrush}"/>
+                    <Canvas x:Name="TimelineCanvas" ClipToBounds="True"/>
+                </Grid>
+
+                <!-- Anzeige: worked time, target and project; one line on the top/bottom edge, stacked on the sides. -->
+                <Grid x:Name="LabelView" Visibility="Collapsed" VerticalAlignment="Center">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel x:Name="LabelLine" Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Ellipse x:Name="LabelDot" Width="7" Height="7" VerticalAlignment="Center" HorizontalAlignment="Center" Fill="{DynamicResource SecondaryTextBrush}"/>
+                        <TextBlock x:Name="LabelText" FontSize="12" TextAlignment="Center" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Grid Grid.Row="1" Height="3" Margin="0,4,0,0">
+                        <Border CornerRadius="1.5" Background="{DynamicResource BorderBrush}"/>
+                        <Border x:Name="LabelBarFill" CornerRadius="1.5" HorizontalAlignment="Left" Width="0"/>
+                        <Border x:Name="LabelBarMarker" Width="2" HorizontalAlignment="Left" Background="{DynamicResource TextBrush}" Visibility="Collapsed"/>
+                    </Grid>
+                </Grid>
             </Grid>
 
             <!-- Expanded: the card. Its width is fixed (CardWidth in code), its height follows the content. -->

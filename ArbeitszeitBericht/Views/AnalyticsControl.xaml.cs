@@ -24,11 +24,7 @@ namespace ArbeitszeitBericht.Views
 
   public partial class AnalyticsControl : UserControl
   {
-    private static readonly List<string> ColorPaletteHex = new()
-    {
-      "#4F46E5", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6",
-      "#EC4899", "#06B6D4", "#14B8A6", "#F97316", "#3B82F6"
-    };
+    private static readonly IReadOnlyList<string> ColorPaletteHex = Helpers.ProjectColors.PaletteHex;
 
     // Tracks AnalyticsContent's own scroll offset (see AnalyticsContent_ScrollChanged) so
     // AnalyticsContent_IsVisibleChanged can tell "the user had scrolled to the very top" apart

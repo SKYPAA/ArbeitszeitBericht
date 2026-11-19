@@ -298,6 +298,25 @@ public class LiveTrackerTests
         Assert.Equal(expected, LiveTracker.FormatDuration(TimeSpan.FromMinutes(minutes), signed));
     }
 
+    [Theory]
+    [InlineData(20412, false, "05:40:12")]
+    [InlineData(1215, true, "+00:20:15")]
+    [InlineData(-75, true, "−00:01:15")]
+    [InlineData(90000, false, "25:00:00")]
+    public void FormatClock(int seconds, bool signed, string expected)
+    {
+        Assert.Equal(expected, LiveTracker.FormatClock(TimeSpan.FromSeconds(seconds), signed));
+    }
+
+    [Fact]
+    public void Compute_KeepsTheSecondsOfNow()
+    {
+        var s = LiveTracker.Compute(Rows(("08:00", "ProjA")), new TimeSpan(13, 40, 12), 8, false, true);
+
+        Assert.Equal("05:40:12", LiveTracker.FormatClock(s.Credited));
+        Assert.Equal("08:00", LiveTracker.FormatClockTarget(s.Target));
+    }
+
     // ---- Through the database ------------------------------------------------------------
 
     [Fact]

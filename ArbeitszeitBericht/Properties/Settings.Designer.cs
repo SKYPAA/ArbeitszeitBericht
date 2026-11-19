@@ -480,6 +480,18 @@ namespace ArbeitszeitBericht.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Line")]
+        public string EdgeTrackerStyle {
+            get {
+                return ((string)(this["EdgeTrackerStyle"]));
+            }
+            set {
+                this["EdgeTrackerStyle"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("Right")]
         public string EdgeTrackerEdge {
             get {

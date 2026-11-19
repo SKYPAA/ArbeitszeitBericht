@@ -413,6 +413,17 @@ namespace ArbeitszeitBericht
 
         public static event EventHandler? EdgeTrackerSettingsChanged;
 
+        /// <summary>How the collapsed tracker looks (Linie / Zeitleiste / Anzeige).</summary>
+        public static TrackerStyle EdgeTrackerStyle => TrackerTimeline.ParseStyle(ArbeitszeitBericht.Properties.Settings.Default.EdgeTrackerStyle);
+
+        public static void SetEdgeTrackerStyle(TrackerStyle style)
+        {
+            if (style == EdgeTrackerStyle) return;
+            ArbeitszeitBericht.Properties.Settings.Default.EdgeTrackerStyle = style.ToString();
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            EdgeTrackerSettingsChanged?.Invoke(null, EventArgs.Empty);
+        }
+
         public static void SetEdgeTrackerEnabled(bool enabled)
         {
             ArbeitszeitBericht.Properties.Settings.Default.EnableEdgeTracker = enabled;

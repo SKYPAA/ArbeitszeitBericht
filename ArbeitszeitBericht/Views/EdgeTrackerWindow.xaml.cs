@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -39,8 +40,15 @@ namespace ArbeitszeitBericht.Views
     /// </summary>
     public partial class EdgeTrackerWindow : Window
     {
-        private const double StripThickness = 6;
+        // Collapsed sizes in DIP per style ("across" = away from the edge, "along" = along the edge).
+        private const double StripThickness = 6;     // Linie
         private const double StripLength = 120;
+        private const double TimelineThickness = 8;  // Zeitleiste
+        private const double TimelineLength = 160;
+        private const double LabelWideWidth = 250;   // Anzeige on the top/bottom edge
+        private const double LabelWideHeight = 30;
+        private const double LabelTallWidth = 72;    // Anzeige on the left/right edge ("05:40:12" must fit)
+        private const double LabelTallHeight = 70;
         private const double CardWidth = 300;
         private const double TargetMarkerThickness = 2;
         private const double CardHorizontalPadding = 28; // CardView.Padding left + right
@@ -54,6 +62,9 @@ namespace ArbeitszeitBericht.Views
         private readonly DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
         private readonly DispatcherTimer _collapseTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
         private readonly DispatcherTimer _statusTimer = new() { Interval = TimeSpan.FromSeconds(12) };
+        // The "Anzeige" style shows seconds: this ticks once a second, but only while that style is shown collapsed
+        // and work is running (otherwise the number does not change) - see UpdateSecondTimer.
+        private readonly DispatcherTimer _secondTimer = new() { Interval = TimeSpan.FromSeconds(1) };
         // Runs only while the mouse button is held on the strip or the card header.
         private readonly DispatcherTimer _dragTimer = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(15) };
 
@@ -66,6 +77,8 @@ namespace ArbeitszeitBericht.Views
 
         // Placement (settings EdgeTrackerEdge / EdgeTrackerPosition = 0..1 along the edge / EdgeTrackerMonitor = device name).
         private TrackerEdge _edge;
+        private TrackerStyle _style;
+        private bool _menuOpen;
         private double _position;
         private string _monitorName = string.Empty;
 
@@ -105,10 +118,11 @@ namespace ArbeitszeitBericht.Views
             InitializeComponent();
             ReadPlacementSettings();
 
-            // The strip is too thin for DWM's rounded corners and border (see WindowBackdropService.IsFlatStrip).
-            WindowBackdropService.SetIsFlatStrip(this, true);
+            // The thin styles are too thin for DWM's rounded corners and border (see WindowBackdropService.IsFlatStrip).
+            WindowBackdropService.SetIsFlatStrip(this, IsThinStyle);
 
             _minuteTimer.Tick += (s, e) => { ScheduleMinuteTimer(); Refresh(); CheckFullscreen(); };
+            _secondTimer.Tick += (s, e) => Refresh();
             _hoverTimer.Tick += (s, e) => { _hoverTimer.Stop(); if (!_mouseDown) Expand(); };
             _collapseTimer.Tick += (s, e) =>
             {
@@ -141,8 +155,33 @@ namespace ArbeitszeitBericht.Views
         {
             ReadPlacementSettings();
             Collapse();
+            ApplyCollapsedChrome();
             RenderStrip();
             ApplyLayout();
+        }
+
+        // Linie and Zeitleiste are a few pixels thin: square corners, no DWM border. Anzeige is a small tile that
+        // gets the normal rounded corners.
+        private bool IsThinStyle => _style is TrackerStyle.Line or TrackerStyle.Timeline;
+
+        private void ApplyCollapsedChrome()
+        {
+            if (_expanded) return;
+            WindowBackdropService.SetIsFlatStrip(this, IsThinStyle);
+            WindowBackdropService.Apply(this);
+        }
+
+        /// <summary>The collapsed window size in DIP for the current style and edge.</summary>
+        private (double Width, double Height) CollapsedSize()
+        {
+            bool vertical = EdgeSnap.IsVertical(_edge);
+            (double across, double along) = _style switch
+            {
+                TrackerStyle.Timeline => (TimelineThickness, TimelineLength),
+                TrackerStyle.Label => vertical ? (LabelTallWidth, LabelTallHeight) : (LabelWideHeight, LabelWideWidth),
+                _ => (StripThickness, StripLength)
+            };
+            return vertical ? (across, along) : (along, across);
         }
 
         /// <summary>Something was saved somewhere in the app: today's rows and the balance are read again.</summary>
@@ -157,6 +196,7 @@ namespace ArbeitszeitBericht.Views
         {
             var settings = Properties.Settings.Default;
             _edge = Enum.TryParse<TrackerEdge>(settings.EdgeTrackerEdge, true, out var edge) ? edge : TrackerEdge.Right;
+            _style = TrackerTimeline.ParseStyle(settings.EdgeTrackerStyle);
             _position = double.IsFinite(settings.EdgeTrackerPosition) ? Math.Clamp(settings.EdgeTrackerPosition, 0.0, 1.0) : 0.5;
             _monitorName = settings.EdgeTrackerMonitor ?? string.Empty;
         }
@@ -181,6 +221,7 @@ namespace ArbeitszeitBericht.Views
         private void OnClosed(object? sender, EventArgs e)
         {
             _minuteTimer.Stop();
+            _secondTimer.Stop();
             _hoverTimer.Stop();
             _collapseTimer.Stop();
             _statusTimer.Stop();
@@ -290,8 +331,11 @@ namespace ArbeitszeitBericht.Views
             }
             else
             {
-                widthDip = vertical ? StripThickness : StripLength;
-                heightDip = vertical ? StripLength : StripThickness;
+                (widthDip, heightDip) = CollapsedSize();
+                // The content gets exactly the tile's size (see the note on StripView in the XAML): the window's
+                // own layout size can be larger than the window (WPF clamps it to the system minimum 136 x 39).
+                StripView.Width = widthDip;
+                StripView.Height = heightDip;
             }
 
             int workWidth = work.Right - work.Left, workHeight = work.Bottom - work.Top;
@@ -313,6 +357,12 @@ namespace ArbeitszeitBericht.Views
                 x = Math.Clamp(center - w / 2, work.Left, work.Right - w);
             }
 
+            ApplyBounds(x, y, w, h);
+        }
+
+        /// <summary>Moves and sizes the window to exactly these device pixels, always on top, without activating it.</summary>
+        private void ApplyBounds(int x, int y, int w, int h)
+        {
             NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST, x, y, w, h, NativeMethods.SWP_NOACTIVATE);
         }
 
@@ -342,6 +392,7 @@ namespace ArbeitszeitBericht.Views
                 Show();
                 ApplyLayout();
             }
+            UpdateSecondTimer();
         }
 
         private bool IsForegroundFullscreen()
@@ -415,8 +466,9 @@ namespace ArbeitszeitBericht.Views
 
         private void Expand()
         {
-            if (_expanded || _hiddenForFullscreen || _mouseDown) return;
+            if (_expanded || _hiddenForFullscreen || _mouseDown || _menuOpen) return;
             _expanded = true;
+            UpdateSecondTimer(); // the card shows minutes; the strip's per-second tick pauses
             _hoverTimer.Stop();
             StripView.Visibility = Visibility.Collapsed;
             CardView.Visibility = Visibility.Visible;
@@ -437,8 +489,7 @@ namespace ArbeitszeitBericht.Views
             HideStatus(layout: false);
             CardView.Visibility = Visibility.Collapsed;
             StripView.Visibility = Visibility.Visible;
-            WindowBackdropService.SetIsFlatStrip(this, true);
-            WindowBackdropService.Apply(this);
+            ApplyCollapsedChrome();
             RenderStrip();
             ApplyLayout();
         }
@@ -463,6 +514,30 @@ namespace ArbeitszeitBericht.Views
         // button (polled while the button is down) instead of WPF mouse events: the strip is only 6 px wide and
         // this window never becomes active, so the drag must not depend on the cursor staying over it or on the
         // mouse capture. Capture is still taken, so the move cursor shows over other windows too.
+        // Right-click on the collapsed tracker: choose its look (the same setting as in Einstellungen > Allgemein).
+        private void Strip_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if (_mouseDown) return;
+            _hoverTimer.Stop();
+
+            var menu = new ContextMenu { PlacementTarget = StripView, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
+            foreach (TrackerStyle style in Enum.GetValues<TrackerStyle>())
+            {
+                var item = new MenuItem
+                {
+                    Header = TrackerTimeline.DisplayName(style),
+                    IsCheckable = true,
+                    IsChecked = style == _style
+                };
+                item.Click += (s, args) => App.SetEdgeTrackerStyle(style);
+                menu.Items.Add(item);
+            }
+            menu.Opened += (s, args) => _menuOpen = true;
+            menu.Closed += (s, args) => _menuOpen = false;
+            menu.IsOpen = true;
+        }
+
         private void Strip_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             BeginPointerDrag(fromStrip: true);
@@ -668,7 +743,162 @@ namespace ArbeitszeitBericht.Views
 
         #region Rendering
 
+        /// <summary>Draws the collapsed tracker in the chosen style.</summary>
         private void RenderStrip()
+        {
+            LineView.Visibility = _style == TrackerStyle.Line ? Visibility.Visible : Visibility.Collapsed;
+            TimelineView.Visibility = _style == TrackerStyle.Timeline ? Visibility.Visible : Visibility.Collapsed;
+            LabelView.Visibility = _style == TrackerStyle.Label ? Visibility.Visible : Visibility.Collapsed;
+
+            switch (_style)
+            {
+                case TrackerStyle.Timeline: RenderTimeline(); break;
+                case TrackerStyle.Label: RenderLabel(); break;
+                default: RenderLine(); break;
+            }
+            UpdateSecondTimer();
+        }
+
+        private void UpdateSecondTimer()
+        {
+            bool needed = _style == TrackerStyle.Label && !_expanded && !_hiddenForFullscreen && IsVisible
+                && _status?.State == TrackerState.Working;
+            if (needed && !_secondTimer.IsEnabled) _secondTimer.Start();
+            else if (!needed && _secondTimer.IsEnabled) _secondTimer.Stop();
+        }
+
+        // An ArbZG hint tints the empty part of the bar (Linie, Zeitleiste) or the ring's track.
+        private string TrackResourceKey(TrackerStatus? status) =>
+            status?.BreakHint == null ? "BorderBrush" : (status.BreakHintSevere ? "ErrorBrush" : "WarningBrush");
+
+        private string StateResourceKey(TrackerStatus? status) => status?.State switch
+        {
+            TrackerState.Working => "SuccessBrush",
+            TrackerState.OnBreak => "WarningBrush",
+            _ => "SecondaryTextBrush"
+        };
+
+        /// <summary>Zeitleiste: one rectangle per block (project color; Pause in the warning color, absences muted).</summary>
+        private void RenderTimeline()
+        {
+            TimelineTrack.SetResourceReference(Border.BackgroundProperty, TrackResourceKey(_status));
+            TimelineCanvas.Children.Clear();
+            if (_status == null) return;
+
+            var layout = TrackerTimeline.Build(_rows, DateTime.Now.TimeOfDay, _status);
+            if (layout == null) return;
+
+            bool vertical = EdgeSnap.IsVertical(_edge);
+            double length = TimelineLength, thickness = TimelineThickness;
+
+            System.Windows.Shapes.Rectangle Bar(double start, double end)
+            {
+                double size = Math.Max(1, (end - start) * length);
+                var rect = new System.Windows.Shapes.Rectangle
+                {
+                    Width = vertical ? thickness : size,
+                    Height = vertical ? size : thickness
+                };
+                // Vertical: the day runs from the bottom up (like the Linie fill), horizontal: left to right.
+                Canvas.SetLeft(rect, vertical ? 0 : start * length);
+                Canvas.SetTop(rect, vertical ? (1 - end) * length : 0);
+                TimelineCanvas.Children.Add(rect);
+                return rect;
+            }
+
+            foreach (var segment in layout.Segments)
+            {
+                var rect = Bar(segment.Start, segment.End);
+                switch (segment.Kind)
+                {
+                    case TimelineSegmentKind.Pause:
+                        rect.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "WarningBrush");
+                        rect.Opacity = 0.45;
+                        break;
+                    case TimelineSegmentKind.Absence:
+                        rect.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "SecondaryTextBrush");
+                        rect.Opacity = 0.6;
+                        break;
+                    default:
+                        rect.Fill = ProjectColors.ForName(segment.Project);
+                        break;
+                }
+            }
+
+            if (layout.TargetReached is double target)
+            {
+                double half = TargetMarkerThickness / 2 / length;
+                var marker = Bar(Math.Max(0, target - half), Math.Min(1, target + half));
+                marker.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "TextBrush");
+            }
+        }
+
+        /// <summary>Anzeige: "5:40 / 8:00 · Projekt" on the top/bottom edge, "5:40 / von 8:00" stacked on the sides.</summary>
+        private void RenderLabel()
+        {
+            var status = _status;
+            bool vertical = EdgeSnap.IsVertical(_edge);
+            double barWidth = vertical ? LabelTallWidth - 16 : LabelWideWidth - 24;
+            LabelView.Margin = vertical ? new Thickness(8, 0, 8, 0) : new Thickness(12, 0, 12, 0);
+            LabelLine.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
+            LabelDot.Margin = vertical ? new Thickness(0, 0, 0, 3) : new Thickness(0, 0, 6, 0);
+            LabelDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, StateResourceKey(status));
+            LabelText.MaxWidth = vertical ? barWidth : barWidth - 13;
+
+            LabelText.Inlines.Clear();
+            if (status == null)
+            {
+                LabelText.Inlines.Add(new Run("–"));
+            }
+            else
+            {
+                bool over = status.TargetMarker != null;
+                string secondary = status.Target <= TimeSpan.Zero
+                    ? (vertical ? "Std." : " Std.")
+                    : over
+                        ? (vertical ? LiveTracker.FormatClock(status.Delta, signed: true) : $" ({LiveTracker.FormatClock(status.Delta, signed: true)})")
+                        : (vertical ? $"von {LiveTracker.FormatClockTarget(status.Target)}" : $" / {LiveTracker.FormatClockTarget(status.Target)}");
+
+                LabelText.Inlines.Add(new Run(LiveTracker.FormatClock(status.Credited)) { FontWeight = FontWeights.SemiBold });
+                if (vertical) LabelText.Inlines.Add(new LineBreak());
+                var secondaryRun = new Run(secondary);
+                secondaryRun.SetResourceReference(TextElement.ForegroundProperty, "SecondaryTextBrush");
+                LabelText.Inlines.Add(secondaryRun);
+
+                if (!vertical)
+                {
+                    string what = status.State switch
+                    {
+                        TrackerState.NotStarted => "Noch nicht gestartet",
+                        TrackerState.OnBreak => "Pause",
+                        TrackerState.Finished => "Feierabend",
+                        _ => status.CurrentProject ?? string.Empty
+                    };
+                    if (what.Length > 0)
+                    {
+                        var whatRun = new Run($" · {what}");
+                        whatRun.SetResourceReference(TextElement.ForegroundProperty, "SecondaryTextBrush");
+                        LabelText.Inlines.Add(whatRun);
+                    }
+                }
+            }
+
+            double progress = status?.Progress ?? 0.0;
+            LabelBarFill.Width = progress * barWidth;
+            LabelBarFill.Background = status != null && status.Credited > TimeSpan.Zero ? HeatBrush(status) : null;
+            if (status?.TargetMarker is double marker)
+            {
+                LabelBarMarker.Visibility = Visibility.Visible;
+                LabelBarMarker.Margin = new Thickness(Math.Clamp(marker * barWidth - 1, 0, barWidth - 2), 0, 0, 0);
+            }
+            else
+            {
+                LabelBarMarker.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        /// <summary>Linie: the share of today's target in the heatmap color.</summary>
+        private void RenderLine()
         {
             bool vertical = EdgeSnap.IsVertical(_edge);
             var status = _status;
@@ -724,9 +954,7 @@ namespace ArbeitszeitBericht.Views
                 StripTargetMarker.Visibility = Visibility.Collapsed;
             }
 
-            // An ArbZG hint tints the empty part of the strip.
-            string trackKey = status?.BreakHint == null ? "BorderBrush" : (status.BreakHintSevere ? "ErrorBrush" : "WarningBrush");
-            StripTrack.SetResourceReference(Border.BackgroundProperty, trackKey);
+            StripTrack.SetResourceReference(Border.BackgroundProperty, TrackResourceKey(status));
         }
 
         private static Brush HeatBrush(TrackerStatus status)

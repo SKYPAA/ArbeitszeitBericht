@@ -432,7 +432,10 @@ namespace ArbeitszeitBericht.Views
 
     private void ToastService_OnShowToast(ToastRequest request)
     {
-      Dispatcher.Invoke(() =>
+      // BeginInvoke, not Invoke: a toast never has to block its caller (a background save), and a caller must
+      // never wait on this window's thread - a MainWindow whose thread has ended (the XAML smoke test) made
+      // every later toast hang forever.
+      Dispatcher.BeginInvoke(() =>
       {
         ToastControl?.ShowToast(request);
       });

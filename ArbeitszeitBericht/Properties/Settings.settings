@@ -116,6 +116,9 @@
     <Setting Name="EnableEdgeTracker" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
     </Setting>
+    <Setting Name="EdgeTrackerStyle" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Line</Value>
+    </Setting>
     <Setting Name="EdgeTrackerEdge" Type="System.String" Scope="User">
       <Value Profile="(Default)">Right</Value>
     </Setting>

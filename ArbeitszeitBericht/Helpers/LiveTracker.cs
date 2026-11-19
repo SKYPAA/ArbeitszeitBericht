@@ -316,6 +316,18 @@ namespace ArbeitszeitBericht.Helpers
             return $"{sign}{(int)abs.TotalHours}:{abs.Minutes:00}";
         }
 
+        /// <summary>A duration as hh:mm:ss (the "Anzeige" style), with a sign when <paramref name="signed"/>.</summary>
+        public static string FormatClock(TimeSpan duration, bool signed = false)
+        {
+            string sign = duration < TimeSpan.Zero ? "−" : (signed ? "+" : string.Empty);
+            TimeSpan abs = duration.Duration();
+            return $"{sign}{(int)abs.TotalHours:00}:{abs.Minutes:00}:{abs.Seconds:00}";
+        }
+
+        /// <summary>A target as hh:mm (whole minutes; the seconds would always be :00).</summary>
+        public static string FormatClockTarget(TimeSpan duration) =>
+            $"{(int)duration.Duration().TotalHours:00}:{duration.Duration().Minutes:00}";
+
         private static string Describe(string project) =>
             IsPause(project) ? "Pause" : IsFeierabend(project) ? "Feierabend" : $"'{project}'";
     }
