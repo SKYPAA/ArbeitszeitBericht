@@ -93,13 +93,8 @@ namespace ArbeitszeitBericht.Helpers
         public static bool IsWorkProject(string? project) =>
             !string.IsNullOrWhiteSpace(project) && !IsPause(project) && !IsFeierabend(project) && !DatabaseService.IsAbsenceProject(project);
 
-        /// <summary>
-        /// The status of the day at <paramref name="now"/>. Rows without a valid time are ignored.
-        /// <paramref name="targetHours"/> is the target of that date (0 on a holiday, see
-        /// <see cref="TargetHoursConfig.GetTargetHoursForDate"/>); on a holiday the absence credit is ignored,
-        /// like in the period summary. <paramref name="checkBreakRules"/> = the "ArbZG" warnings are on.
-        /// </summary>
-        public static TrackerStatus Compute(IReadOnlyList<(string Time, string Project)> rows, TimeSpan now, double targetHours, bool isHoliday, bool checkBreakRules)
+        /// <summary>The rows that have a valid time, with the time parsed and the project trimmed.</summary>
+        internal static List<(TimeSpan Time, string Project)> ParseTimed(IReadOnlyList<(string Time, string Project)> rows)
         {
             var timed = new List<(TimeSpan Time, string Project)>();
             foreach (var (time, project) in rows)
@@ -109,6 +104,18 @@ namespace ArbeitszeitBericht.Helpers
                     timed.Add((t, (project ?? string.Empty).Trim()));
                 }
             }
+            return timed;
+        }
+
+        /// <summary>
+        /// The status of the day at <paramref name="now"/>. Rows without a valid time are ignored.
+        /// <paramref name="targetHours"/> is the target of that date (0 on a holiday, see
+        /// <see cref="TargetHoursConfig.GetTargetHoursForDate"/>); on a holiday the absence credit is ignored,
+        /// like in the period summary. <paramref name="checkBreakRules"/> = the "ArbZG" warnings are on.
+        /// </summary>
+        public static TrackerStatus Compute(IReadOnlyList<(string Time, string Project)> rows, TimeSpan now, double targetHours, bool isHoliday, bool checkBreakRules)
+        {
+            var timed = ParseTimed(rows);
 
             TimeSpan target = TimeSpan.FromHours(Math.Max(0.0, targetHours));
             TimeSpan work = TimeSpan.Zero, breaks = TimeSpan.Zero, credit = TimeSpan.Zero;
@@ -323,10 +330,6 @@ namespace ArbeitszeitBericht.Helpers
             TimeSpan abs = duration.Duration();
             return $"{sign}{(int)abs.TotalHours:00}:{abs.Minutes:00}:{abs.Seconds:00}";
         }
-
-        /// <summary>A target as hh:mm (whole minutes; the seconds would always be :00).</summary>
-        public static string FormatClockTarget(TimeSpan duration) =>
-            $"{(int)duration.Duration().TotalHours:00}:{duration.Duration().Minutes:00}";
 
         private static string Describe(string project) =>
             IsPause(project) ? "Pause" : IsFeierabend(project) ? "Feierabend" : $"'{project}'";

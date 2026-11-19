@@ -1,4 +1,3 @@
-using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Services;
 
 namespace ArbeitszeitBericht.Helpers
@@ -48,14 +47,7 @@ namespace ArbeitszeitBericht.Helpers
         /// <summary>The blocks of the day for the timeline bar, or null when no row has a time yet.</summary>
         public static TimelineLayout? Build(IReadOnlyList<(string Time, string Project)> rows, TimeSpan now, TrackerStatus status)
         {
-            var timed = new List<(TimeSpan Time, string Project)>();
-            foreach (var (time, project) in rows)
-            {
-                if (TimeEntryItem.TryParseTime(time ?? string.Empty, out var t))
-                {
-                    timed.Add((t, (project ?? string.Empty).Trim()));
-                }
-            }
+            var timed = LiveTracker.ParseTimed(rows);
             if (timed.Count == 0) return null;
 
             bool running = status.State is TrackerState.Working or TrackerState.OnBreak;

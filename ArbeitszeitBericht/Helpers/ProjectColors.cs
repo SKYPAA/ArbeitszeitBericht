@@ -35,5 +35,8 @@ namespace ArbeitszeitBericht.Helpers
 
         /// <summary>The frozen palette brush for a project name.</summary>
         public static SolidColorBrush ForName(string? projectName) => Brushes[IndexFor(projectName)];
+
+        /// <summary>The frozen palette brush at a position (wraps around), e.g. by rank in a chart.</summary>
+        public static SolidColorBrush ForIndex(int index) => Brushes[index % Brushes.Length];
     }
 }

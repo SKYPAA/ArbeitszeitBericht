@@ -118,11 +118,11 @@ namespace ArbeitszeitBericht.Views
             InitializeComponent();
             ReadPlacementSettings();
 
-            // The thin styles are too thin for DWM's rounded corners and border (see WindowBackdropService.IsFlatStrip).
-            WindowBackdropService.SetIsFlatStrip(this, IsThinStyle);
+            // Applied by WindowBackdropService once the window handle exists.
+            WindowBackdropService.SetIsFlatStrip(this, IsFlatStrip);
 
             _minuteTimer.Tick += (s, e) => { ScheduleMinuteTimer(); Refresh(); CheckFullscreen(); };
-            _secondTimer.Tick += (s, e) => Refresh();
+            _secondTimer.Tick += (s, e) => SecondTick();
             _hoverTimer.Tick += (s, e) => { _hoverTimer.Stop(); if (!_mouseDown) Expand(); };
             _collapseTimer.Tick += (s, e) =>
             {
@@ -154,21 +154,26 @@ namespace ArbeitszeitBericht.Views
         public void ReloadPlacement()
         {
             ReadPlacementSettings();
-            Collapse();
-            ApplyCollapsedChrome();
-            RenderStrip();
-            ApplyLayout();
+            if (_expanded) Collapse(); // redraws the strip in the new style
+            else ShowCollapsed();
         }
 
-        // Linie and Zeitleiste are a few pixels thin: square corners, no DWM border. Anzeige is a small tile that
-        // gets the normal rounded corners.
-        private bool IsThinStyle => _style is TrackerStyle.Line or TrackerStyle.Timeline;
+        // Linie and Zeitleiste are a few pixels thin: square corners, no DWM border (see
+        // WindowBackdropService.IsFlatStrip). Anzeige and the card get the normal rounded corners.
+        private bool IsFlatStrip => !_expanded && _style is (TrackerStyle.Line or TrackerStyle.Timeline);
 
-        private void ApplyCollapsedChrome()
+        private void ApplyChrome()
         {
-            if (_expanded) return;
-            WindowBackdropService.SetIsFlatStrip(this, IsThinStyle);
+            WindowBackdropService.SetIsFlatStrip(this, IsFlatStrip);
             WindowBackdropService.Apply(this);
+        }
+
+        /// <summary>Draws the collapsed tracker with its chrome and puts it at its place.</summary>
+        private void ShowCollapsed()
+        {
+            ApplyChrome();
+            RenderStrip();
+            ApplyLayout();
         }
 
         /// <summary>The collapsed window size in DIP for the current style and edge.</summary>
@@ -357,12 +362,6 @@ namespace ArbeitszeitBericht.Views
                 x = Math.Clamp(center - w / 2, work.Left, work.Right - w);
             }
 
-            ApplyBounds(x, y, w, h);
-        }
-
-        /// <summary>Moves and sizes the window to exactly these device pixels, always on top, without activating it.</summary>
-        private void ApplyBounds(int x, int y, int w, int h)
-        {
             NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST, x, y, w, h, NativeMethods.SWP_NOACTIVATE);
         }
 
@@ -472,8 +471,7 @@ namespace ArbeitszeitBericht.Views
             _hoverTimer.Stop();
             StripView.Visibility = Visibility.Collapsed;
             CardView.Visibility = Visibility.Visible;
-            WindowBackdropService.SetIsFlatStrip(this, false);
-            WindowBackdropService.Apply(this);
+            ApplyChrome();
             Refresh(); // renders the card and lays the window out
             ApplyLayout();
         }
@@ -489,9 +487,7 @@ namespace ArbeitszeitBericht.Views
             HideStatus(layout: false);
             CardView.Visibility = Visibility.Collapsed;
             StripView.Visibility = Visibility.Visible;
-            ApplyCollapsedChrome();
-            RenderStrip();
-            ApplyLayout();
+            ShowCollapsed();
         }
 
         private void EnterKeyboardMode()
@@ -510,10 +506,6 @@ namespace ArbeitszeitBericht.Views
             SetNoActivate(true);
         }
 
-        // Dragging: started by pressing on the strip or on the card's header. It follows the real cursor and mouse
-        // button (polled while the button is down) instead of WPF mouse events: the strip is only 6 px wide and
-        // this window never becomes active, so the drag must not depend on the cursor staying over it or on the
-        // mouse capture. Capture is still taken, so the move cursor shows over other windows too.
         // Right-click on the collapsed tracker: choose its look (the same setting as in Einstellungen > Allgemein).
         private void Strip_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
         {
@@ -538,6 +530,10 @@ namespace ArbeitszeitBericht.Views
             menu.IsOpen = true;
         }
 
+        // Dragging: started by pressing on the strip or on the card's header. It follows the real cursor and mouse
+        // button (polled while the button is down) instead of WPF mouse events: the strip is only 6 px wide and
+        // this window never becomes active, so the drag must not depend on the cursor staying over it or on the
+        // mouse capture. Capture is still taken, so the move cursor shows over other windows too.
         private void Strip_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             BeginPointerDrag(fromStrip: true);
@@ -647,6 +643,9 @@ namespace ArbeitszeitBericht.Views
             {
                 _path = path;
                 _config = null;
+                // Nothing of the old database stays on screen (and the Anzeige second tick stops until the new
+                // database was read - if it cannot be read, the minute tick retries instead of every second).
+                _status = null;
                 _balanceBefore = null;
                 _dbRows = new();
                 _rowsStale = true;
@@ -682,12 +681,31 @@ namespace ArbeitszeitBericht.Views
 
             if (_config != null)
             {
-                _status = LiveTracker.Compute(_rows, DateTime.Now.TimeOfDay, _config.GetTargetHoursForDate(today), _config.IsHoliday(today),
-                    Properties.Settings.Default.EnableBreakWarnings);
+                _status = ComputeStatus(_config, today);
             }
 
             RenderStrip();
             if (_expanded) RenderCard();
+        }
+
+        private TrackerStatus ComputeStatus(TargetHoursConfig config, DateTime today) =>
+            LiveTracker.Compute(_rows, DateTime.Now.TimeOfDay, config.GetTargetHoursForDate(today), config.IsHoliday(today),
+                Properties.Settings.Default.EnableBreakWarnings);
+
+        // The per-second tick of the Anzeige style: recomputes from the stored rows already read (the minute tick
+        // and Invalidate read them again) or from today's editor tab (cheap, and its unsaved edits show at once) -
+        // no path or file check.
+        private void SecondTick()
+        {
+            DateTime today = DateTime.Today;
+            if (_config == null || _rowsDate != today)
+            {
+                Refresh(); // nothing for today yet (or past midnight): the full path
+                return;
+            }
+            _rows = _host.FindEditor(today)?.GetRowsSnapshot() ?? _dbRows;
+            _status = ComputeStatus(_config, today);
+            RenderStrip();
         }
 
         private void StartLoad(string path, DateTime today)
@@ -767,16 +785,42 @@ namespace ArbeitszeitBericht.Views
             else if (!needed && _secondTimer.IsEnabled) _secondTimer.Stop();
         }
 
-        // An ArbZG hint tints the empty part of the bar (Linie, Zeitleiste) or the ring's track.
-        private string TrackResourceKey(TrackerStatus? status) =>
+        // An ArbZG hint tints the empty part of the bar (Linie, Zeitleiste).
+        private static string TrackResourceKey(TrackerStatus? status) =>
             status?.BreakHint == null ? "BorderBrush" : (status.BreakHintSevere ? "ErrorBrush" : "WarningBrush");
 
-        private string StateResourceKey(TrackerStatus? status) => status?.State switch
+        /// <summary>The color of the state dot (Anzeige and the card).</summary>
+        private static string StateResourceKey(TrackerStatus? status) => status?.State switch
         {
             TrackerState.Working => "SuccessBrush",
             TrackerState.OnBreak => "WarningBrush",
             _ => "SecondaryTextBrush"
         };
+
+        /// <summary>What the day is doing right now (Anzeige and the card title).</summary>
+        private static string StateTitle(TrackerStatus status) => status.State switch
+        {
+            TrackerState.NotStarted => "Noch nicht gestartet",
+            TrackerState.OnBreak => "Pause",
+            TrackerState.Finished => "Feierabend",
+            _ => status.CurrentProject ?? string.Empty
+        };
+
+        /// <summary>A horizontal progress bar (Anzeige and the card): fill in the heatmap color, the target notch.</summary>
+        private static void RenderProgressBar(Border fill, Border marker, double barWidth, TrackerStatus? status)
+        {
+            fill.Width = (status?.Progress ?? 0.0) * barWidth;
+            fill.Background = status != null && status.Credited > TimeSpan.Zero ? HeatBrush(status) : null;
+            if (status?.TargetMarker is double at)
+            {
+                marker.Visibility = Visibility.Visible;
+                marker.Margin = new Thickness(Math.Clamp(at * barWidth - TargetMarkerThickness / 2, 0, barWidth - TargetMarkerThickness), 0, 0, 0);
+            }
+            else
+            {
+                marker.Visibility = Visibility.Collapsed;
+            }
+        }
 
         /// <summary>Zeitleiste: one rectangle per block (project color; Pause in the warning color, absences muted).</summary>
         private void RenderTimeline()
@@ -833,7 +877,7 @@ namespace ArbeitszeitBericht.Views
             }
         }
 
-        /// <summary>Anzeige: "5:40 / 8:00 · Projekt" on the top/bottom edge, "5:40 / von 8:00" stacked on the sides.</summary>
+        /// <summary>Anzeige: "05:40:12 / 08:00 · Projekt" on the top/bottom edge, "05:40:12" / "von 08:00" stacked on the sides.</summary>
         private void RenderLabel()
         {
             var status = _status;
@@ -852,28 +896,31 @@ namespace ArbeitszeitBericht.Views
             }
             else
             {
-                bool over = status.TargetMarker != null;
-                string secondary = status.Target <= TimeSpan.Zero
-                    ? (vertical ? "Std." : " Std.")
-                    : over
-                        ? (vertical ? LiveTracker.FormatClock(status.Delta, signed: true) : $" ({LiveTracker.FormatClock(status.Delta, signed: true)})")
-                        : (vertical ? $"von {LiveTracker.FormatClockTarget(status.Target)}" : $" / {LiveTracker.FormatClockTarget(status.Target)}");
+                // No target: "Std."; over the target: the overtime; else the target ("von"/"/" before it).
+                string secondary;
+                if (status.Target <= TimeSpan.Zero)
+                {
+                    secondary = "Std.";
+                }
+                else if (status.TargetMarker != null)
+                {
+                    string overtime = LiveTracker.FormatClock(status.Delta, signed: true);
+                    secondary = vertical ? overtime : $"({overtime})";
+                }
+                else
+                {
+                    secondary = $"{(vertical ? "von" : "/")} {TimeHelper.FormatTimeSpan(status.Target)}";
+                }
 
                 LabelText.Inlines.Add(new Run(LiveTracker.FormatClock(status.Credited)) { FontWeight = FontWeights.SemiBold });
                 if (vertical) LabelText.Inlines.Add(new LineBreak());
-                var secondaryRun = new Run(secondary);
+                var secondaryRun = new Run(vertical ? secondary : " " + secondary);
                 secondaryRun.SetResourceReference(TextElement.ForegroundProperty, "SecondaryTextBrush");
                 LabelText.Inlines.Add(secondaryRun);
 
                 if (!vertical)
                 {
-                    string what = status.State switch
-                    {
-                        TrackerState.NotStarted => "Noch nicht gestartet",
-                        TrackerState.OnBreak => "Pause",
-                        TrackerState.Finished => "Feierabend",
-                        _ => status.CurrentProject ?? string.Empty
-                    };
+                    string what = StateTitle(status);
                     if (what.Length > 0)
                     {
                         var whatRun = new Run($" · {what}");
@@ -883,18 +930,7 @@ namespace ArbeitszeitBericht.Views
                 }
             }
 
-            double progress = status?.Progress ?? 0.0;
-            LabelBarFill.Width = progress * barWidth;
-            LabelBarFill.Background = status != null && status.Credited > TimeSpan.Zero ? HeatBrush(status) : null;
-            if (status?.TargetMarker is double marker)
-            {
-                LabelBarMarker.Visibility = Visibility.Visible;
-                LabelBarMarker.Margin = new Thickness(Math.Clamp(marker * barWidth - 1, 0, barWidth - 2), 0, 0, 0);
-            }
-            else
-            {
-                LabelBarMarker.Visibility = Visibility.Collapsed;
-            }
+            RenderProgressBar(LabelBarFill, LabelBarMarker, barWidth, status);
         }
 
         /// <summary>Linie: the share of today's target in the heatmap color.</summary>
@@ -974,7 +1010,7 @@ namespace ArbeitszeitBericht.Views
                 bool noDatabase = string.IsNullOrEmpty(_path) || !DatabaseService.DatabaseExists(_path);
                 TitleText.Text = noDatabase ? "Keine Datenbank" : "Wird geladen…";
                 SubtitleText.Text = noDatabase ? "Bitte in den Einstellungen eine Datenbank wählen." : string.Empty;
-                StateDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "SecondaryTextBrush");
+                StateDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, StateResourceKey(null));
                 NumbersPanel.Visibility = Visibility.Collapsed;
                 HintRow.Visibility = Visibility.Collapsed;
                 SubtitleIcon.Visibility = Visibility.Collapsed;
@@ -992,58 +1028,35 @@ namespace ArbeitszeitBericht.Views
             string since = status.CurrentSince is TimeSpan s ? LiveTracker.Format(s) : string.Empty;
             string elapsed = LiveTracker.FormatDuration(status.CurrentElapsed);
 
+            TitleText.Text = StateTitle(status);
+            TitleText.ToolTip = TitleText.Text;
             SubtitleIcon.Visibility = Visibility.Collapsed;
             switch (status.State)
             {
                 case TrackerState.NotStarted:
-                    TitleText.Text = "Noch nicht gestartet";
                     SubtitleIcon.Visibility = holiday != null ? Visibility.Visible : Visibility.Collapsed;
                     SubtitleText.Text = holiday != null ? $"Feiertag: {holiday}"
                         : status.Target > TimeSpan.Zero ? $"Soll heute {LiveTracker.FormatDuration(status.Target)} Std."
                         : "Heute kein Soll";
                     break;
                 case TrackerState.Working:
-                    TitleText.Text = status.CurrentProject;
-                    SubtitleText.Text = $"seit {since} · {elapsed} Std.";
-                    break;
                 case TrackerState.OnBreak:
-                    TitleText.Text = "Pause";
                     SubtitleText.Text = $"seit {since} · {elapsed} Std.";
                     break;
                 case TrackerState.Absent:
-                    TitleText.Text = status.CurrentProject;
                     SubtitleText.Text = $"ab {since}";
                     break;
                 case TrackerState.Finished:
-                    TitleText.Text = "Feierabend";
                     SubtitleText.Text = $"seit {since}";
                     break;
             }
-            TitleText.ToolTip = TitleText.Text;
 
-            StateDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, status.State switch
-            {
-                TrackerState.Working => "SuccessBrush",
-                TrackerState.OnBreak => "WarningBrush",
-                _ => "SecondaryTextBrush"
-            });
+            StateDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, StateResourceKey(status));
 
-            double barWidth = CardWidth - CardHorizontalPadding;
-            ProgressFill.Width = status.Progress * barWidth;
-            ProgressFill.Background = status.Credited > TimeSpan.Zero ? HeatBrush(status) : null;
-
-            if (status.TargetMarker is double marker)
-            {
-                ProgressTargetMarker.Visibility = Visibility.Visible;
-                ProgressTargetMarker.Margin = new Thickness(Math.Clamp(marker * barWidth - 1, 0, barWidth - 2), 0, 0, 0);
-                ProgressTargetMarker.ToolTip = status.TargetReachedAt is TimeSpan reached
-                    ? $"Soll-Zeit erreicht um {LiveTracker.Format(reached)}"
-                    : "Soll-Zeit erreicht";
-            }
-            else
-            {
-                ProgressTargetMarker.Visibility = Visibility.Collapsed;
-            }
+            RenderProgressBar(ProgressFill, ProgressTargetMarker, CardWidth - CardHorizontalPadding, status);
+            ProgressTargetMarker.ToolTip = status.TargetReachedAt is TimeSpan reached
+                ? $"Soll-Zeit erreicht um {LiveTracker.Format(reached)}"
+                : "Soll-Zeit erreicht";
 
             HoursText.Text = status.Target > TimeSpan.Zero
                 ? $"{LiveTracker.FormatDuration(status.Credited)} / {LiveTracker.FormatDuration(status.Target)} Std."

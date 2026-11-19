@@ -314,7 +314,7 @@ public class LiveTrackerTests
         var s = LiveTracker.Compute(Rows(("08:00", "ProjA")), new TimeSpan(13, 40, 12), 8, false, true);
 
         Assert.Equal("05:40:12", LiveTracker.FormatClock(s.Credited));
-        Assert.Equal("08:00", LiveTracker.FormatClockTarget(s.Target));
+        Assert.Equal("08:00", TimeHelper.FormatTimeSpan(s.Target));
     }
 
     // ---- Through the database ------------------------------------------------------------

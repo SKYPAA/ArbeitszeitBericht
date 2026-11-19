@@ -29,14 +29,6 @@ public class EdgeTrackerSizeTests
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
-    private sealed class NoHost : IEdgeTrackerHost
-    {
-        public string DatabasePath => string.Empty;
-        public TextEditorControl? FindEditor(DateTime date) => null;
-        public void OpenEditorFromTracker(DateTime date) { }
-        public void OnTrackerSavedDay(DateTime date) { }
-    }
-
     [Theory]
     [InlineData(TrackerStyle.Line, TrackerEdge.Right)]
     [InlineData(TrackerStyle.Line, TrackerEdge.Top)]
@@ -57,7 +49,7 @@ public class EdgeTrackerSizeTests
             {
                 if (Application.Current == null) { var app = new App(); app.InitializeComponent(); }
 
-                var window = new EdgeTrackerWindow(new NoHost());
+                var window = new EdgeTrackerWindow(new NoEdgeTrackerHost());
                 var flags = BindingFlags.NonPublic | BindingFlags.Instance;
                 typeof(EdgeTrackerWindow).GetField("_style", flags)!.SetValue(window, style);
                 typeof(EdgeTrackerWindow).GetField("_edge", flags)!.SetValue(window, edge);

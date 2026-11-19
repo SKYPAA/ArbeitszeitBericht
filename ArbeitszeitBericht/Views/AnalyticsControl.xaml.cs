@@ -24,8 +24,6 @@ namespace ArbeitszeitBericht.Views
 
   public partial class AnalyticsControl : UserControl
   {
-    private static readonly IReadOnlyList<string> ColorPaletteHex = Helpers.ProjectColors.PaletteHex;
-
     // Tracks AnalyticsContent's own scroll offset (see AnalyticsContent_ScrollChanged) so
     // AnalyticsContent_IsVisibleChanged can tell "the user had scrolled to the very top" apart
     // from "the user had scrolled partway down" once this tab is reselected - only the former
@@ -167,9 +165,8 @@ namespace ArbeitszeitBericht.Views
         double pct = totalTicks > 0 ? (double)proj.Duration.Ticks / totalTicks : 0;
         double relativeToMax = maxTicks > 0 ? (double)proj.Duration.Ticks / maxTicks : 0;
         double remaining = Math.Max(0.0001, 1.0 - relativeToMax);
-        string hexColor = ColorPaletteHex[i % ColorPaletteHex.Count];
-        var colorBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hexColor));
-        colorBrush.Freeze();
+        // By rank, not by name: the first 10 projects of one chart never share a color (the palette repeats after that).
+        var colorBrush = Helpers.ProjectColors.ForIndex(i);
 
         GridDistributionBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(pct, GridUnitType.Star) });
         GridDistributionGlow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(pct, GridUnitType.Star) });

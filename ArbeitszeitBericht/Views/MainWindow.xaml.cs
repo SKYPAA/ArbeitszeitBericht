@@ -2369,6 +2369,8 @@ namespace ArbeitszeitBericht.Views
     {
       TextBoxDataPath.Text = newPath;
       TriggerAutoRefresh();
+      // The edge tracker reads the new database at once (its own ticks do not check the path every second).
+      _edgeTracker?.Invalidate();
     }
 
     private void SettingsCtrl_BreakWarningsSettingChanged(object? sender, bool isEnabled)

@@ -324,10 +324,7 @@ namespace ArbeitszeitBericht.Views
 
                 // Live tracker at the screen edge
                 CheckBoxEdgeTracker.IsChecked = App.EdgeTrackerEnabled;
-                string trackerStyle = App.EdgeTrackerStyle.ToString();
-                ComboBoxEdgeTrackerStyle.SelectedItem = ComboBoxEdgeTrackerStyle.Items.OfType<ComboBoxItem>()
-                    .FirstOrDefault(i => string.Equals(i.Tag as string, trackerStyle, StringComparison.OrdinalIgnoreCase))
-                    ?? ComboBoxEdgeTrackerStyle.Items[0];
+                SelectComboItemByTag(ComboBoxEdgeTrackerStyle, App.EdgeTrackerStyle.ToString());
 
                 // Sync Time Rounding ComboBox
                 int rounding = Properties.Settings.Default.TimeRoundingMinutes;
