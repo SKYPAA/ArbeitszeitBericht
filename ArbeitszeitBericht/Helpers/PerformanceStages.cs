@@ -80,9 +80,9 @@ namespace ArbeitszeitBericht.Helpers
                 new PerformanceStageEffect("Keine Übergänge mehr: Seitenleiste, Reiterwechsel und Auswahl-Markierungen springen direkt an ihre Zielposition.", true),
                 new PerformanceStageEffect("Diagramm-Hover- und Eintritts-Effekte in der Auswertung entfallen.", true)),
             new PerformanceStage(1, "Reduziert", ReducedColor,
-                new PerformanceStageEffect("Kurze, einmalige Übergänge bleiben erhalten: Seitenleiste ein-/ausklappen, Reiterwechsel, Diagramm-Hover in der Auswertung.", true)),
+                new PerformanceStageEffect("Kurze, einmalige Übergänge bleiben erhalten: Seitenleiste ein-/ausklappen, Reiterwechsel, Diagramm-Hover in der Auswertung (die Legende vergrößert sich nur mit dem Material „Solid“).", true)),
             new PerformanceStage(2, "Voll", FullColor,
-                new PerformanceStageEffect("Alle Übergänge und Bewegungseffekte sind aktiv: Seitenleiste ein-/ausklappen, Reiterwechsel, Diagramm-Hover in der Auswertung.", true)),
+                new PerformanceStageEffect("Alle Übergänge und Bewegungseffekte sind aktiv: Seitenleiste ein-/ausklappen, Reiterwechsel, Diagramm-Hover in der Auswertung (die Legende vergrößert sich nur mit dem Material „Solid“).", true)),
         };
 
         // "Glas-Effekte" slider stages (only meaningful with the Liquid Glass material).
@@ -103,10 +103,11 @@ namespace ArbeitszeitBericht.Helpers
             new PerformanceStage(1, "Reduziert", ReducedColor,
                 new PerformanceStageEffect("Im Layout Schwebend liegen Kopf- und Fußleisten über dem Inhalt und zeigen ihn live weichgezeichnet, z. B. beim Scrollen in Abwesenheiten oder Soll-Zeiten.", true),
                 new PerformanceStageEffect("Benachrichtigungen (Toasts) zeigen den Inhalt dahinter weichgezeichnet.", true),
+                new PerformanceStageEffect("Schwächere Unschärfe als bei „Voll“: spart Grafikleistung bei jedem Scroll-Schritt, wirkt aber weniger milchig.", false),
                 new PerformanceStageEffect("Keine Lichtbrechung an den Auswahl-Markierungen.", false),
                 new PerformanceStageEffect("Kostet etwas Grafikleistung. Während Sie die Fenstergröße ändern, pausiert die Live-Unschärfe.", false)),
             new PerformanceStage(2, "Voll", FullColor,
-                new PerformanceStageEffect("Wie „Reduziert“: Live-Unschärfe hinter Kopf-/Fußleisten und Benachrichtigungen.", true),
+                new PerformanceStageEffect("Wie „Reduziert“, aber mit voller Unschärfe hinter Kopf-/Fußleisten und Benachrichtigungen.", true),
                 new PerformanceStageEffect("Die Auswahl-Markierungen (Seitenleiste, Zeitraum, Reiter) wirken wie eine Glaslinse: der Inhalt darunter wird am Rand gebrochen und vergrößert, mit feinem Farbsaum und Lichtkante. Setzt eine Grafikkarte voraus (nicht bei Remotedesktop).", true),
                 new PerformanceStageEffect("Kostet am meisten Grafikleistung, solange sich eine Markierung bewegt.", false)),
         };

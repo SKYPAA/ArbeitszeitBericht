@@ -53,6 +53,16 @@ namespace ArbeitszeitBericht.Services
       public TargetHoursConfig? TargetHours;
       public List<string>? UniqueProjects;
       public readonly Dictionary<DateTime, Dictionary<DateTime, DayDetails>> Months = new();
+      public OvertimeHistory? Overtime;
+    }
+
+    // Every day with entries (ascending) and the running sum of their overtime deltas, so the
+    // balance before any date is a binary search instead of a read of the whole history.
+    // PrefixTicks[i] = sum of the deltas of Dates[0 .. i-1] (length Dates.Length + 1).
+    private sealed class OvertimeHistory
+    {
+      public required DateTime[] Dates;
+      public required long[] PrefixTicks;
     }
 
     private static readonly Dictionary<string, ReadCache> _readCaches = new(StringComparer.OrdinalIgnoreCase);
@@ -87,6 +97,7 @@ namespace ArbeitszeitBericht.Services
       cache.TargetHours = null;
       cache.UniqueProjects = null;
       cache.Months.Clear();
+      cache.Overtime = null;
     }
 
     /// <summary>
@@ -1059,17 +1070,39 @@ namespace ArbeitszeitBericht.Services
     {
       var config = GetTargetHoursConfig(directoryPath);
       TimeSpan balance = TimeSpan.FromHours(config.InitialOvertimeHours);
+      if (string.IsNullOrEmpty(directoryPath) || !DatabaseExists(directoryPath)) return balance;
 
-      DateTime? earliest = GetEarliestEntryDate(directoryPath);
-      DateTime end = date.Date.AddDays(-1);
-      if (earliest == null || earliest.Value.Date > end) return balance;
+      // The day deltas of the whole history are read once and cached with the other reads (dropped by
+      // every write and when the file changes), so stepping through periods does not re-read years of
+      // entries on every refresh. The target hours used for the deltas are read INSIDE the load, after
+      // GetOrLoadCached took its generation: a write in between can then never store deltas computed
+      // with an outdated configuration.
+      var history = GetOrLoadCached(directoryPath, c => c.Overtime, (c, v) => c.Overtime = v,
+          () => LoadOvertimeHistory(directoryPath, GetTargetHoursConfig(directoryPath), cancellationToken));
 
-      var read = ReadRange(directoryPath, earliest.Value, end, string.Empty, config, cancellationToken);
-      foreach (var day in read.DayBalances)
+      // Number of days strictly before `date` (first index whose date is >= date).
+      int lo = 0, hi = history.Dates.Length;
+      DateTime day = date.Date;
+      while (lo < hi)
       {
-        balance += day.Delta;
+        int mid = (lo + hi) >>> 1;
+        if (history.Dates[mid] < day) lo = mid + 1; else hi = mid;
       }
-      return balance;
+      return balance + TimeSpan.FromTicks(history.PrefixTicks[lo]);
+    }
+
+    private static OvertimeHistory LoadOvertimeHistory(string directoryPath, TargetHoursConfig config, CancellationToken cancellationToken)
+    {
+      var read = ReadRange(directoryPath, new DateTime(1, 1, 1), new DateTime(9999, 12, 31), string.Empty, config, cancellationToken);
+      var balances = read.DayBalances;   // one per day with entries, ascending (ReadRange orders by date)
+      var dates = new DateTime[balances.Count];
+      var prefix = new long[balances.Count + 1];
+      for (int i = 0; i < balances.Count; i++)
+      {
+        dates[i] = balances[i].Date.Date;
+        prefix[i + 1] = prefix[i] + balances[i].Delta.Ticks;
+      }
+      return new OvertimeHistory { Dates = dates, PrefixTicks = prefix };
     }
 
     // -------------------------------------------------------------------------

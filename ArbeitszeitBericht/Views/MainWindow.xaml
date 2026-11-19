@@ -43,13 +43,6 @@
             <Setter Property="BorderThickness" Value="{DynamicResource SidebarBorderThickness}"/>
             <Setter Property="CornerRadius" Value="{DynamicResource IslandCornerRadius}"/>
             <Setter Property="Margin" Value="{DynamicResource ShellSidebarMargin}"/>
-            <Setter Property="Effect" Value="{DynamicResource IslandShadowEffect}"/>
-            <Style.Triggers>
-                <!-- Performance mode: shadows off - see PerformanceState.cs -->
-                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
-                    <Setter Property="Effect" Value="{x:Null}"/>
-                </DataTrigger>
-            </Style.Triggers>
         </Style>
 
         <Style x:Key="LogIslandStyle" TargetType="Border">
@@ -58,11 +51,17 @@
             <Setter Property="BorderThickness" Value="{DynamicResource LogBorderThickness}"/>
             <Setter Property="CornerRadius" Value="{DynamicResource IslandCornerRadius}"/>
             <Setter Property="Margin" Value="{DynamicResource LogMargin}"/>
-            <Setter Property="Effect" Value="{DynamicResource IslandShadowEffect}"/>
+        </Style>
+
+        <!-- The islands' shadow is a separate plate (Views/ShadowPlate) placed right before the island in
+             the same cell, not an Effect on the island: an Effect is re-run over the whole island on every
+             hover, pill slide or log line. IslandShadowEffect is null in Klassisch; Schatten: Aus removes it. -->
+        <Style x:Key="IslandShadowPlateStyle" TargetType="local:ShadowPlate">
+            <Setter Property="ShadowEffect" Value="{DynamicResource IslandShadowEffect}"/>
             <Style.Triggers>
                 <!-- Performance mode: shadows off - see PerformanceState.cs -->
                 <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
-                    <Setter Property="Effect" Value="{x:Null}"/>
+                    <Setter Property="ShadowEffect" Value="{x:Null}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -179,8 +178,9 @@
                      BeginAnimation call, optionally with Duration=0) removes the possibility of
                      two different mechanisms fighting over the same property (see
                      PERFORMANCE_SETTINGS_PLAN.md and MainWindow.xaml.cs). -->
-                <!-- ClipToBounds sits on the inner Grid, not on SidebarBorder itself: a clip on the
-                     element that carries the island's drop shadow would cut the shadow off. -->
+                <!-- The island's shadow (drawn beneath it, see IslandShadowPlateStyle) -->
+                <local:ShadowPlate Grid.Column="0" Style="{StaticResource IslandShadowPlateStyle}"
+                                   Target="{Binding ElementName=SidebarBorder}" Fill="{Binding Background, ElementName=SidebarBorder}"/>
                 <Border x:Name="SidebarBorder" Grid.Column="0" Style="{StaticResource SidebarIslandStyle}" Width="190">
 
                     <Grid Margin="{DynamicResource SidebarContentMargin}" ClipToBounds="True">
@@ -946,6 +946,8 @@
                     </GridSplitter>
 
                     <!-- ══ ROW 2: Persistent Log Panel ══ -->
+                    <local:ShadowPlate Grid.Row="2" Style="{StaticResource IslandShadowPlateStyle}"
+                                       Target="{Binding ElementName=BorderLog}" Fill="{Binding Background, ElementName=BorderLog}"/>
                     <Border x:Name="BorderLog"
                             Grid.Row="2"
                             Style="{StaticResource LogIslandStyle}"

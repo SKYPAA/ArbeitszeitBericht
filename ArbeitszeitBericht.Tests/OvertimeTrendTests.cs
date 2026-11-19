@@ -163,6 +163,40 @@ public class OvertimeBalanceTests
         }
     }
 
+    // The day deltas are cached per database (performance): every write and every target-hours change
+    // must still show up in the next balance.
+    [Fact]
+    public void TheCachedBalance_FollowsSavesAndTargetHourChanges()
+    {
+        using var db = new TestDatabase();
+        SampleData.BuildCharacterizationWeek(db);
+        var after = SampleData.Saturday.AddDays(1);
+        Assert.Equal(TimeSpan.FromHours(-4.5), DatabaseService.GetOvertimeBalanceBefore(db.DbPath, after));   // fills the cache
+
+        db.SaveDay(SampleData.Tuesday, ("08:00", "ProjA"), ("16:00", "Feierabend"));   // Tuesday 4:00 -> 8:00 work
+        Assert.Equal(TimeSpan.FromHours(-0.5), DatabaseService.GetOvertimeBalanceBefore(db.DbPath, after));
+
+        var config = DatabaseService.GetTargetHoursConfig(db.DbPath);
+        config.InitialOvertimeHours = 0;
+        config.Tuesday = 6;   // Tuesday now +2:00 instead of 0:00
+        db.SetTargetHours(config);
+        Assert.Equal(TimeSpan.FromHours(-3.5), DatabaseService.GetOvertimeBalanceBefore(db.DbPath, after));
+    }
+
+    [Fact]
+    public void TheCachedBalance_MatchesAFreshReadForEveryDate()
+    {
+        using var db = new TestDatabase();
+        SampleData.BuildCharacterizationWeek(db);
+        var dates = Enumerable.Range(-3, 14).Select(i => SampleData.Monday.AddDays(i)).ToList();
+
+        var warm = dates.Select(d => DatabaseService.GetOvertimeBalanceBefore(db.DbPath, d)).ToList();
+        DatabaseService.InvalidateReadCache(db.DbPath);
+        var cold = dates.Select(d => { DatabaseService.InvalidateReadCache(db.DbPath); return DatabaseService.GetOvertimeBalanceBefore(db.DbPath, d); }).ToList();
+
+        Assert.Equal(cold, warm);
+    }
+
     [Fact]
     public void TheTrendEndsOnTheRealBalance_NotOnTheCardValue()
     {

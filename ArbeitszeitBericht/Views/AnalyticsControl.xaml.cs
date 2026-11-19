@@ -68,6 +68,9 @@ namespace ArbeitszeitBericht.Views
     // soon as it is shown. The latest pending data is drawn when the control becomes visible.
     private Action? _pendingRender;
 
+    /// <summary>New data arrived while the control was hidden and is drawn when it is shown (the expensive part of showing it).</summary>
+    public bool HasPendingRender => _pendingRender != null;
+
     private void AnalyticsControl_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
       if (e.NewValue is not true || _pendingRender == null) return;
@@ -316,7 +319,11 @@ namespace ArbeitszeitBericht.Views
     // (SidebarBorder.BeginAnimation(WidthProperty, anim)) - ScaleTransform, like any
     // Freezable/DependencyObject, supports it the same way, with no Storyboard/target
     // resolution involved at all.
-    private static bool AnimationsAllowed => App.AnimationLevel > 0;
+    //
+    // Not with Liquid Glass: the legend sits inside the bitmap-cached distribution card, and in Glass
+    // that card also holds the bar's blurred glow plates, lens and opacity masks - each frame of the
+    // zoom re-rasterized the whole card with all of them. The rows keep the hand cursor as feedback.
+    private static bool AnimationsAllowed => App.AnimationLevel > 0 && !Helpers.PerformanceState.Instance.UseGlassControls;
 
     private void LegendItem_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {

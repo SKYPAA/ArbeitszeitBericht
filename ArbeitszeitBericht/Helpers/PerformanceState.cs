@@ -70,6 +70,24 @@ namespace ArbeitszeitBericht.Helpers
             }
         }
 
+        // UseGlassLive AND the "Glas-Effekte" slider at its top stage (Voll): the live blur uses its
+        // full radius. Below it (Reduziert) LiveBlurLayer blurs with ReducedBlurFactor of the radius -
+        // a smaller kernel and a smaller bleed, so each scroll frame costs the graphics card less, at
+        // the price of a less frosted look. Set by App.UpdatePerformanceFlags.
+        public const double ReducedBlurFactor = 0.55;
+
+        private bool _useStrongBlur;
+        public bool UseStrongBlur
+        {
+            get => _useStrongBlur;
+            set
+            {
+                if (_useStrongBlur == value) return;
+                _useStrongBlur = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UseStrongBlur)));
+            }
+        }
+
         // UseGlassLive AND the Schwebend layout: the header/footer bars of views with a page
         // scroller lie over the content (Helpers/OverlayBars) and blur what scrolls beneath
         // them (Views/LiveBlurLayer). Otherwise the bars stay in their own row. Set by

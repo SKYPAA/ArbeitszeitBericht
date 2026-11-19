@@ -2075,9 +2075,20 @@ namespace ArbeitszeitBericht.Views
     private void TabsDashboardOverviews_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
       if (e.OriginalSource != TabsDashboardOverviews) return;
-      Helpers.OverlayBars.SetEnabled(DashboardContentHost, TabsDashboardOverviews.SelectedIndex == 1);
-      if (IsLoaded) ShowTabSwitchSpinner();
+      int index = TabsDashboardOverviews.SelectedIndex;
+      Helpers.OverlayBars.SetEnabled(DashboardContentHost, index == 1);
+      bool spin = PageSwitchNeedsSpinner(index);
+      if (index == 1) _visuellShownOnce = true;
+      if (IsLoaded && spin) ShowTabSwitchSpinner();
     }
+
+    // Both pages stay alive (DashboardPagesTabControlStyle), so a switch is only a visibility change -
+    // except the first time Visuell is shown and when it has to draw data that arrived while it was hidden
+    // (cards, glow, lens, shadows). Only then is the spinner worth showing; otherwise it would just delay.
+    private bool _visuellShownOnce;
+
+    private bool PageSwitchNeedsSpinner(int targetIndex) =>
+      targetIndex == 1 && (!_visuellShownOnce || AnalyticsCtrl.HasPendingRender);
 
     // Switching the dashboard page (Listen or Visuell) freezes the window for a moment (layout of the cards plus the graphics card drawing
     // blur, lens, glow and shadows). Doing it right inside the click means the spinner never gets drawn before the
@@ -2092,6 +2103,7 @@ namespace ArbeitszeitBericht.Views
       while (d != null && d is not TabItem) d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
       if (d is not TabItem item || item.IsSelected) return;
       if (OverviewLoadingOverlay == null || DashboardStatsHost.Visibility != Visibility.Visible) return;
+      if (!PageSwitchNeedsSpinner(DashboardTabStrip.ItemContainerGenerator.IndexFromContainer(item))) return;
 
       OverviewLoadingOverlay.Visibility = Visibility.Visible;
       Dispatcher.Invoke(DispatcherPriority.Render, new Action(() => { }));

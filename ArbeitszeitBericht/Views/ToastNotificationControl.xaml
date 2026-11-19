@@ -17,7 +17,7 @@
          blur on (Liquid Glass + "Glas-Effekte"), the toast shows the app content behind it
          blurred, over an opaque base so the sharp content cannot leak through the card's tint. -->
     <Grid MinWidth="260" MaxWidth="520" HorizontalAlignment="Center">
-    <local:LiveBlurLayer Gate="GlassLive" TrackEveryFrame="True"
+    <local:LiveBlurLayer x:Name="ToastBlurLayer" Gate="GlassLive" TrackEveryFrame="True"
                          CornerRadius="{DynamicResource ToastCornerRadius}"
                          BaseFill="{DynamicResource PopupBackgroundBrush}"
                          Source="{Binding BlurSource, RelativeSource={RelativeSource AncestorType=UserControl}}"/>

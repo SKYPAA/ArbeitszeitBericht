@@ -565,6 +565,8 @@ namespace ArbeitszeitBericht
             bool glassLive = _lastGlassActive && !remote && GlassLevel >= Helpers.PerformanceStages.GlassLiveStage;
             PerformanceState.Instance.UseGlassLive = glassLive;
             PerformanceState.Instance.UseOverlayBars = glassLive && floating;
+            // Reduziert blurs with a smaller radius (cheaper per frame), Voll with the full one.
+            PerformanceState.Instance.UseStrongBlur = glassLive && GlassLevel >= Helpers.PerformanceStages.GlassLensStage;
 
             // Control restyle (Phase 5): the glass look of buttons/fields/pills follows the
             // material alone; the press squish needs animations on at all, the droplet

@@ -88,6 +88,8 @@ namespace ArbeitszeitBericht.Views
             storyboard.Children.Add(fadeAnim);
 
             storyboard.Begin();
+            // The blurred copy under the card follows it frame by frame only while it slides.
+            ToastBlurLayer.FollowFor(slideAnim.Duration.TimeSpan);
 
             if (durationMs > 0)
             {
@@ -135,6 +137,7 @@ namespace ArbeitszeitBericht.Views
             };
 
             storyboard.Begin();
+            ToastBlurLayer.FollowFor(slideAnim.Duration.TimeSpan);
         }
 
         private void DismissTimer_Tick(object? sender, EventArgs e)

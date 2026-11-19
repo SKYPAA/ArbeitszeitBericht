@@ -13,10 +13,15 @@
             Background="{DynamicResource GlassSurfaceBrush}" 
             BorderBrush="{DynamicResource GlassRimBrush}" 
             BorderThickness="1" 
-            CornerRadius="{DynamicResource CardCornerRadius}"
-            Effect="{DynamicResource GroupBoxShadowEffect}">
+            CornerRadius="{DynamicResource CardCornerRadius}">
+        <!-- The shadow is a style setter, not a local value: a local Effect beats the style trigger, so
+             "Schatten: Aus" used to leave the stat cards' shadows on. While the shadow is on the card is
+             bitmap-cached (like CardBorderShadowStyle: the Effect already costs the text its ClearType),
+             so hovering, the edit mode and the frosted slab over the Visuell page do not re-run the shadow. -->
         <Border.Style>
             <Style TargetType="Border">
+                <Setter Property="Effect" Value="{DynamicResource GroupBoxShadowEffect}"/>
+                <Setter Property="CacheMode" Value="{StaticResource ChromeBitmapCache}"/>
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding IsEditMode, ElementName=self}" Value="True">
                         <Setter Property="Cursor" Value="Hand"/>
@@ -31,6 +36,7 @@
                     <!-- Performance mode: shadows off - see PerformanceState.cs -->
                     <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
                         <Setter Property="Effect" Value="{x:Null}"/>
+                        <Setter Property="CacheMode" Value="{x:Null}"/>
                     </DataTrigger>
                 </Style.Triggers>
             </Style>

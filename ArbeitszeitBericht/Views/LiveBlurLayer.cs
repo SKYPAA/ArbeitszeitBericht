@@ -80,8 +80,10 @@ namespace ArbeitszeitBericht.Views
                 new PropertyMetadata(LiveBlurGate.OverlayBars, (d, e) => ((LiveBlurLayer)d).Refresh()));
 
         // Track the Source-relative position on every rendered frame, not only after layout
-        // passes. Needed for a layer that moves by RenderTransform (the sliding toast), which
-        // raises no layout event.
+        // passes - but only while a motion is announced: a lens follows a pill for the length of a
+        // slide (IndicatorMotion.SlideStarted), any other layer for the time its owner announced with
+        // FollowFor (the toast while it slides in or out; it moves by RenderTransform, which raises no
+        // layout event). A permanent per-frame callback would wake the UI thread 60 times a second.
         public static readonly DependencyProperty TrackEveryFrameProperty =
             DependencyProperty.Register(nameof(TrackEveryFrame), typeof(bool), typeof(LiveBlurLayer),
                 new PropertyMetadata(false, (d, e) => ((LiveBlurLayer)d).UpdateHooks()));
@@ -193,6 +195,7 @@ namespace ArbeitszeitBericht.Views
                 case nameof(PerformanceState.UseOverlayBars):
                 case nameof(PerformanceState.UseGlassLive):
                 case nameof(PerformanceState.UseLiquidLens):
+                case nameof(PerformanceState.UseStrongBlur):
                 case null:
                 case "":
                     Refresh();
@@ -203,8 +206,14 @@ namespace ArbeitszeitBericht.Views
         private void OnHostIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) => Refresh();
 
 
+        // The blur actually used: the full BlurRadius at the "Glas-Effekte" top stage, a smaller one at
+        // Reduziert (PerformanceState.UseStrongBlur / ReducedBlurFactor). A lens does not blur.
+        private double EffectiveBlurRadius =>
+            Gate == LiveBlurGate.Lens ? 0
+            : Math.Max(0, PerformanceState.Instance.UseStrongBlur ? BlurRadius : BlurRadius * PerformanceState.ReducedBlurFactor);
+
         // A lens covers exactly its own bounds; a blur needs real content beyond the edge to sample.
-        private double Bleed => Gate == LiveBlurGate.Lens ? 0 : Math.Max(0, BlurRadius);
+        private double Bleed => EffectiveBlurRadius;
 
         private bool ComputeWanted()
         {
@@ -247,11 +256,11 @@ namespace ArbeitszeitBericht.Views
                     }
                     UpdateLens();
                 }
-                else if (_surface.Effect is not BlurEffect blur || blur.Radius != BlurRadius)
+                else if (_surface.Effect is not BlurEffect blur || blur.Radius != EffectiveBlurRadius)
                 {
                     _surface.Effect = new BlurEffect
                     {
-                        Radius = BlurRadius,
+                        Radius = EffectiveBlurRadius,
                         KernelType = KernelType.Gaussian,
                         RenderingBias = RenderingBias.Performance
                     };
@@ -278,14 +287,15 @@ namespace ArbeitszeitBericht.Views
             if (needLayout && !_layoutHooked) { LayoutUpdated += OnLayoutUpdated; _layoutHooked = true; }
             else if (!needLayout && _layoutHooked) { LayoutUpdated -= OnLayoutUpdated; _layoutHooked = false; }
 
-            // A lens (which sits in a moving pill) listens for slides and follows frame by frame only
-            // for the length of one; every other layer with TrackEveryFrame (the toast) follows while shown.
+            // A lens (which sits in a moving pill) listens for slides; every other layer with
+            // TrackEveryFrame (the toast) is told by its owner (FollowFor). Either way it follows frame
+            // by frame only for the length of the announced motion.
             bool lens = Gate == LiveBlurGate.Lens;
             bool needSlides = _wanted && lens && TrackEveryFrame;
             if (needSlides && !_slideHooked) { IndicatorMotion.SlideStarted += OnSlideStarted; _slideHooked = true; }
             else if (!needSlides && _slideHooked) { IndicatorMotion.SlideStarted -= OnSlideStarted; _slideHooked = false; }
 
-            bool needFrames = _wanted && TrackEveryFrame && IsVisible && (!lens || Environment.TickCount64 < _frameUntil);
+            bool needFrames = _wanted && TrackEveryFrame && IsVisible && Environment.TickCount64 < _frameUntil;
             if (needFrames && !_frameHooked) { CompositionTarget.Rendering += OnRendering; _frameHooked = true; }
             else if (!needFrames && _frameHooked) { CompositionTarget.Rendering -= OnRendering; _frameHooked = false; }
         }
@@ -294,12 +304,19 @@ namespace ArbeitszeitBericht.Views
         private void OnRendering(object? sender, EventArgs e)
         {
             UpdateViewbox();
-            if (Gate == LiveBlurGate.Lens && Environment.TickCount64 >= _frameUntil) UpdateHooks();   // slide is over: stop the per-frame callback
+            if (Environment.TickCount64 >= _frameUntil) UpdateHooks();   // motion is over: stop the per-frame callback
         }
 
-        private void OnSlideStarted(TimeSpan duration)
+        private void OnSlideStarted(TimeSpan duration) => FollowFor(duration);
+
+        /// <summary>
+        /// Follows the layer's position frame by frame for <paramref name="duration"/> (plus a small
+        /// margin) - for an owner that moves the layer by a RenderTransform animation (the toast). Kept
+        /// even while the layer is still off: it is honored once the layer turns on within that time.
+        /// </summary>
+        public void FollowFor(TimeSpan duration)
         {
-            _frameUntil = Environment.TickCount64 + (long)duration.TotalMilliseconds + 200;
+            _frameUntil = Math.Max(_frameUntil, Environment.TickCount64 + (long)duration.TotalMilliseconds + 200);
             UpdateHooks();
         }
 
