@@ -60,7 +60,16 @@ namespace ArbeitszeitBericht.Helpers
                     new SizeChangedEventHandler((s, e) => { if (IsActive && s is DependencyObject d) Apply(d); }), handledEventsToo: true);
                 _registered = true;
             }
-            if (active == IsActive) return;
+            if (active == IsActive)
+            {
+                // Theme re-applied while Win98 stays on (e.g. a Windows setting changed): the fresh dictionary hands
+                // every edge border a new marker brush through its DynamicResource, so draw the exact edges again.
+                if (active && Application.Current != null && Application.Current.Dispatcher.CheckAccess())
+                {
+                    foreach (Window window in Application.Current.Windows) Walk(window, true);
+                }
+                return;
+            }
             IsActive = active;
 
             // Windows belong to the application's thread (a test host may apply a theme from another one).
@@ -100,6 +109,11 @@ namespace ArbeitszeitBericht.Helpers
                 {
                     border.SetValue(EdgeProperty, kind);
                     UpdateEdge(border, kind);
+                    // When the element is moved to another parent (an editor tab is re-parented on every tab
+                    // switch) its BorderBrush is resolved again - back to the marker gradient, which draws only half
+                    // of a wide edge - but its size does not change, so SizeChanged never comes. Loaded does, but WPF
+                    // raises it only on elements with an instance handler, hence this one.
+                    border.Loaded += EdgeBorder_Loaded;
                 }
             }
             else if (d is Rectangle rect)
@@ -124,6 +138,14 @@ namespace ArbeitszeitBericht.Helpers
             }
         }
 
+        private static void EdgeBorder_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (IsActive && sender is Border border && border.GetValue(EdgeProperty) is Edge edge)
+            {
+                UpdateEdge(border, edge);
+            }
+        }
+
         private static void Restore(DependencyObject d)
         {
             if (d.GetValue(SavedCornerRadiusProperty) is CornerRadius radius && d is Border border)
@@ -134,6 +156,7 @@ namespace ArbeitszeitBericht.Helpers
             }
             if (d.GetValue(EdgeProperty) != null && d is Border edged)
             {
+                edged.Loaded -= EdgeBorder_Loaded;
                 edged.ClearValue(EdgeProperty);
                 edged.InvalidateProperty(Border.BorderBrushProperty);
             }
