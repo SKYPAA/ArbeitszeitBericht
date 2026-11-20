@@ -333,12 +333,57 @@ namespace ArbeitszeitBericht
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             ApplyTheme();
             // Entering or leaving Windows 98 also changes the material/layout in effect, and the named styles the
-            // open views resolved when they loaded only follow after a restart.
+            // open views resolved when they loaded only follow after a restart: offer one. Posted, so the theme
+            // picker's drop-down closes and the new look is on screen before the question appears.
             if (wasRetro != IsRetroTheme)
             {
                 PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
-                ToastService.Info("Starten Sie die App neu, damit das Farbschema überall vollständig angewendet wird.");
+                Current?.Dispatcher.BeginInvoke(new Action(AskRestartAfterThemeChange), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             }
+        }
+
+        private static void AskRestartAfterThemeChange()
+        {
+            var answer = Views.CustomMessageBox.Show(
+                "Farben und die meisten Steuerelemente zeigen das neue Farbschema bereits. Einige Schaltflächen, Leisten "
+                + "und Karten legen ihr Aussehen aber beim Öffnen der Ansichten fest und wechseln erst nach einem Neustart "
+                + "- bis dahin sind beide Darstellungen gemischt." + Environment.NewLine + Environment.NewLine
+                + "Jetzt neu starten? Ungespeicherte Einträge im Editor werden vorher abgefragt.",
+                "Neustart empfohlen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Yes)
+            {
+                Restart();
+            }
+        }
+
+        /// <summary>
+        /// Closes the main window (which asks about unsaved editor tabs - "Abbrechen" there keeps the app running)
+        /// and starts the app again.
+        /// </summary>
+        public static void Restart()
+        {
+            string? executable = StartupRegistrationService.GetCurrentExecutablePath();
+            if (string.IsNullOrEmpty(executable) || !System.IO.File.Exists(executable))
+            {
+                ToastService.Error("Die App konnte nicht neu gestartet werden. Bitte schließen und wieder öffnen.");
+                return;
+            }
+
+            if (Current?.MainWindow is Window main)
+            {
+                main.Close();
+                if (main.IsVisible) return;   // the user cancelled closing
+            }
+
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(executable) { UseShellExecute = false });
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Neustart der App fehlgeschlagen");
+            }
+            Current?.Shutdown();
         }
 
         public static void SetMaterialMode(AppMaterialMode mode)

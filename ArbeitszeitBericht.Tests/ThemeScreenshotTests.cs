@@ -83,6 +83,8 @@ public class ThemeScreenshotTests
                 window.SelectProjectsView(); Pump(1200);
                 Render(window, Path.Combine(folder, $"{themeName}-4-projects.png"));
                 window.SelectTargetHoursView(); Pump(900);
+                // The first equalizer slider gets the keyboard focus, so its focus look is in the picture.
+                FindFirst<Slider>(window)?.Focus(); Pump(200);
                 Render(window, Path.Combine(folder, $"{themeName}-5-targethours.png"));
                 window.SelectSettingsView(); Pump(900);
                 Render(window, Path.Combine(folder, $"{themeName}-6-settings.png"));
@@ -221,6 +223,17 @@ public class ThemeScreenshotTests
         Pump(400);
         Render(window, file);
         window.Close();
+    }
+
+    private static T? FindFirst<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T found && (child is not UIElement e || e.IsVisible)) return found;
+            if (FindFirst<T>(child) is T deeper) return deeper;
+        }
+        return null;
     }
 
     private static bool Cloak(Window window)
