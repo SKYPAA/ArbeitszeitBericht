@@ -127,8 +127,8 @@
         <Style x:Key="EditableComboBoxStyle" TargetType="{x:Type ComboBox}">
             <Setter Property="Background" Value="{DynamicResource FieldBackgroundBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource FieldBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="{DynamicResource FieldBorderThickness}"/>
             <Setter Property="Padding" Value="6,4"/>
             <Setter Property="IsTabStop" Value="True"/>
             <Setter Property="Template">
@@ -158,17 +158,27 @@
                                                 helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}"
                                                 CacheMode="BitmapCache"
                                                 Effect="{DynamicResource InputShadowEffect}">
-                                            <Path x:Name="arrow"
-                                                  VerticalAlignment="Center" 
-                                                  Margin="0,0,8,0"
-                                                  Fill="{DynamicResource SecondaryTextBrush}" 
-                                                  Data="M0,0 L3,3 L6,0 Z"
-                                                  Width="6" Height="4" Stretch="Uniform"
-                                                  HorizontalAlignment="Right"/>
+                                            <Grid>
+                                                <Path x:Name="arrow"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,8,0"
+                                                      Fill="{DynamicResource SecondaryTextBrush}"
+                                                      Data="M0,0 L3,3 L6,0 Z"
+                                                      Width="6" Height="4" Stretch="Uniform"
+                                                      HorizontalAlignment="Right"
+                                                      Visibility="{DynamicResource ModernVisibility}"/>
+                                                <!-- Windows 98: the raised drop-down button -->
+                                                <local:RetroBevel Kind="Raised" Width="16" HorizontalAlignment="Right"
+                                                                  Background="{DynamicResource ButtonFaceBrush}"
+                                                                  Visibility="{DynamicResource RetroVisibility}">
+                                                    <Path Data="M0,0 L7,0 L3.5,4 Z" Fill="{DynamicResource TextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                          RenderOptions.EdgeMode="Aliased"/>
+                                                </local:RetroBevel>
+                                            </Grid>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                                <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FieldHoverBorderBrush}"/>
                                             </Trigger>
                                             <!-- Performance mode: shadows off - see PerformanceState.cs -->
                                             <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
@@ -198,7 +208,7 @@
                                    PopupAnimation="Slide">
                                 <Border x:Name="dropDownBorder"
                                         Background="{DynamicResource PopupBackgroundBrush}"
-                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderBrush="{DynamicResource FieldPopupBorderBrush}"
                                         BorderThickness="1"
                                         CornerRadius="4"
                                         helpers:SoftCorners.GlassMax="{DynamicResource GlassPopupRadius}"
@@ -224,10 +234,10 @@
                                 <Setter TargetName="dropDownBorder" Property="Height" Value="95"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource FieldHoverBorderBrush}"/>
                             </Trigger>
                             <Trigger Property="IsFocused" Value="True">
-                                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource FieldHoverBorderBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

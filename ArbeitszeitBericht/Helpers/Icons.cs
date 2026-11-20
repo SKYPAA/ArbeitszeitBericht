@@ -88,6 +88,8 @@ namespace ArbeitszeitBericht.Helpers
         ThemeSunset,
         ThemeCrimson,
         ThemeAmethyst,
+        /// <summary>The "Windows 98" theme: a classic window with a thick title bar.</summary>
+        ThemeWin98,
     }
 
     public static class Icons
@@ -152,6 +154,7 @@ namespace ArbeitszeitBericht.Helpers
             [IconKind.ThemeSunset] = "M12,4A6,6 0 0,1 18,10C18,12.5 16.5,14.6 14.5,15.5H9.5C7.5,14.6 6,12.5 6,10A6,6 0 0,1 12,4M3,19H21V21H3V19Z",
             [IconKind.ThemeCrimson] = "M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,18A6,6 0 0,1 6,12C6,8.69 8.69,6 12,6A6,6 0 0,1 18,12A6,6 0 0,1 12,18Z",
             [IconKind.ThemeAmethyst] = "M12,2L14.39,8.26L21,9.7L16,14.14L17.47,20.66L12,17.25L6.53,20.66L8,14.14L3,9.7L9.61,8.26L12,2Z",
+            [IconKind.ThemeWin98] = "M2,3H22V21H2V3Z M4,9V19H20V9H4Z M15,4.5V7.5H16.5V4.5H15Z M17.5,4.5V7.5H19V4.5H17.5Z M6,11V13H13V11H6Z M6,15V17H11V15H6Z",
         };
 
         private static readonly Dictionary<IconKind, Geometry> Cache = new();

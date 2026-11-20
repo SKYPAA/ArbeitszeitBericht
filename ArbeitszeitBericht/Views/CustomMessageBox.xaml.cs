@@ -45,6 +45,21 @@ namespace ArbeitszeitBericht.Views
 
         private static void ConfigureIcon(CustomMessageBox msgBox, MessageBoxImage icon)
         {
+            if (App.IsRetroTheme)
+            {
+                // Windows 98: no tinted circle, the glyph in the classic message box colours.
+                msgBox.IconContainer.Background = Brushes.Transparent;
+                msgBox.PathIcon.Width = msgBox.PathIcon.Height = 32;
+                (msgBox.PathIcon.Kind, msgBox.PathIcon.Fill) = icon switch
+                {
+                    MessageBoxImage.Error => (IconKind.Error, (Brush)new SolidColorBrush(Color.FromRgb(0xFF, 0x00, 0x00))),
+                    MessageBoxImage.Warning => (IconKind.Warning, new SolidColorBrush(Color.FromRgb(0x80, 0x80, 0x00))),
+                    MessageBoxImage.Question => (IconKind.Help, new SolidColorBrush(Color.FromRgb(0x00, 0x00, 0x80))),
+                    _ => (IconKind.Info, new SolidColorBrush(Color.FromRgb(0x00, 0x00, 0x80)))
+                };
+                return;
+            }
+
                         switch (icon)
             {
                 case MessageBoxImage.Error:

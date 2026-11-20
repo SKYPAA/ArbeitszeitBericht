@@ -80,7 +80,8 @@ namespace ArbeitszeitBericht.Services
 
         public static void ApplyToAllWindows()
         {
-            if (Application.Current == null)
+            // Windows belong to the application's thread (a test host may apply a theme from another one).
+            if (Application.Current == null || !Application.Current.Dispatcher.CheckAccess())
             {
                 return;
             }
@@ -129,7 +130,8 @@ namespace ArbeitszeitBericht.Services
                     int dark = App.IsDarkMode ? 1 : 0;
                     DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
 
-                    bool flat = GetIsFlatStrip(window);
+                    // Windows 98 theme: square corners and no DWM border (RetroChrome draws the classic frame).
+                    bool flat = GetIsFlatStrip(window) || App.IsRetroTheme;
                     int corners = flat ? DWMWCP_DONOTROUND : DWMWCP_ROUND;
                     DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corners, sizeof(int));
 

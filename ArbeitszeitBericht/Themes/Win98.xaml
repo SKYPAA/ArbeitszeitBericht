@@ -1,0 +1,108 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Windows 98 ("Standard" scheme): 3D face grey, black text, white wells, navy selection. Only the
+         colors live here (same key set as every other theme); the bevelled control templates, the square
+         corners and the classic font come from Themes/Win98/Win98Styles.xaml and Helpers/RetroChrome. -->
+
+    <Color x:Key="WindowBackgroundColor">#C0C0C0</Color>
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
+
+    <Color x:Key="ControlBackgroundColor">#C0C0C0</Color>
+    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="{StaticResource ControlBackgroundColor}" />
+
+    <!-- Windows 98 had no hover highlight; the few places that show one get a barely lighter face. -->
+    <Color x:Key="ControlHoverColor">#D4D0C8</Color>
+    <SolidColorBrush x:Key="ControlHoverBrush" Color="{StaticResource ControlHoverColor}" />
+
+    <Color x:Key="PrimaryColor">#000080</Color>
+    <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource PrimaryColor}" />
+
+    <Color x:Key="PrimaryHoverColor">#0000A8</Color>
+    <SolidColorBrush x:Key="PrimaryHoverBrush" Color="{StaticResource PrimaryHoverColor}" />
+
+    <Color x:Key="PrimaryForegroundColor">#FFFFFF</Color>
+    <SolidColorBrush x:Key="PrimaryForegroundBrush" Color="{StaticResource PrimaryForegroundColor}" />
+
+    <Color x:Key="TextColor">#000000</Color>
+    <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
+
+    <!-- Darker than the classic disabled grey (#808080), which is unreadable on #C0C0C0 for normal text. -->
+    <Color x:Key="SecondaryTextColor">#404040</Color>
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="{StaticResource SecondaryTextColor}" />
+
+    <Color x:Key="BorderColor">#808080</Color>
+    <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
+
+    <Color x:Key="SuccessColor">#008000</Color>
+    <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+
+    <!-- Absence Category Colors (the 16-colour VGA palette) -->
+    <SolidColorBrush x:Key="AbsenceUrlaubBrush" Color="#FF8000" />
+    <SolidColorBrush x:Key="AbsenceSchuleBrush" Color="#008080" />
+    <SolidColorBrush x:Key="AbsenceKrankheitBrush" Color="#FF0000" />
+    <SolidColorBrush x:Key="AbsenceFreizeitBrush" Color="#800080" />
+    <SolidColorBrush x:Key="AbsenceFeiertagBrush" Color="#808000" />
+
+    <Color x:Key="MenuBackgroundColor">#C0C0C0</Color>
+    <SolidColorBrush x:Key="MenuBackgroundBrush" Color="{StaticResource MenuBackgroundColor}" />
+
+    <Color x:Key="MenuHoverColor">#000080</Color>
+    <SolidColorBrush x:Key="MenuHoverBrush" Color="{StaticResource MenuHoverColor}" />
+
+    <Color x:Key="InputBackgroundColor">#FFFFFF</Color>
+    <SolidColorBrush x:Key="InputBackgroundBrush" Color="{StaticResource InputBackgroundColor}" />
+
+    <Color x:Key="GroupBoxBackgroundColor">#C0C0C0</Color>
+    <SolidColorBrush x:Key="GroupBoxBackgroundBrush" Color="{StaticResource GroupBoxBackgroundColor}" />
+
+    <Color x:Key="GroupBoxBorderColor">#808080</Color>
+    <SolidColorBrush x:Key="GroupBoxBorderBrush" Color="{StaticResource GroupBoxBorderColor}" />
+
+    <!-- No shadows in Windows 98 (App.ApplyTheme also switches every shadow trigger off). -->
+    <DropShadowEffect x:Key="InputShadowEffect" x:Shared="False" BlurRadius="0" ShadowDepth="0" Opacity="0" RenderingBias="Performance"/>
+    <DropShadowEffect x:Key="GroupBoxShadowEffect" x:Shared="False" BlurRadius="0" ShadowDepth="0" Opacity="0" RenderingBias="Performance"/>
+
+    <!-- Log Levels -->
+    <Color x:Key="WarningColor">#806000</Color>
+    <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+
+    <Color x:Key="ErrorColor">#C00000</Color>
+    <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
+
+    <!-- Summary Accent Colors -->
+    <SolidColorBrush x:Key="SummaryTotalBrush" Color="{StaticResource PrimaryColor}" />
+    <SolidColorBrush x:Key="SummaryAverageBrush" Color="{StaticResource PrimaryColor}" />
+    <SolidColorBrush x:Key="SummaryPositiveBrush" Color="{StaticResource SuccessColor}" />
+    <SolidColorBrush x:Key="SummaryNegativeBrush" Color="{StaticResource ErrorColor}" />
+
+    <Color x:Key="SummaryBreakColor">#808000</Color>
+    <SolidColorBrush x:Key="SummaryBreakBrush" Color="{StaticResource SummaryBreakColor}" />
+
+    <!-- Caption / Title Bar Controls (the caption buttons are grey bevelled buttons with black glyphs) -->
+    <Color x:Key="CaptionForegroundColor">#000000</Color>
+    <SolidColorBrush x:Key="CaptionForegroundBrush" Color="{StaticResource CaptionForegroundColor}" />
+
+    <Color x:Key="CaptionHoverBackgroundColor">#C0C0C0</Color>
+    <SolidColorBrush x:Key="CaptionHoverBackgroundBrush" Color="{StaticResource CaptionHoverBackgroundColor}" />
+
+    <Color x:Key="CaptionCloseHoverBackgroundColor">#C0C0C0</Color>
+    <SolidColorBrush x:Key="CaptionCloseHoverBackgroundBrush" Color="{StaticResource CaptionCloseHoverBackgroundColor}" />
+    <SolidColorBrush x:Key="CaptionCloseHoverForegroundBrush" Color="Black" />
+
+    <!-- Calendar Day Hover -->
+    <SolidColorBrush x:Key="CalendarDayHoverBrush" Color="Black" Opacity="0.12" />
+
+    <!-- Timeline Editor Badges & Hover States -->
+    <SolidColorBrush x:Key="InsertEntryHoverBrush" Color="{StaticResource PrimaryColor}" Opacity="0.2" />
+    <SolidColorBrush x:Key="DeleteEntryHoverBrush" Color="{StaticResource ErrorColor}" Opacity="0.2" />
+    <SolidColorBrush x:Key="WarningBadgeBackgroundBrush" Color="#FFFF00" Opacity="0.55" />
+    <SolidColorBrush x:Key="SuccessBadgeBackgroundBrush" Color="#00FF00" Opacity="0.35" />
+
+    <!-- Heat Map Colors (pure VGA colours; black text stays readable on all of them) -->
+    <Color x:Key="HeatMapLowColor">#FF0000</Color>
+    <Color x:Key="HeatMapMediumColor">#FFFF00</Color>
+    <Color x:Key="HeatMapTargetColor">#00FF00</Color>
+    <Color x:Key="HeatMapHighColor">#00FFFF</Color>
+
+</ResourceDictionary>

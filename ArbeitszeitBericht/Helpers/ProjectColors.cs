@@ -14,12 +14,24 @@ namespace ArbeitszeitBericht.Helpers
             "#EC4899", "#06B6D4", "#14B8A6", "#F97316", "#3B82F6"
         };
 
-        private static readonly SolidColorBrush[] Brushes = PaletteHex.Select(hex =>
+        /// <summary>The Windows 98 theme: the default chart series fills of Office 97, same count and order of use.</summary>
+        public static readonly IReadOnlyList<string> RetroPaletteHex = new[]
+        {
+            "#9999FF", "#993366", "#FFFFCC", "#CCFFFF", "#660066",
+            "#FF8080", "#0066CC", "#CCCCFF", "#000080", "#FF00FF"
+        };
+
+        private static SolidColorBrush[] ToBrushes(IReadOnlyList<string> hexes) => hexes.Select(hex =>
         {
             var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
             brush.Freeze();
             return brush;
         }).ToArray();
+
+        private static readonly SolidColorBrush[] ModernBrushes = ToBrushes(PaletteHex);
+        private static readonly SolidColorBrush[] RetroBrushes = ToBrushes(RetroPaletteHex);
+
+        private static SolidColorBrush[] Brushes => App.IsRetroTheme ? RetroBrushes : ModernBrushes;
 
         /// <summary>Index into the palette for a project name (case-insensitive, stable across runs).</summary>
         public static int IndexFor(string? projectName)

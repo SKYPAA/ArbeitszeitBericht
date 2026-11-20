@@ -114,6 +114,7 @@ namespace ArbeitszeitBericht.Helpers
                     hairline: Frozen(GetColor(app, "BorderColor", Colors.Gray)),
                     windowBrush: Frozen(window),
                     surface: (Brush)dict["GlassSurfaceBrush"]);
+                AddRetroDefaults(dict, app);
                 return dict;
             }
 
@@ -169,7 +170,37 @@ namespace ArbeitszeitBericht.Helpers
                 hairline: (Brush)dict["BorderBrush"],
                 windowBrush: (Brush)dict["WindowBackgroundBrush"],
                 surface: (Brush)dict["GlassSurfaceBrush"]);
+            AddRetroDefaults(dict, app);
             return dict;
+        }
+
+        /// <summary>
+        /// Tokens that only the Windows 98 theme changes (Themes/Win98/Win98Styles.xaml redefines them). Here they
+        /// get exactly what the elements used before the tokens existed, so every other theme looks the same.
+        /// </summary>
+        private static void AddRetroDefaults(ResourceDictionary dict, Application? app)
+        {
+            dict["TitleBarForegroundBrush"] = app?.TryFindResource("TextBrush") as Brush ?? Brushes.Black;
+            // Sidebar navigation pill: hover colour with an accent border (the glass hover tint in Glass).
+            dict["NavIndicatorBackgroundBrush"] = dict.Contains("ControlHoverBrush")
+                ? dict["ControlHoverBrush"]
+                : app?.TryFindResource("ControlHoverBrush") as Brush ?? Brushes.Gray;
+            dict["NavIndicatorBorderBrush"] = app?.TryFindResource("PrimaryBrush") as Brush ?? Brushes.DodgerBlue;
+            dict["NavIndicatorBorderThickness"] = new Thickness(1.5);
+            // Fields drawn by a view's own template (the editor's project combo box): hairline, accent on hover.
+            dict["FieldBorderBrush"] = dict.Contains("BorderBrush")
+                ? dict["BorderBrush"]
+                : app?.TryFindResource("BorderBrush") as Brush ?? Brushes.Gray;
+            dict["FieldHoverBorderBrush"] = app?.TryFindResource("PrimaryBrush") as Brush ?? Brushes.DodgerBlue;
+            dict["FieldBorderThickness"] = new Thickness(1);
+            dict["FieldPopupBorderBrush"] = dict["FieldBorderBrush"];
+            // Equalizer slider groove (Soll-Zeiten).
+            dict["SliderGrooveBorderBrush"] = dict["FieldBorderBrush"];
+            dict["SliderGrooveBorderThickness"] = new Thickness(1);
+            // The track around a group of pills (presets, Settings tabs, absence palette): the hairline colour.
+            dict["PillTrackBorderBrush"] = dict.Contains("BorderBrush")
+                ? dict["BorderBrush"]
+                : app?.TryFindResource("BorderBrush") as Brush ?? Brushes.Gray;
         }
 
         // Tokens for the shared control styles in App.xaml (Phase 5). The rule is the same as for

@@ -1520,7 +1520,7 @@ namespace ArbeitszeitBericht.Views
 
         // A resource reference, not FindResource: a fixed brush replaced the XAML's DynamicResource,
         // so after a theme change the pill kept the old color until the next navigation.
-        NavSlidingIndicator.SetResourceReference(Border.BorderBrushProperty, "PrimaryBrush");
+        NavSlidingIndicator.SetResourceReference(Border.BorderBrushProperty, "NavIndicatorBorderBrush");
 
         if (animate && IsLoaded)
         {
@@ -2320,7 +2320,7 @@ namespace ArbeitszeitBericht.Views
     // changes (App.PerformanceSettingsChanged).
     private void ApplyDashboardTopLayout()
     {
-      bool floating = App.CurrentLayoutMode == AppLayoutMode.Floating;
+      bool floating = App.EffectiveLayoutMode == AppLayoutMode.Floating;
       DashboardSlab.Visibility = floating ? Visibility.Visible : Visibility.Collapsed;
       if (floating)
       {

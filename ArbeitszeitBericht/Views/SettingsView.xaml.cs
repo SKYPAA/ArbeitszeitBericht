@@ -196,7 +196,8 @@ namespace ArbeitszeitBericht.Views
 
                 if (width <= 0 || height <= 0) return;
 
-                SlidingIndicator.BorderBrush = (Brush)FindResource("PrimaryBrush");
+                // A resource reference (not a fixed brush), so a theme change recolors the pill at once.
+                SlidingIndicator.SetResourceReference(Border.BorderBrushProperty, "NavIndicatorBorderBrush");
 
                 if (animate && _isViewLoaded)
                 {

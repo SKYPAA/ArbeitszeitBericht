@@ -23,6 +23,11 @@
                 Opacity="{DynamicResource TitleBarBackgroundOpacity}"
                 IsHitTestVisible="False"/>
 
+        <!-- Windows 98 only (Collapsed in every other theme): the navy gradient of the active title bar. -->
+        <Border Background="{DynamicResource Win98TitleBarBrush}" Margin="2"
+                Visibility="{DynamicResource RetroTitleBarVisibility}"
+                IsHitTestVisible="False"/>
+
         <Border Background="Transparent" Padding="{DynamicResource TitleBarBorderThickness}">
         <Grid>
             <!-- Bind Title to parent Window's Title and show indicators -->
@@ -32,7 +37,7 @@
                    RenderOptions.BitmapScalingMode="HighQuality"/>
                 <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" 
                        VerticalAlignment="Center" 
-                       Foreground="{DynamicResource TextBrush}" FontSize="12" FontWeight="SemiBold"/>
+                       Foreground="{DynamicResource TitleBarForegroundBrush}" FontSize="12" FontWeight="{DynamicResource TitleBarFontWeight}"/>
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent">
