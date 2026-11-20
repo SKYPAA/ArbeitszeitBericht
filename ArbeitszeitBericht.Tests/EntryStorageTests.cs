@@ -36,6 +36,19 @@ public class EntryStorageTests
         Assert.Equal(TimeSpan.FromHours(4).Ticks, db.Scalar("SELECT MAX(DurationTicks) FROM TimeEntries"));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Save_LastRowWithoutProject_DoesNotCreateAnEmptyProject(string blank)
+    {
+        using var db = new TestDatabase();
+
+        db.SaveDay(Day, ("08:00", "ProjA"), ("12:00", blank));
+
+        Assert.Equal(0L, db.Scalar("SELECT COUNT(*) FROM Projects WHERE TRIM(Name) = ''"));
+        Assert.Equal(TimeSpan.FromHours(4).Ticks, db.Scalar("SELECT MAX(DurationTicks) FROM TimeEntries"));
+    }
+
     [Fact]
     public void Save_ReplacesThePreviousEntriesOfThatDayOnly()
     {

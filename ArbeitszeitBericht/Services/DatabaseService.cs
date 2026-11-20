@@ -2054,8 +2054,10 @@ namespace ArbeitszeitBericht.Services
           previousProject = entry.Project ?? string.Empty;
         }
 
-        // Insert the final cap entry (StartTime == EndTime, DurationTicks == 0)
-        if (previousTime != TimeSpan.Zero)
+        // Insert the final cap entry (StartTime == EndTime, DurationTicks == 0). A last row that has a
+        // time but no project yet (blank or whitespace) gets no cap: GetOrCreateProjectId would create a
+        // project with an empty name for it. The segment before it is already stored above.
+        if (previousTime != TimeSpan.Zero && !string.IsNullOrWhiteSpace(previousProject))
         {
           long projectId = GetOrCreateProjectId(connection, transaction, previousProject);
 
