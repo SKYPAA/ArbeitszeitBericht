@@ -15,6 +15,7 @@ namespace ArbeitszeitBericht.Views
     public partial class SettingsView : UserControl
     {
         public event EventHandler<bool>? LogVisibilityChanged;
+        public event EventHandler<bool>? DeveloperOptionsChanged;
         public event EventHandler<string>? DatabasePathChanged;
         public event EventHandler<bool>? BreakWarningsSettingChanged;
         public event EventHandler? HeatMapConfigChanged;
@@ -269,6 +270,7 @@ namespace ArbeitszeitBericht.Views
 
                 // Sync log visibility checkbox
                 CheckBoxShowLog.IsChecked = Properties.Settings.Default.IsLogVisible;
+                CheckBoxDeveloperOptions.IsChecked = Properties.Settings.Default.DeveloperOptions;
 
                 // Sync AutoBackup
                 CheckBoxAutoBackup.IsChecked = Properties.Settings.Default.AutoBackup;
@@ -802,6 +804,14 @@ namespace ArbeitszeitBericht.Views
             Properties.Settings.Default.IsLogVisible = isChecked;
             Properties.Settings.Default.Save();
             LogVisibilityChanged?.Invoke(this, isChecked);
+        }
+
+        private void CheckBoxDeveloperOptions_Click(object sender, RoutedEventArgs e)
+        {
+            bool isChecked = CheckBoxDeveloperOptions.IsChecked == true;
+            Properties.Settings.Default.DeveloperOptions = isChecked;
+            Properties.Settings.Default.Save();
+            DeveloperOptionsChanged?.Invoke(this, isChecked);
         }
 
         private void ButtonOptimizeDb_Click(object sender, RoutedEventArgs e)

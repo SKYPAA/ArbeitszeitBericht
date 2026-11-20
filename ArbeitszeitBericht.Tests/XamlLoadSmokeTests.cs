@@ -51,6 +51,7 @@ public class XamlLoadSmokeTests
     [Fact] public void TextEditor() => LoadsAndLaysOut(() => new TextEditorControl());
     [Fact] public void ProjectManagement() => LoadsAndLaysOut(() => new ProjectManagementView());
     [Fact] public void MainWindowShell() => Sta(() => { EnsureApp(); _ = new MainWindow(); });
+    [Fact] public void SqlConsole() => LoadsAndLaysOut(() => new SqlConsoleView(() => ""));
     [Fact] public void TargetHours() => LoadsAndLaysOut(() => new TargetHoursView());
     // The tracker window only needs its host once it is shown; the constructor just loads the XAML.
     [Fact] public void EdgeTracker() => Sta(() => { EnsureApp(); _ = new EdgeTrackerWindow(new NoEdgeTrackerHost()); });

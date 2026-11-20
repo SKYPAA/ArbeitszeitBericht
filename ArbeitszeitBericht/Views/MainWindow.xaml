@@ -398,7 +398,7 @@
                                                                         <!-- Search Icon (always shown - unlike editor tabs there's no per-item
                                                                                  date to fall back to when the sidebar is collapsed) -->
                                                                         <local:Icon x:Name="SearchIcon" Grid.Column="0" Width="14" Height="14" Fill="{DynamicResource SecondaryTextBrush}" Margin="2,0,0,0" VerticalAlignment="Center"
-                                                                                  Kind="Search"/>
+                                                                                  Kind="{Binding Icon}"/>
 
                                                                         <!-- Full Title Text (Visible ONLY in expanded mode) -->
                                                                         <TextBlock x:Name="FullTitleText" Grid.Column="1" Margin="6,0,0,0" Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}">
@@ -518,6 +518,103 @@
                                                         CalendarOpened="DatePicker_CalendarOpened"
                                                         SelectedDateChanged="DatePickerAddDay_SelectedDateChanged"
                                                         Style="{StaticResource SidebarAddDayDatePickerStyle}"/>
+
+                                            <!-- Separator before the SQL-console tab group (only while a SQL tab is open) -->
+                                            <Border x:Name="SeparatorSqlTabs" Height="1" Background="{DynamicResource BorderBrush}" Margin="4" Visibility="{Binding HasItems, ElementName=SqlTabsItemsControl, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+
+                                            <!-- Developer SQL tabs (SqlConsoleView) - their own group, separate from the project-search and editor tabs -->
+                                            <ItemsControl x:Name="SqlTabsItemsControl">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Click="ButtonSelectSqlTab_Click" Tag="{Binding}" Margin="0,0,0,2" Cursor="Hand" ToolTip="{Binding Title}">
+                                                            <Button.Template>
+                                                                <ControlTemplate TargetType="Button">
+                                                                <Border x:Name="TabItemBorder" Height="34" CornerRadius="8" Padding="4,6">
+                                                                    <Border.Background>
+                                                                        <MultiBinding Converter="{StaticResource NavItemHoverBackgroundConverter}">
+                                                                            <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="IsMouseOver"/>
+                                                                            <Binding Path="IsSelected"/>
+                                                                        </MultiBinding>
+                                                                    </Border.Background>
+                                                                    <Grid>
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="Auto"/>
+                                                                            <ColumnDefinition Width="*"/>
+                                                                            <ColumnDefinition Width="Auto"/>
+                                                                        </Grid.ColumnDefinitions>
+
+                                                                        <!-- Search Icon (always shown - unlike editor tabs there's no per-item
+                                                                                 date to fall back to when the sidebar is collapsed) -->
+                                                                        <local:Icon x:Name="SearchIcon" Grid.Column="0" Width="14" Height="14" Fill="{DynamicResource SecondaryTextBrush}" Margin="2,0,0,0" VerticalAlignment="Center"
+                                                                                  Kind="{Binding Icon}"/>
+
+                                                                        <!-- Full Title Text (Visible ONLY in expanded mode) -->
+                                                                        <TextBlock x:Name="FullTitleText" Grid.Column="1" Margin="6,0,0,0" Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}">
+                                                                            <TextBlock.Style>
+                                                                                <Style TargetType="TextBlock">
+                                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                                    <Style.Triggers>
+                                                                                        <DataTrigger Binding="{Binding IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                                        </DataTrigger>
+                                                                                    </Style.Triggers>
+                                                                                </Style>
+                                                                            </TextBlock.Style>
+                                                                        </TextBlock>
+
+                                                                        <!-- Close Tab 'x' Button -->
+                                                                        <Button Grid.Column="2" Style="{StaticResource IconButtonDangerStyle}" Width="16" Height="16" VerticalAlignment="Center"
+                                                                                    Click="ButtonCloseSqlTab_Click" Tag="{Binding}" ToolTip="Tab schließen (Strg+W)" Margin="-2,0,0,0">
+                                                                                        <local:Icon Kind="Close" Width="9" Height="9"/>
+                                                                                    </Button>
+                                                                    </Grid>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                            </Button.Template>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <!-- Developer option: opens the SQL console tab (visible only with "Entwickleroptionen" on) -->
+                                            <Button x:Name="ButtonOpenSqlConsole" Height="34" Visibility="Collapsed" Cursor="Hand"
+                                                    Click="ButtonOpenSqlConsole_Click" ToolTip="Neue SQL-Abfrage öffnen (Strg+Umschalt+Q)">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="border" Background="Transparent" CornerRadius="6" Padding="6,6,4,6">
+                                                            <Grid x:Name="contentGrid">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <local:Icon x:Name="iconPath" Grid.Column="0" Width="14" Height="14" Fill="{DynamicResource PrimaryBrush}" Margin="2,0,6,0" VerticalAlignment="Center" Kind="Database"/>
+                                                                <TextBlock Grid.Column="1" Text="Neue SQL-Abfrage" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                            </Grid>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="border" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                                                            </Trigger>
+                                                            <DataTrigger Binding="{Binding IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                <Setter TargetName="contentGrid" Property="HorizontalAlignment" Value="Center"/>
+                                                                <Setter TargetName="iconPath" Property="Margin" Value="0"/>
+                                                                <Setter TargetName="border" Property="Padding" Value="6,8,6,8"/>
+                                                            </DataTrigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
                                         </StackPanel>
                                 </Grid>
                             </StackPanel>
@@ -899,7 +996,7 @@
                     <local:TargetHoursView x:Name="TargetHoursCtrl" Visibility="Collapsed" TargetHoursSaved="TargetHoursCtrl_TargetHoursSaved"/>
 
                     <!-- 5. Einstellungen View -->
-                    <local:SettingsView x:Name="SettingsCtrl" Visibility="Collapsed" LogVisibilityChanged="SettingsCtrl_LogVisibilityChanged" DatabasePathChanged="SettingsCtrl_DatabasePathChanged" BreakWarningsSettingChanged="SettingsCtrl_BreakWarningsSettingChanged" HeatMapConfigChanged="SettingsCtrl_HeatMapConfigChanged"/>
+                    <local:SettingsView x:Name="SettingsCtrl" Visibility="Collapsed" LogVisibilityChanged="SettingsCtrl_LogVisibilityChanged" DeveloperOptionsChanged="SettingsCtrl_DeveloperOptionsChanged" DatabasePathChanged="SettingsCtrl_DatabasePathChanged" BreakWarningsSettingChanged="SettingsCtrl_BreakWarningsSettingChanged" HeatMapConfigChanged="SettingsCtrl_HeatMapConfigChanged"/>
 
                     <!-- 6. Dynamic Editor Tab Host Grid -->
                     <Grid x:Name="EditorHostGrid" Visibility="Collapsed"/>

@@ -1,0 +1,144 @@
+<UserControl x:Class="ArbeitszeitBericht.Views.SqlConsoleView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
+             xmlns:avalonedit="http://icsharpcode.net/sharpdevelop/avalonedit"
+             mc:Ignorable="d"
+             d:DesignHeight="600" d:DesignWidth="800"
+             Foreground="{DynamicResource TextBrush}"
+             PreviewKeyDown="Root_PreviewKeyDown">
+
+    <!-- Developer SQL tab (only reachable with "Entwickleroptionen" on) - hosted in the SQL tab group of the
+         sidebar, see MainWindow.OpenNewSqlTab. The editor sits directly on the page background (no card);
+         editor and result are separated by a draggable splitter like the application log. -->
+    <UserControl.Resources>
+        <Style x:Key="SqlSplitterStyle" TargetType="GridSplitter">
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="ResizeDirection" Value="Rows"/>
+            <Setter Property="ResizeBehavior" Value="PreviousAndNext"/>
+            <Setter Property="Cursor" Value="SizeNS"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GridSplitter">
+                        <Border x:Name="splitterBorder" Background="Transparent">
+                            <Border x:Name="line" Height="1" VerticalAlignment="Center" Background="{DynamicResource BorderBrush}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="line" Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+                                <Setter TargetName="line" Property="Height" Value="2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Padding="20,15,20,12" Style="{StaticResource ViewHeaderBar}">
+            <StackPanel>
+                <TextBlock x:Name="TextHeading" Text="SQL-Abfrage" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
+                <TextBlock x:Name="TextSubtitle" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="{DynamicResource SearchViewContentMargin}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Toolbar -->
+            <Grid Grid.Row="0" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="ButtonRun" Grid.Column="0" Style="{StaticResource PrimaryButton}" Click="ButtonRun_Click" VerticalAlignment="Center"
+                        ToolTip="Ausführen (F5 oder Strg+Enter)" MinWidth="120">
+                    <StackPanel Orientation="Horizontal">
+                        <local:Icon Kind="Play" Margin="0,0,6,0"/>
+                        <TextBlock Text="Ausführen (F5)" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <WrapPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <CheckBox x:Name="CheckBoxAllowWrite" Content="Schreibzugriff erlauben" Margin="0,0,16,0" VerticalAlignment="Center"
+                              Click="CheckBoxAllowWrite_Click"
+                              ToolTip="Aus (Standard): Die Datenbank wird schreibgeschützt geöffnet, SQLite lehnt jede Änderung ab."/>
+                    <Button Content="Tabellen" Style="{StaticResource SecondaryButtonStyle}" Click="ButtonSample_Click" Tag="tables" Margin="0,0,8,0"/>
+                    <Button Content="Einträge" Style="{StaticResource SecondaryButtonStyle}" Click="ButtonSample_Click" Tag="entries" Margin="0,0,8,0"/>
+                    <Button Content="Projekte" Style="{StaticResource SecondaryButtonStyle}" Click="ButtonSample_Click" Tag="projects"/>
+                </WrapPanel>
+            </Grid>
+
+            <!-- Editor (top) | splitter | result (bottom) -->
+            <Grid Grid.Row="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" MinHeight="80"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*" MinHeight="80"/>
+                </Grid.RowDefinitions>
+
+                <!-- SQL editor straight on the page background: no card, no border. AvalonEdit provides the
+                     line numbers; the coloring is SqlColorizer (code-behind). -->
+                <avalonedit:TextEditor x:Name="Editor" Grid.Row="0"
+                                       Background="Transparent" BorderThickness="0" Padding="0,2,0,2"
+                                       Foreground="{DynamicResource TextBrush}"
+                                       FontFamily="Consolas" FontSize="13"
+                                       ShowLineNumbers="True"
+                                       LineNumbersForeground="{DynamicResource SecondaryTextBrush}"
+                                       WordWrap="True"
+                                       HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"/>
+
+                <GridSplitter Grid.Row="1" Style="{StaticResource SqlSplitterStyle}"/>
+
+                <!-- Result area: status line, then the grid / the error / a hint -->
+                <Grid Grid.Row="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock x:Name="TextStatus" Grid.Row="0" FontSize="12" Margin="0,0,0,6" TextWrapping="Wrap"
+                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+
+                    <Grid Grid.Row="1">
+                        <DataGrid x:Name="DataGridResult"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  HeadersVisibility="Column"
+                                  GridLinesVisibility="All"
+                                  SelectionUnit="FullRow"
+                                  SelectionMode="Extended"
+                                  CanUserReorderColumns="False"
+                                  ClipboardCopyMode="IncludeHeader"
+                                  EnableRowVirtualization="True"
+                                  Visibility="Collapsed"/>
+
+                        <!-- The database's error message, selectable -->
+                        <TextBox x:Name="TextError" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                                 FontFamily="Consolas" FontSize="13" Foreground="{DynamicResource ErrorBrush}"
+                                 Background="Transparent" BorderThickness="0" Padding="0"
+                                 VerticalScrollBarVisibility="Auto" VerticalAlignment="Top"
+                                 Visibility="Collapsed"/>
+
+                        <TextBlock x:Name="TextHint" Text="Noch keine Abfrage ausgeführt. F5 führt den Text (oder die Auswahl) aus."
+                                   FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

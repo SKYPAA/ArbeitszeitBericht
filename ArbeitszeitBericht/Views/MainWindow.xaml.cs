@@ -65,7 +65,9 @@ namespace ArbeitszeitBericht.Views
   {
     public string Id { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
-    public ProjectSearchView Control { get; set; } = null!;
+    // A ProjectSearchView, or the developer SqlConsoleView (the tab group holds every "tool" tab).
+    public UserControl Control { get; set; } = null!;
+    public Helpers.IconKind Icon { get; set; } = Helpers.IconKind.Search;
 
     private bool _isSelected;
     public bool IsSelected
@@ -92,6 +94,9 @@ namespace ArbeitszeitBericht.Views
   {
     public ObservableCollection<EditorTabItem> EditorTabs { get; } = new();
     public ObservableCollection<ProjectSearchTabItem> ProjectSearchTabs { get; } = new();
+    // Developer SQL tabs (SqlConsoleView): same item type as the project-search tabs, but their own
+    // sidebar group (SqlTabsItemsControl) and their own nav kind "Sql"; they share ProjectSearchHostGrid.
+    public ObservableCollection<ProjectSearchTabItem> SqlTabs { get; } = new();
 
     public static readonly DependencyProperty IsSidebarCollapsedProperty =
         DependencyProperty.Register(nameof(IsSidebarCollapsed), typeof(bool), typeof(MainWindow),
@@ -168,6 +173,7 @@ namespace ArbeitszeitBericht.Views
       DataContext = this;
       EditorTabsItemsControl.ItemsSource = EditorTabs;
       ProjectSearchTabsItemsControl.ItemsSource = ProjectSearchTabs;
+      SqlTabsItemsControl.ItemsSource = SqlTabs;
       SizeChanged += MainWindow_SizeChanged;
       Loaded += MainWindow_Loaded;
       PreviewMouseDown += MainWindow_PreviewMouseDown;
@@ -763,6 +769,7 @@ namespace ArbeitszeitBericht.Views
       }
 
       ApplyCardVisibility();
+      ButtonOpenSqlConsole.Visibility = config.DeveloperOptions ? Visibility.Visible : Visibility.Collapsed;
 
       Log.Information($"Konfiguration geladen");
     }
@@ -998,6 +1005,11 @@ namespace ArbeitszeitBericht.Views
         CycleSidebarEntry(-1);
         handled = true;
       }
+      else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.Q && Properties.Settings.Default.DeveloperOptions)
+      {
+        OpenNewSqlTab();
+        handled = true;
+      }
       else if (modifiers == ModifierKeys.Alt)
       {
         if (key == Key.Left) { NavigateHistoryBack(); handled = true; }
@@ -1015,7 +1027,7 @@ namespace ArbeitszeitBericht.Views
       }
     }
 
-    // Strg+W: closes the active editor or project-search tab (the editor asks to save first).
+    // Strg+W: closes the active editor, project-search or SQL tab (the editor asks to save first).
     private bool CloseActiveTab()
     {
       if (ActiveNavView == "Editor" && EditorTabs.FirstOrDefault(t => t.IsSelected) is { } editorTab)
@@ -1026,6 +1038,11 @@ namespace ArbeitszeitBericht.Views
       if (ActiveNavView == "ProjectSearch" && ProjectSearchTabs.FirstOrDefault(t => t.IsSelected) is { } searchTab)
       {
         CloseProjectSearchTab(searchTab);
+        return true;
+      }
+      if (ActiveNavView == "Sql" && SqlTabs.FirstOrDefault(t => t.IsSelected) is { } sqlTab)
+      {
+        CloseSqlTab(sqlTab);
         return true;
       }
       return false;
@@ -1041,12 +1058,14 @@ namespace ArbeitszeitBericht.Views
       };
       entries.AddRange(ProjectSearchTabs.Select(t => ("ProjectSearch", (string?)t.Id)));
       entries.AddRange(EditorTabs.Select(t => ("Editor", (string?)t.Id)));
+      entries.AddRange(SqlTabs.Select(t => ("Sql", (string?)t.Id)));
       entries.Add(("Settings", null));
 
       string? currentTabId = ActiveNavView switch
       {
         "Editor" => EditorTabs.FirstOrDefault(t => t.IsSelected)?.Id,
         "ProjectSearch" => ProjectSearchTabs.FirstOrDefault(t => t.IsSelected)?.Id,
+        "Sql" => SqlTabs.FirstOrDefault(t => t.IsSelected)?.Id,
         _ => null
       };
       int current = entries.FindIndex(entry => entry.Kind == ActiveNavView && entry.TabId == currentTabId);
@@ -1097,6 +1116,7 @@ namespace ArbeitszeitBericht.Views
       {
         "Editor" => EditorTabs.FirstOrDefault(t => t.IsSelected)?.Id,
         "ProjectSearch" => ProjectSearchTabs.FirstOrDefault(t => t.IsSelected)?.Id,
+        "Sql" => SqlTabs.FirstOrDefault(t => t.IsSelected)?.Id,
         _ => null
       };
 
@@ -1124,6 +1144,7 @@ namespace ArbeitszeitBericht.Views
       {
         "Editor" => EditorTabs.Any(t => t.Id == entry.TabId),
         "ProjectSearch" => ProjectSearchTabs.Any(t => t.Id == entry.TabId),
+        "Sql" => SqlTabs.Any(t => t.Id == entry.TabId),
         _ => true
       };
     }
@@ -1159,6 +1180,10 @@ namespace ArbeitszeitBericht.Views
         case "ProjectSearch":
           var searchTab = ProjectSearchTabs.FirstOrDefault(t => t.Id == entry.TabId);
           if (searchTab != null) SelectProjectSearchTab(searchTab);
+          break;
+        case "Sql":
+          var sqlTab = SqlTabs.FirstOrDefault(t => t.Id == entry.TabId);
+          if (sqlTab != null) SelectSqlTab(sqlTab);
           break;
       }
     }
@@ -1330,6 +1355,16 @@ namespace ArbeitszeitBericht.Views
         }
       }
 
+      if (ActiveNavView == "Sql")
+      {
+        var selectedSqlTab = SqlTabs.FirstOrDefault(t => t.IsSelected);
+        if (selectedSqlTab != null)
+        {
+          UpdateNavSlidingIndicatorForSqlTab(selectedSqlTab, animate: animate);
+          return;
+        }
+      }
+
       Button? target = ActiveNavView switch
       {
         "Dashboard" => NavButtonDashboard,
@@ -1455,7 +1490,7 @@ namespace ArbeitszeitBericht.Views
           };
           fadeOut.Completed += (s, e) =>
           {
-            if (ActiveNavView != "Dashboard" && ActiveNavView != "Absence" && ActiveNavView != "Projects" && ActiveNavView != "TargetHours" && ActiveNavView != "Editor" && ActiveNavView != "ProjectSearch")
+            if (ActiveNavView != "Dashboard" && ActiveNavView != "Absence" && ActiveNavView != "Projects" && ActiveNavView != "TargetHours" && ActiveNavView != "Editor" && ActiveNavView != "ProjectSearch" && ActiveNavView != "Sql")
             {
               NavSlidingIndicator.Visibility = Visibility.Collapsed;
             }
@@ -1797,6 +1832,138 @@ namespace ArbeitszeitBericht.Views
       SelectProjectSearchTab(tab);
     }
 
+    // Developer option: opens a NEW SQL tab ("SQL 1", "SQL 2", ...). Only with "Entwickleroptionen" on.
+    // Strg+Umschalt+Q and the sidebar button both end up here.
+    public void OpenNewSqlTab()
+    {
+      if (!Properties.Settings.Default.DeveloperOptions) return;
+
+      int number = 1;
+      while (SqlTabs.Any(t => t.Id == $"sql-{number}")) number++;
+
+      var control = new SqlConsoleView(() =>
+      {
+        string path = TextBoxDataPath.Text;
+        return string.IsNullOrEmpty(path) ? Properties.Settings.Default.FolderPath : path;
+      });
+      control.DatabaseModified += (s, e) =>
+      {
+        MarkProjectsCacheStale();
+        RefreshDashboardIfValid();
+      };
+
+      var tab = new ProjectSearchTabItem
+      {
+        Id = $"sql-{number}",
+        Title = $"SQL {number}",
+        Icon = Helpers.IconKind.Database,
+        Control = control
+      };
+      SqlTabs.Add(tab);
+      SelectSqlTab(tab);
+    }
+
+    private void ButtonOpenSqlConsole_Click(object sender, RoutedEventArgs e) => OpenNewSqlTab();
+
+    private void SettingsCtrl_DeveloperOptionsChanged(object? sender, bool enabled)
+    {
+      ButtonOpenSqlConsole.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+      if (!enabled)
+      {
+        foreach (var tab in SqlTabs.ToList()) CloseSqlTab(tab);
+      }
+    }
+
+    public void SelectSqlTab(ProjectSearchTabItem? tab, Button? targetButton = null)
+    {
+      if (tab == null) return;
+
+      DeselectAllTabs();
+      ActiveNavView = "Sql";
+      tab.IsSelected = true;
+
+      GridDashboard.Visibility = Visibility.Collapsed;
+      AbsenceCtrl.Visibility = Visibility.Collapsed;
+      ProjectsCtrl.Visibility = Visibility.Collapsed;
+      TargetHoursCtrl.Visibility = Visibility.Collapsed;
+      if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
+      EditorHostGrid.Visibility = Visibility.Collapsed;
+
+      ProjectSearchHostGrid.Children.Clear();
+      ProjectSearchHostGrid.Children.Add(tab.Control);
+      ProjectSearchHostGrid.Visibility = Visibility.Visible;
+      UpdateNavSlidingIndicatorForSqlTab(tab, animate: true, targetButton: targetButton);
+      RecordNavHistory();
+    }
+
+    public void CloseSqlTab(ProjectSearchTabItem tab)
+    {
+      if (tab == null) return;
+
+      int index = SqlTabs.IndexOf(tab);
+      bool wasSelected = tab.IsSelected;
+      SqlTabs.Remove(tab);
+
+      if (wasSelected)
+      {
+        ProjectSearchHostGrid.Children.Clear();
+        if (SqlTabs.Count > 0)
+        {
+          SelectSqlTab(SqlTabs[Math.Min(index, SqlTabs.Count - 1)]);
+        }
+        else
+        {
+          SelectDashboardView();
+        }
+      }
+      else
+      {
+        UpdateNavSlidingIndicatorForCurrentView(animate: false);
+      }
+    }
+
+    // Mirror of UpdateNavSlidingIndicatorForProjectSearchTab, for the SQL tab group.
+    private void UpdateNavSlidingIndicatorForSqlTab(ProjectSearchTabItem tab, bool animate = true, Button? targetButton = null)
+    {
+      Button? FindButton() => targetButton
+        ?? (SqlTabsItemsControl.ItemContainerGenerator.ContainerFromItem(tab) is FrameworkElement container
+            ? (container as Button ?? FindVisualChild<Button>(container))
+            : null)
+        ?? FindVisualChildMatching<Button>(SqlTabsItemsControl, b => ReferenceEquals(b.Tag, tab) || ReferenceEquals(b.DataContext, tab));
+
+      var btn = FindButton();
+      if (btn != null && btn.ActualWidth > 0 && btn.ActualHeight > 0)
+      {
+        UpdateNavSlidingIndicator(btn, animate);
+        return;
+      }
+
+      // The new item's container is not generated/measured yet: try again once layout has run.
+      Dispatcher.BeginInvoke(new Action(() =>
+      {
+        if (ActiveNavView != "Sql" || !tab.IsSelected) return;
+        var late = FindButton();
+        if (late != null) UpdateNavSlidingIndicator(late, animate);
+      }), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void ButtonSelectSqlTab_Click(object sender, RoutedEventArgs e)
+    {
+      if (sender is Button btn && btn.Tag is ProjectSearchTabItem tab)
+      {
+        SelectSqlTab(tab, btn);
+      }
+    }
+
+    private void ButtonCloseSqlTab_Click(object sender, RoutedEventArgs e)
+    {
+      e.Handled = true;
+      if (sender is Button btn && btn.Tag is ProjectSearchTabItem tab)
+      {
+        CloseSqlTab(tab);
+      }
+    }
+
     public void SelectProjectSearchTab(ProjectSearchTabItem? tab, Button? targetButton = null)
     {
       if (tab == null) return;
@@ -1888,6 +2055,10 @@ namespace ArbeitszeitBericht.Views
         t.IsSelected = false;
       }
       foreach (var t in ProjectSearchTabs)
+      {
+        t.IsSelected = false;
+      }
+      foreach (var t in SqlTabs)
       {
         t.IsSelected = false;
       }

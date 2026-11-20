@@ -945,6 +945,9 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
                                     <TextBlock Grid.Row="0" Grid.Column="0" Text="Strg + 1 … 5" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="0" Grid.Column="1" Text="Hauptübersicht, Abwesenheiten, Projekte, Soll-Zeiten, Einstellungen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
@@ -957,7 +960,7 @@
                                     <TextBlock Grid.Row="4" Grid.Column="0" Text="Strg + O" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="4" Grid.Column="1" Text="Tag öffnen … (Datumsauswahl der Seitenleiste)" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="5" Grid.Column="0" Text="Strg + W" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
-                                    <TextBlock Grid.Row="5" Grid.Column="1" Text="Aktiven Editor- oder Such-Tab schließen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="5" Grid.Column="1" Text="Aktiven Editor-, Such- oder SQL-Tab schließen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="6" Grid.Column="0" Text="Strg + Bild ↑ / Bild ↓" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="6" Grid.Column="1" Text="Hauptübersicht: vorheriger / nächster Zeitraum. Editor: vorheriger / nächster Arbeitstag" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="7" Grid.Column="0" Text="F5" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
@@ -970,6 +973,12 @@
                                     <TextBlock Grid.Row="10" Grid.Column="1" Text="Editor: Rückgängig" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="11" Grid.Column="0" Text="Strg + Y / Strg + Umschalt + Z" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="11" Grid.Column="1" Text="Editor: Wiederholen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="12" Grid.Column="0" Text="F5 / Strg + Enter" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="12" Grid.Column="1" Text="SQL-Tab (Entwickleroptionen): Text bzw. Auswahl ausführen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="13" Grid.Column="0" Text="Strg + Umschalt + Q" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="13" Grid.Column="1" Text="Neuen SQL-Tab öffnen (Entwickleroptionen)" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="14" Grid.Column="0" Text="Strg + Leertaste" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="14" Grid.Column="1" Text="SQL-Tab: Vorschläge (Befehle, Tabellen, Spalten) anzeigen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -982,6 +991,9 @@
 
                                 <CheckBox x:Name="CheckBoxShowLog" Content="Anwendungs-Log auf Hauptübersicht anzeigen" FontWeight="SemiBold" FontSize="13" Click="CheckBoxShowLog_Click"/>
                                 <TextBlock Text="Blendet die Serilog-Protokollkonsole im unteren Bereich der Hauptübersicht ein." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="24,4,0,0" TextWrapping="Wrap"/>
+
+                                <CheckBox x:Name="CheckBoxDeveloperOptions" Content="Entwickleroptionen aktivieren" FontWeight="SemiBold" FontSize="13" Margin="0,15,0,0" Click="CheckBoxDeveloperOptions_Click"/>
+                                <TextBlock Text="Schaltet Werkzeuge für Entwickler frei: In der Seitenleiste erscheint „Neue SQL-Abfrage“ (Strg+Umschalt+Q): ein eigener Tab, in dem SQL direkt gegen die Datenbank ausgeführt wird (F5). Standardmäßig schreibgeschützt." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="24,4,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

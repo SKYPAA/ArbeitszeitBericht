@@ -58,6 +58,19 @@ namespace ArbeitszeitBericht.Properties {
                 this["IsLogVisible"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool DeveloperOptions {
+            get {
+                return ((bool)(this["DeveloperOptions"]));
+            }
+            set {
+                this["DeveloperOptions"] = value;
+            }
+        }
+
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
