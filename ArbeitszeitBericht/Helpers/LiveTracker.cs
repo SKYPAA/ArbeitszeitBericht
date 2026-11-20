@@ -318,7 +318,7 @@ namespace ArbeitszeitBericht.Helpers
         /// <summary>A duration as h:mm (hours may exceed 24), with a sign when <paramref name="signed"/>.</summary>
         public static string FormatDuration(TimeSpan duration, bool signed = false)
         {
-            string sign = duration < TimeSpan.Zero ? "−" : (signed ? "+" : string.Empty);
+            string sign = duration < TimeSpan.Zero ? "-" : (signed ? "+" : string.Empty);
             TimeSpan abs = duration.Duration();
             return $"{sign}{(int)abs.TotalHours}:{abs.Minutes:00}";
         }
