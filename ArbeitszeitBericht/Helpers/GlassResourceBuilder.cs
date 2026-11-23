@@ -13,7 +13,7 @@ namespace ArbeitszeitBericht.Helpers
     //   Glass: the theme's surface brushes (WindowBackgroundBrush, ControlBackgroundBrush, ...) are
     //          redefined as translucent versions of the same theme colors - so every existing
     //          DynamicResource usage turns glassy at once and the theme keeps its character
-    //          (Nord stays slate, Amethyst stays purple, ...) - and the explicit tokens get their
+    //          (Dark stays grey, OLED stays black, ...) - and the explicit tokens get their
     //          glass look (gradient surfaces, specular rim, ...).
     //
     // Token tiers (use the lowest tier that is readable for what sits on it):

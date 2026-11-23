@@ -398,79 +398,19 @@
                                         </StackPanel>
                                     </ComboBoxItem>
 
-                                    <!-- Option 4: Nord -->
-                                    <ComboBoxItem Tag="Nord" Padding="6,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <local:Icon Kind="ThemeNord"
-                                                  Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Nord (Nordic Slate)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock Text="Kühles Schieferblau &amp; Frost-Akzente" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </ComboBoxItem>
-
-                                    <!-- Option 5: Midnight -->
+                                    <!-- Option 4: OLED -->
                                     <ComboBoxItem Tag="Midnight" Padding="6,4">
                                         <StackPanel Orientation="Horizontal">
                                             <local:Icon Kind="ThemeMidnight"
                                                   Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Midnight (OLED)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock Text="Obsidian-Schwarz &amp; Platin-Silber" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                <TextBlock Text="OLED (Pure Black)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Text="Reines Schwarz für OLED-Displays &amp; Silber-Akzente" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </ComboBoxItem>
 
-                                    <!-- Option 6: Emerald -->
-                                    <ComboBoxItem Tag="Emerald" Padding="6,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <local:Icon Kind="ThemeEmerald"
-                                                  Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Emerald (Forest)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock Text="Tiefes Wald-Teal &amp; Smaragdgrün" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </ComboBoxItem>
-
-                                    <!-- Option 7: Sunset -->
-                                    <ComboBoxItem Tag="Sunset" Padding="6,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <local:Icon Kind="ThemeSunset"
-                                                  Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Sunset (Terracotta)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock Text="Warme Terrakotta- &amp; Bernsteintöne" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </ComboBoxItem>
-
-                                    <!-- Option 8: Crimson -->
-                                    <ComboBoxItem Tag="Crimson" Padding="6,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <local:Icon Kind="ThemeCrimson"
-                                                  Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Crimson (Ruby Red)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock Text="Dunkles Rubinrot &amp; Karmesin-Akzente" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </ComboBoxItem>
-
-                                    <!-- Option 9: Amethyst -->
-                                    <ComboBoxItem Tag="Amethyst" Padding="6,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <local:Icon Kind="ThemeAmethyst"
-                                                  Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Amethyst (Synthwave Purple)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock Text="Elektrisches Violett &amp; Neon-Purpur" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </ComboBoxItem>
-
-                                    <!-- Option 10: Windows 98 (ignores Material, Layout and shadows while active) -->
+                                    <!-- Option 5: Windows 98 (ignores Material, Layout and shadows while active) -->
                                     <ComboBoxItem Tag="Win98" Padding="6,4">
                                         <StackPanel Orientation="Horizontal">
                                             <local:Icon Kind="ThemeWin98"

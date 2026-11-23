@@ -11,12 +11,8 @@ namespace ArbeitszeitBericht
         System,
         Light,
         Dark,
-        Nord,
+        // OLED: pure black (Themes/Midnight.xaml; the enum name stays "Midnight" so saved settings keep working).
         Midnight,
-        Emerald,
-        Sunset,
-        Crimson,
-        Amethyst,
         // Windows 98: classic grey 3D look (Themes/Win98.xaml + Themes/Win98/Win98Styles.xaml + Helpers/RetroChrome).
         // Overrides the material (always Solid), the layout (always Klassisch) and the shadows while it is active.
         Win98
@@ -168,9 +164,14 @@ namespace ArbeitszeitBericht
 
             // Load saved theme mode from settings
             string savedTheme = ArbeitszeitBericht.Properties.Settings.Default.ThemeMode;
-            if (Enum.TryParse<AppThemeMode>(savedTheme, true, out var mode))
+            if (Enum.TryParse<AppThemeMode>(savedTheme, true, out var mode) && Enum.IsDefined(mode))
             {
                 CurrentThemeMode = mode;
+            }
+            else if (RemovedDarkThemeNames.Contains(savedTheme, StringComparer.OrdinalIgnoreCase))
+            {
+                // Themes removed in 1.14.0.0 were all dark: keep the user on a dark look instead of resetting to System.
+                CurrentThemeMode = AppThemeMode.Dark;
             }
             else
             {
@@ -531,6 +532,9 @@ namespace ArbeitszeitBericht
             PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
+        // Saved ThemeMode values of themes that no longer exist (all of them were dark).
+        private static readonly string[] RemovedDarkThemeNames = { "Nord", "Emerald", "Sunset", "Crimson", "Amethyst" };
+
         public static void ApplyTheme()
         {
             string themeXamlPath;
@@ -546,28 +550,8 @@ namespace ArbeitszeitBericht
                     themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/Dark.xaml";
                     isDark = true;
                     break;
-                case AppThemeMode.Nord:
-                    themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/Nord.xaml";
-                    isDark = true;
-                    break;
                 case AppThemeMode.Midnight:
                     themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/Midnight.xaml";
-                    isDark = true;
-                    break;
-                case AppThemeMode.Emerald:
-                    themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/Emerald.xaml";
-                    isDark = true;
-                    break;
-                case AppThemeMode.Sunset:
-                    themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/Sunset.xaml";
-                    isDark = true;
-                    break;
-                case AppThemeMode.Crimson:
-                    themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/Crimson.xaml";
-                    isDark = true;
-                    break;
-                case AppThemeMode.Amethyst:
-                    themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/Amethyst.xaml";
                     isDark = true;
                     break;
                 case AppThemeMode.Win98:
