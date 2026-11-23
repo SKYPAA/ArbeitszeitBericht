@@ -228,6 +228,19 @@ namespace ArbeitszeitBericht.Views
                     ToastCardBorder.BorderBrush = (Brush)FindResource("PrimaryBrush");
                     break;
             }
+
+            // Windows 98: a tooltip-yellow note with a black frame instead of the coloured card (the icon keeps
+            // the type colour). A local value beats the card's style, so it is cleared again in other themes.
+            if (App.IsRetroTheme)
+            {
+                ToastCardBorder.Background = (Brush)FindResource("Win98InfoBrush");
+                ToastCardBorder.BorderBrush = Brushes.Black;
+                IconBadgeBorder.Background = Brushes.Transparent;
+            }
+            else
+            {
+                ToastCardBorder.ClearValue(Border.BackgroundProperty);
+            }
         }
     }
 }

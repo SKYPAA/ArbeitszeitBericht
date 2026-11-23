@@ -198,9 +198,9 @@
                                         <Border x:Name="NavSlidingIndicator"
                                                 HorizontalAlignment="Left" VerticalAlignment="Top"
                                                 CornerRadius="8"
-                                                Background="{DynamicResource ControlHoverBrush}"
-                                                BorderBrush="{DynamicResource PrimaryBrush}"
-                                                BorderThickness="1.5" Style="{StaticResource LensPillStyle}"
+                                                Background="{DynamicResource NavIndicatorBackgroundBrush}"
+                                                BorderBrush="{DynamicResource NavIndicatorBorderBrush}"
+                                                BorderThickness="{DynamicResource NavIndicatorBorderThickness}" Style="{StaticResource LensPillStyle}"
                                                 IsHitTestVisible="False">
                                             <Border.RenderTransform>
                                                 <TranslateTransform x:Name="NavIndicatorTransform" X="0" Y="0"/>
@@ -647,7 +647,7 @@
                                             </StackPanel>
                                         </Border>
                                         <!-- Selection indicator overlay: does not participate in content layout, so toggling it never shifts the icon -->
-                                        <Border x:Name="selectionBorder" IsHitTestVisible="False" CornerRadius="6" BorderThickness="1.5" BorderBrush="Transparent">
+                                        <Border x:Name="selectionBorder" IsHitTestVisible="False" CornerRadius="6" BorderThickness="{DynamicResource NavIndicatorBorderThickness}" BorderBrush="{DynamicResource NavIndicatorBorderBrush}" Opacity="0">
                                             <!-- Lens look like the sliding pill of the other items (top "Glas-Effekte" stage):
                                                  visible only while Einstellungen is the active view; the label it refracts is
                                                  the button's own content. -->
@@ -657,8 +657,8 @@
                                     </Grid>
                                     <ControlTemplate.Triggers>
                                         <DataTrigger Binding="{Binding ActiveNavView, RelativeSource={RelativeSource AncestorType=Window}}" Value="Settings">
-                                            <Setter TargetName="border" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
-                                            <Setter TargetName="selectionBorder" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                            <Setter TargetName="border" Property="Background" Value="{DynamicResource NavIndicatorBackgroundBrush}"/>
+                                            <Setter TargetName="selectionBorder" Property="Opacity" Value="1"/>
                                             <Setter TargetName="lensLayer" Property="Opacity" Value="1"/>
                                         </DataTrigger>
                                         <Trigger Property="IsMouseOver" Value="True">
@@ -708,7 +708,7 @@
 
                                 <!-- Group 1: Segmented Period Selector -->
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,15,4">
-                                    <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="3">
+                                    <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource PillTrackBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="3">
                                         <Grid x:Name="GridPresetContainer">
                                             <!-- Hover Indicator: sits behind the selection pill, so hovering an already-
                                                  selected preset still shows the selection on top rather than being

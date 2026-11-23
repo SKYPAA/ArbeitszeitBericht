@@ -4,8 +4,7 @@
              xmlns:converters="clr-namespace:ArbeitszeitBericht.Converters"
              xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
              xmlns:views="clr-namespace:ArbeitszeitBericht.Views"
-             xmlns:effects="clr-namespace:ArbeitszeitBericht.Effects"
-             StartupUri="Views/MainWindow.xaml">
+             xmlns:effects="clr-namespace:ArbeitszeitBericht.Effects">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -14,6 +13,13 @@
 
             <!-- Shared Calendar & Heat Map Styles -->
             <converters:DayColorConverter x:Key="DayColorConverter"/>
+
+            <!-- Windows 98 theme switches (Themes/Win98/Win98Styles.xaml redefines them): elements only that theme
+                 shows are bound to RetroVisibility, the modern ones it replaces to ModernVisibility. -->
+            <Visibility x:Key="RetroVisibility">Collapsed</Visibility>
+            <Visibility x:Key="ModernVisibility">Visible</Visibility>
+            <Visibility x:Key="RetroTitleBarVisibility">Collapsed</Visibility>
+            <FontWeight x:Key="TitleBarFontWeight">SemiBold</FontWeight>
             <converters:RoundedClipConverter x:Key="RoundedClipConverter"/>
 
             <!-- Loading spinner rotation (the Canvas carries its own RotateTransform). It runs only while the

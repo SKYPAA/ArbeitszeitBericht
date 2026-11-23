@@ -68,15 +68,15 @@
             </StackPanel>
 
         <!-- Segmented Tab Palette (Sliding Segmented Slider matching AbsenceView design) -->
-        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassWrapTrackRadius}" x:Name="BorderSettingsPillTrack" Padding="3" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,12,0,0" HorizontalAlignment="Left">
+        <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassWrapTrackRadius}" x:Name="BorderSettingsPillTrack" Padding="3" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource PillTrackBorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,12,0,0" HorizontalAlignment="Left">
             <Grid x:Name="GridSettingsTabContainer">
                 <!-- Sliding Indicator Pill -->
                 <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="SlidingIndicator" 
                         HorizontalAlignment="Left" VerticalAlignment="Top" 
                         CornerRadius="8" 
-                        Background="{DynamicResource ControlHoverBrush}"
-                        BorderBrush="{DynamicResource PrimaryBrush}"
-                        BorderThickness="1.5" Style="{StaticResource LensPillStyle}"
+                        Background="{DynamicResource NavIndicatorBackgroundBrush}"
+                        BorderBrush="{DynamicResource NavIndicatorBorderBrush}"
+                        BorderThickness="{DynamicResource NavIndicatorBorderThickness}" Style="{StaticResource LensPillStyle}"
                         IsHitTestVisible="False">
                     <Border.RenderTransform>
                         <TranslateTransform x:Name="IndicatorTransform" X="0" Y="0"/>
@@ -398,74 +398,26 @@
                                         </StackPanel>
                                     </ComboBoxItem>
 
-                                    <!-- Option 4: Nord -->
-                                    <ComboBoxItem Tag="Nord" Padding="6,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <local:Icon Kind="ThemeNord"
-                                                  Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Nord (Nordic Slate)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock Text="Kühles Schieferblau &amp; Frost-Akzente" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </ComboBoxItem>
-
-                                    <!-- Option 5: Midnight -->
+                                    <!-- Option 4: OLED -->
                                     <ComboBoxItem Tag="Midnight" Padding="6,4">
                                         <StackPanel Orientation="Horizontal">
                                             <local:Icon Kind="ThemeMidnight"
                                                   Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Midnight (OLED)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock Text="Obsidian-Schwarz &amp; Platin-Silber" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                <TextBlock Text="OLED (Pure Black)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Text="Reines Schwarz für OLED-Displays &amp; Silber-Akzente" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </ComboBoxItem>
 
-                                    <!-- Option 6: Emerald -->
-                                    <ComboBoxItem Tag="Emerald" Padding="6,4">
+                                    <!-- Option 5: Windows 98 (ignores Material, Layout and shadows while active) -->
+                                    <ComboBoxItem Tag="Win98" Padding="6,4">
                                         <StackPanel Orientation="Horizontal">
-                                            <local:Icon Kind="ThemeEmerald"
+                                            <local:Icon Kind="ThemeWin98"
                                                   Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Emerald (Forest)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock Text="Tiefes Wald-Teal &amp; Smaragdgrün" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </ComboBoxItem>
-
-                                    <!-- Option 7: Sunset -->
-                                    <ComboBoxItem Tag="Sunset" Padding="6,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <local:Icon Kind="ThemeSunset"
-                                                  Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Sunset (Terracotta)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock Text="Warme Terrakotta- &amp; Bernsteintöne" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </ComboBoxItem>
-
-                                    <!-- Option 8: Crimson -->
-                                    <ComboBoxItem Tag="Crimson" Padding="6,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <local:Icon Kind="ThemeCrimson"
-                                                  Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Crimson (Ruby Red)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock Text="Dunkles Rubinrot &amp; Karmesin-Akzente" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </ComboBoxItem>
-
-                                    <!-- Option 9: Amethyst -->
-                                    <ComboBoxItem Tag="Amethyst" Padding="6,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <local:Icon Kind="ThemeAmethyst"
-                                                  Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="Amethyst (Synthwave Purple)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-                                                <TextBlock Text="Elektrisches Violett &amp; Neon-Purpur" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                <TextBlock Text="Windows 98 (Retro)" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Text="Graue 3D-Flächen, Titelleiste in Marineblau, klassische Schrift" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </ComboBoxItem>
@@ -478,6 +430,8 @@
                             <StackPanel>
                                 <TextBlock Text="Material &amp; Layout" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
                                 <TextBlock Text="Solid zeigt deckende Flächen. Liquid Glass lässt den Windows-Desktop durch die Oberfläche scheinen (Windows 11). Das Layout bestimmt, ob Seitenleiste und Leisten am Fensterrand andocken (Klassisch) oder als abgerundete Flächen schweben (Schwebend). Beides lässt sich frei kombinieren." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
+                                <!-- Only shown with the Windows 98 theme (RetroVisibility is Collapsed in every other theme). -->
+                                <TextBlock Visibility="{DynamicResource RetroVisibility}" Text="Das Farbschema „Windows 98“ zeigt immer deckende Flächen im klassischen Layout ohne Schatten. Die Auswahl hier bleibt gespeichert und gilt wieder, sobald ein anderes Farbschema gewählt ist." FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
 
                                 <ComboBox x:Name="ComboBoxMaterial" HorizontalAlignment="Left" MinWidth="340" MaxWidth="420" Padding="12,10" FontSize="13" Margin="0,0,0,10" SelectionChanged="ComboBoxMaterial_SelectionChanged">
                                     <ComboBoxItem Tag="Solid" Content="Solid – deckende Flächen" Padding="6,4"/>

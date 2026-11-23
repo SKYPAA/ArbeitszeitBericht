@@ -29,13 +29,13 @@
                            FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
 
                 <!-- Category Action Palette (Sliding Segmented Slider) -->
-                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileTrackRadius}" x:Name="BorderCategoryPillTrack" Padding="3" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,10,0,0" HorizontalAlignment="Left">
+                <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileTrackRadius}" x:Name="BorderCategoryPillTrack" Padding="3" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource PillTrackBorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,10,0,0" HorizontalAlignment="Left">
                     <Grid x:Name="GridCategoryContainer">
                         <!-- Sliding Indicator Pill -->
                         <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassTileRadius}" x:Name="SlidingIndicator" 
                                 HorizontalAlignment="Left" VerticalAlignment="Top" 
                                 CornerRadius="5" 
-                                Background="{DynamicResource ControlHoverBrush}"
+                                Background="{DynamicResource NavIndicatorBackgroundBrush}"
                                 BorderBrush="{DynamicResource AbsenceUrlaubBrush}"
                                 BorderThickness="1.5" Style="{StaticResource LensPillStyle}"
                                 IsHitTestVisible="False">

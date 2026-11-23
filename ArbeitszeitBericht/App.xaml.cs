@@ -11,12 +11,11 @@ namespace ArbeitszeitBericht
         System,
         Light,
         Dark,
-        Nord,
+        // OLED: pure black (Themes/Midnight.xaml; the enum name stays "Midnight" so saved settings keep working).
         Midnight,
-        Emerald,
-        Sunset,
-        Crimson,
-        Amethyst
+        // Windows 98: classic grey 3D look (Themes/Win98.xaml + Themes/Win98/Win98Styles.xaml + Helpers/RetroChrome).
+        // Overrides the material (always Solid), the layout (always Klassisch) and the shadows while it is active.
+        Win98
     }
 
     public enum AppLayoutMode
@@ -54,9 +53,21 @@ namespace ArbeitszeitBericht
         // setting back on restores glass without the user having to re-pick it.
         public static bool IsGlassActive =>
             CurrentMaterialMode == AppMaterialMode.Glass
+            && !IsRetroTheme
             && WindowBackdropService.IsBackdropSupported
             && WindowBackdropService.AreTransparencyEffectsEnabled()
             && !SystemParameters.HighContrast;
+
+        /// <summary>The Windows 98 theme is active: no glass, no floating layout, no shadows, square corners (see WIN98_THEME_PLAN.md).</summary>
+        public static bool IsRetroTheme => CurrentThemeMode == AppThemeMode.Win98;
+
+        /// <summary>The layout actually used: the Windows 98 theme always docks (Klassisch); the saved choice is kept.</summary>
+        public static AppLayoutMode EffectiveLayoutMode => IsRetroTheme ? AppLayoutMode.Classic : CurrentLayoutMode;
+
+        // The App.xaml dictionary. Outside Windows 98 it IS Application.Resources (with the theme, glass, layout
+        // and token dictionaries merged into it); with Windows 98 it is the first merged dictionary of a separate
+        // root whose LAST merged dictionary is Win98Styles.xaml, so the Win98 styles win over App.xaml's own.
+        private static ResourceDictionary? _appResources;
 
         private static bool _lastGlassActive;
         private static bool _lastOsAnimations = true;
@@ -108,9 +119,15 @@ namespace ArbeitszeitBericht
         // that happened to be open when the setting changed.
         public static event EventHandler? PerformanceSettingsChanged;
 
+        // True in the app's own process. A test host also creates an App (for its resources) and the App starts
+        // itself as soon as that thread's dispatcher runs; it must then not touch the settings, the autostart
+        // entry or open the main window.
+        private static bool IsAppProcess => System.Reflection.Assembly.GetEntryAssembly() == typeof(App).Assembly;
+
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            if (!IsAppProcess) return;
 
             // Automatically migrate user settings (database path, theme, options) from previous app version upon update
             try
@@ -147,9 +164,14 @@ namespace ArbeitszeitBericht
 
             // Load saved theme mode from settings
             string savedTheme = ArbeitszeitBericht.Properties.Settings.Default.ThemeMode;
-            if (Enum.TryParse<AppThemeMode>(savedTheme, true, out var mode))
+            if (Enum.TryParse<AppThemeMode>(savedTheme, true, out var mode) && Enum.IsDefined(mode))
             {
                 CurrentThemeMode = mode;
+            }
+            else if (RemovedDarkThemeNames.Contains(savedTheme, StringComparer.OrdinalIgnoreCase))
+            {
+                // Themes removed in 1.14.0.0 were all dark: keep the user on a dark look instead of resetting to System.
+                CurrentThemeMode = AppThemeMode.Dark;
             }
             else
             {
@@ -231,8 +253,7 @@ namespace ArbeitszeitBericht
             // Style/ControlTemplate shadow via DataTrigger (see PerformanceState.cs) - set
             // both before the first ApplyTheme() so the very first render already reflects
             // the saved setting.
-            PerformanceState.Instance.ShowShadows = ShadowLevel > 0;
-            PerformanceState.Instance.ShowShadowsFull = ShadowLevel >= MaxShadowLevel;
+            UpdateShadowFlags();
 
             ApplyTheme();
 
@@ -300,14 +321,70 @@ namespace ArbeitszeitBericht
                     Log.Warning(ex, "Autostart-Eintrag konnte nicht geprüft werden");
                 }
             });
+
+            // Created here instead of through a StartupUri, so a test host (see IsAppProcess) gets no window.
+            new Views.MainWindow().Show();
         }
 
         public static void SetThemeMode(AppThemeMode mode)
         {
+            bool wasRetro = IsRetroTheme;
             CurrentThemeMode = mode;
             ArbeitszeitBericht.Properties.Settings.Default.ThemeMode = mode.ToString();
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             ApplyTheme();
+            // Entering or leaving Windows 98 also changes the material/layout in effect, and the named styles the
+            // open views resolved when they loaded only follow after a restart: offer one. Posted, so the theme
+            // picker's drop-down closes and the new look is on screen before the question appears.
+            if (wasRetro != IsRetroTheme)
+            {
+                PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
+                Current?.Dispatcher.BeginInvoke(new Action(AskRestartAfterThemeChange), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+        }
+
+        private static void AskRestartAfterThemeChange()
+        {
+            var answer = Views.CustomMessageBox.Show(
+                "Farben und die meisten Steuerelemente zeigen das neue Farbschema bereits. Einige Schaltflächen, Leisten "
+                + "und Karten legen ihr Aussehen aber beim Öffnen der Ansichten fest und wechseln erst nach einem Neustart "
+                + "- bis dahin sind beide Darstellungen gemischt." + Environment.NewLine + Environment.NewLine
+                + "Jetzt neu starten? Ungespeicherte Einträge im Editor werden vorher abgefragt.",
+                "Neustart empfohlen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Yes)
+            {
+                Restart();
+            }
+        }
+
+        /// <summary>
+        /// Closes the main window (which asks about unsaved editor tabs - "Abbrechen" there keeps the app running)
+        /// and starts the app again.
+        /// </summary>
+        public static void Restart()
+        {
+            string? executable = StartupRegistrationService.GetCurrentExecutablePath();
+            if (string.IsNullOrEmpty(executable) || !System.IO.File.Exists(executable))
+            {
+                ToastService.Error("Die App konnte nicht neu gestartet werden. Bitte schließen und wieder öffnen.");
+                return;
+            }
+
+            if (Current?.MainWindow is Window main)
+            {
+                main.Close();
+                if (main.IsVisible) return;   // the user cancelled closing
+            }
+
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(executable) { UseShellExecute = false });
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Neustart der App fehlgeschlagen");
+            }
+            Current?.Shutdown();
         }
 
         public static void SetMaterialMode(AppMaterialMode mode)
@@ -369,8 +446,7 @@ namespace ArbeitszeitBericht
             // turned out not to reliably repaint shadowed elements that also use
             // CacheMode="BitmapCache" for render performance. ShowShadowsFull additionally
             // gates the handful of shadows kept Full-only (save/primary buttons, toasts).
-            PerformanceState.Instance.ShowShadows = ShadowLevel > 0;
-            PerformanceState.Instance.ShowShadowsFull = ShadowLevel >= MaxShadowLevel;
+            UpdateShadowFlags();
             // No ApplyTheme(): no resource dictionary depends on the performance levels (see the
             // note at the end of ApplyTheme), and rebuilding them all re-resolves every resource
             // of every window - on each step of the slider.
@@ -431,6 +507,13 @@ namespace ArbeitszeitBericht
             EdgeTrackerSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
+        // Windows 98 had no shadows: the theme switches every shadow trigger off without touching the saved level.
+        private static void UpdateShadowFlags()
+        {
+            PerformanceState.Instance.ShowShadows = ShadowLevel > 0 && !IsRetroTheme;
+            PerformanceState.Instance.ShowShadowsFull = ShadowLevel >= MaxShadowLevel && !IsRetroTheme;
+        }
+
         public static void SetGlassLevel(int level)
         {
             GlassLevel = ClampGlassLevel(level);
@@ -449,6 +532,9 @@ namespace ArbeitszeitBericht
             PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
+        // Saved ThemeMode values of themes that no longer exist (all of them were dark).
+        private static readonly string[] RemovedDarkThemeNames = { "Nord", "Emerald", "Sunset", "Crimson", "Amethyst" };
+
         public static void ApplyTheme()
         {
             string themeXamlPath;
@@ -457,71 +543,90 @@ namespace ArbeitszeitBericht
             switch (CurrentThemeMode)
             {
                 case AppThemeMode.Light:
-                    themeXamlPath = "pack://application:,,,/Themes/Light.xaml";
+                    themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/Light.xaml";
                     isDark = false;
                     break;
                 case AppThemeMode.Dark:
-                    themeXamlPath = "pack://application:,,,/Themes/Dark.xaml";
-                    isDark = true;
-                    break;
-                case AppThemeMode.Nord:
-                    themeXamlPath = "pack://application:,,,/Themes/Nord.xaml";
+                    themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/Dark.xaml";
                     isDark = true;
                     break;
                 case AppThemeMode.Midnight:
-                    themeXamlPath = "pack://application:,,,/Themes/Midnight.xaml";
+                    themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/Midnight.xaml";
                     isDark = true;
                     break;
-                case AppThemeMode.Emerald:
-                    themeXamlPath = "pack://application:,,,/Themes/Emerald.xaml";
-                    isDark = true;
-                    break;
-                case AppThemeMode.Sunset:
-                    themeXamlPath = "pack://application:,,,/Themes/Sunset.xaml";
-                    isDark = true;
-                    break;
-                case AppThemeMode.Crimson:
-                    themeXamlPath = "pack://application:,,,/Themes/Crimson.xaml";
-                    isDark = true;
-                    break;
-                case AppThemeMode.Amethyst:
-                    themeXamlPath = "pack://application:,,,/Themes/Amethyst.xaml";
-                    isDark = true;
+                case AppThemeMode.Win98:
+                    themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/Win98.xaml";
+                    isDark = false;
                     break;
                 case AppThemeMode.System:
                 default:
                     isDark = IsWindowsInDarkMode();
-                    themeXamlPath = isDark ? "pack://application:,,,/Themes/Dark.xaml" : "pack://application:,,,/Themes/Light.xaml";
+                    themeXamlPath = isDark ? "pack://application:,,,/ArbeitszeitBericht;component/Themes/Dark.xaml" : "pack://application:,,,/ArbeitszeitBericht;component/Themes/Light.xaml";
                     break;
             }
 
             IsDarkMode = isDark;
             if (Current is App app)
             {
+                bool retro = IsRetroTheme;
+                _appResources ??= app.Resources;
                 var dict = new ResourceDictionary
                 {
                     Source = new Uri(themeXamlPath)
                 };
-                app.Resources.MergedDictionaries.Clear();
-                app.Resources.MergedDictionaries.Add(dict);
+
+                // Leaving or entering Windows 98 swaps the root dictionary (see _appResources). Whatever the old
+                // root was, its merged dictionaries are dropped first, so the App.xaml dictionary is only ever in
+                // one place.
+                if (!ReferenceEquals(app.Resources, _appResources))
+                {
+                    app.Resources.MergedDictionaries.Clear();
+                }
+                _appResources.MergedDictionaries.Clear();
+                ResourceDictionary target;
+                if (retro)
+                {
+                    target = new ResourceDictionary();
+                    target.MergedDictionaries.Add(_appResources);
+                    target.MergedDictionaries.Add(dict);
+                    app.Resources = target;
+                }
+                else
+                {
+                    target = _appResources;
+                    target.MergedDictionaries.Add(dict);
+                    if (!ReferenceEquals(app.Resources, target)) app.Resources = target;
+                }
+
+                UpdateShadowFlags();
 
                 // Material layer on top of the theme: later dictionaries win, so in Glass mode
                 // this redefines the surface brushes as translucent versions of the same colors.
                 _lastGlassActive = IsGlassActive;
-                app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Glass/GlassStyles.xaml") });
+                target.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ArbeitszeitBericht;component/Themes/Glass/GlassStyles.xaml") });
 
                 // Layout geometry (docked "Klassisch" or floating "Schwebend" islands). Shared
                 // styles read it through DynamicResource, so this re-lays out every open window.
-                bool floating = CurrentLayoutMode == AppLayoutMode.Floating;
+                bool floating = EffectiveLayoutMode == AppLayoutMode.Floating;
 
                 _lastOsAnimations = SystemParameters.ClientAreaAnimation;
                 UpdatePerformanceFlags();
                 string layoutXamlPath = floating
-                    ? "pack://application:,,,/Themes/Layout/Floating.xaml"
-                    : "pack://application:,,,/Themes/Layout/Classic.xaml";
-                app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(layoutXamlPath) });
+                    ? "pack://application:,,,/ArbeitszeitBericht;component/Themes/Layout/Floating.xaml"
+                    : "pack://application:,,,/ArbeitszeitBericht;component/Themes/Layout/Classic.xaml";
+                target.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(layoutXamlPath) });
 
-                app.Resources.MergedDictionaries.Add(GlassResourceBuilder.Build(_lastGlassActive, isDark, GlassTintOpacity, floating));
+                target.MergedDictionaries.Add(GlassResourceBuilder.Build(_lastGlassActive, isDark, GlassTintOpacity, floating));
+
+                // Windows 98: control templates and token overrides, last so they win over everything above.
+                if (retro)
+                {
+                    target.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ArbeitszeitBericht;component/Themes/Win98/Win98Styles.xaml") });
+                    // The hover/focus border of a field is the very same brush as its normal border: a template
+                    // trigger then changes nothing, so the exact sunken edge RetroChrome drew is kept.
+                    target["FieldHoverBorderBrush"] = target["FieldBorderBrush"];
+                }
+                RetroChrome.SetActive(retro);
 
                 // Backdrop/corners/dark-mode flag for every window that already exists (windows
                 // opened later apply it themselves, see the Loaded class handler in OnStartup).
@@ -553,7 +658,7 @@ namespace ArbeitszeitBericht
         /// </summary>
         private static void UpdatePerformanceFlags()
         {
-            bool floating = CurrentLayoutMode == AppLayoutMode.Floating;
+            bool floating = EffectiveLayoutMode == AppLayoutMode.Floating;
 
             // Live blur of app content needs real Liquid Glass (a solid window has nothing
             // translucent to show it through) and the "Glas-Effekte" slider switched on;

@@ -19,13 +19,21 @@
                     <ControlTemplate TargetType="{x:Type Thumb}">
                         <Grid x:Name="thumbGrid" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="{x:Static helpers:CustomCursors.Grab}">
                             <!-- Keyboard focus ring (shown while the owning Slider has keyboard focus, e.g. after Tab) -->
-                            <Ellipse x:Name="focusRing" Margin="-6" Stroke="{DynamicResource PrimaryBrush}"
-                                     StrokeThickness="2" Fill="Transparent" IsHitTestVisible="False" Visibility="Collapsed"/>
+                            <!-- Its host is hidden in the Windows 98 theme, which shows a dotted focus rectangle around
+                                 the whole track bar instead (retroFocus in EqualizerSliderStyle). -->
+                            <Grid Margin="-6" IsHitTestVisible="False" Visibility="{DynamicResource ModernVisibility}">
+                                <Ellipse x:Name="focusRing" Stroke="{DynamicResource PrimaryBrush}"
+                                         StrokeThickness="2" Fill="Transparent" Visibility="Collapsed"/>
+                            </Grid>
+                            <!-- Windows 98: the raised track bar thumb (pointing sideways on a vertical track bar) -->
+                            <local:RetroBevel Kind="Raised" Width="20" Height="11" Background="{DynamicResource ButtonFaceBrush}"
+                                              Visibility="{DynamicResource RetroVisibility}"/>
                             <Ellipse x:Name="thumbBorder"
-                                     Width="20" Height="20" 
-                                     Fill="{DynamicResource WindowBackgroundBrush}" 
-                                     Stroke="{DynamicResource PrimaryBrush}" 
-                                     StrokeThickness="3">
+                                     Width="20" Height="20"
+                                     Fill="{DynamicResource WindowBackgroundBrush}"
+                                     Stroke="{DynamicResource PrimaryBrush}"
+                                     StrokeThickness="3"
+                                     Visibility="{DynamicResource ModernVisibility}">
                                 <Ellipse.Effect>
                                     <DropShadowEffect BlurRadius="6" ShadowDepth="1" Direction="270" Color="Black" Opacity="0.25"/>
                                 </Ellipse.Effect>
@@ -75,9 +83,9 @@
                                     Width="8" 
                                     CornerRadius="4" 
                                     HorizontalAlignment="Center" 
-                                    Background="{DynamicResource ControlBackgroundBrush}" 
-                                    BorderBrush="{DynamicResource BorderBrush}" 
-                                    BorderThickness="1"/>
+                                    Background="{DynamicResource ControlBackgroundBrush}"
+                                    BorderBrush="{DynamicResource SliderGrooveBorderBrush}"
+                                    BorderThickness="{DynamicResource SliderGrooveBorderThickness}"/>
 
                             <!-- Active Filled Track (Bottom to Thumb) & Thumb -->
                             <Track x:Name="PART_Track" HorizontalAlignment="Center">
@@ -103,7 +111,19 @@
                                     <Thumb x:Name="Thumb" Style="{StaticResource SliderThumbStyle}" Focusable="False" IsTabStop="False"/>
                                 </Track.Thumb>
                             </Track>
+
+                            <!-- Windows 98 only (its host is Collapsed in every other theme): the dotted focus
+                                 rectangle around the focused track bar. -->
+                            <Grid Margin="-4" IsHitTestVisible="False" Visibility="{DynamicResource RetroVisibility}">
+                                <Rectangle x:Name="retroFocus" Stroke="{DynamicResource TextBrush}" StrokeThickness="1" StrokeDashArray="1 1"
+                                           SnapsToDevicePixels="True" Visibility="Collapsed"/>
+                            </Grid>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="retroFocus" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -141,7 +161,7 @@
                 helpers:OverlayBars.HeaderName="HeaderHost" helpers:OverlayBars.FooterName="FooterBar">
         <ScrollViewer x:Name="MainScroll" Padding="11" VerticalScrollBarVisibility="Auto" ClipToBounds="False">
             <StackPanel HorizontalAlignment="Stretch" ClipToBounds="False">
-                <TextBlock Margin="8,0,0,10" Text="Soll-Arbeitszeiten pro Wochentag" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource PrimaryForegroundBrush}"/>
+                <TextBlock Margin="8,0,0,10" Text="Soll-Arbeitszeiten pro Wochentag" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
                 <Grid x:Name="GridEqualizer" ClipToBounds="False" Margin="0,0,0,20">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>

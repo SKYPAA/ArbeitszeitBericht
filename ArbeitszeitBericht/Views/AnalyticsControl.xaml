@@ -12,7 +12,7 @@
              SnapsToDevicePixels="True"
              Foreground="{DynamicResource TextBrush}">
     <!-- Own text color: this page is the content of a TabItem, and the default TabItem style (App.xaml)
-         sets the selected pill's foreground (PrimaryForegroundBrush: white in Light, dark in Nord/Midnight/Emerald)
+         sets the selected pill's foreground (PrimaryForegroundBrush: white in Light, dark in Midnight (OLED))
          on the TabItem itself, which the page would otherwise inherit for every TextBlock without a Foreground. -->
 
     <Grid>
