@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
+             xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
              mc:Ignorable="d" 
              d:DesignHeight="32" d:DesignWidth="800">
     <UserControl.Resources>
@@ -28,6 +29,25 @@
                 Visibility="{DynamicResource RetroTitleBarVisibility}"
                 IsHitTestVisible="False"/>
 
+        <!-- Frutiger Aero only (Collapsed in every other theme): the glass title bar - a blue tint (translucent over the
+             DWM Acrylic backdrop, or opaque painted glass, see App.IsAeroGlassFrame), the sheen on its upper half, two
+             Vista light streaks and a light line where the glass meets the window content. -->
+        <Grid Visibility="{DynamicResource AeroVisibility}" IsHitTestVisible="False" ClipToBounds="True">
+            <Border Background="{DynamicResource AeroTitleBarBrush}"/>
+            <Border Background="{DynamicResource AeroTitleSheenBrush}"/>
+            <Border Width="46" HorizontalAlignment="Left" Margin="170,-12,0,-12" Background="{DynamicResource AeroTitleStreakBrush}">
+                <Border.RenderTransform>
+                    <SkewTransform AngleX="-32"/>
+                </Border.RenderTransform>
+            </Border>
+            <Border Width="16" HorizontalAlignment="Left" Margin="232,-12,0,-12" Background="{DynamicResource AeroTitleStreakBrush}">
+                <Border.RenderTransform>
+                    <SkewTransform AngleX="-32"/>
+                </Border.RenderTransform>
+            </Border>
+            <Border Height="1" VerticalAlignment="Bottom" Background="#80FFFFFF"/>
+        </Grid>
+
         <Border Background="Transparent" Padding="{DynamicResource TitleBarBorderThickness}">
         <Grid>
             <!-- Bind Title to parent Window's Title and show indicators -->
@@ -37,7 +57,19 @@
                    RenderOptions.BitmapScalingMode="HighQuality"/>
                 <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" 
                        VerticalAlignment="Center" 
-                       Foreground="{DynamicResource TitleBarForegroundBrush}" FontSize="12" FontWeight="{DynamicResource TitleBarFontWeight}"/>
+                       Foreground="{DynamicResource TitleBarForegroundBrush}" FontSize="12" FontWeight="{DynamicResource TitleBarFontWeight}">
+                    <!-- Frutiger Aero: the white glow behind the title (TitleBarTextEffect, null elsewhere); off with "Schatten: Aus". -->
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Effect" Value="{DynamicResource TitleBarTextEffect}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                    <Setter Property="Effect" Value="{x:Null}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent">

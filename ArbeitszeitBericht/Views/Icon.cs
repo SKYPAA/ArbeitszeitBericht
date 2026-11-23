@@ -53,7 +53,14 @@ namespace ArbeitszeitBericht.Views
             // The fallback to the text color happens in OnRender / ResolvedFill instead.
             IsHitTestVisible = false;
             SnapsToDevicePixels = false;
+            // An icon outside the visual tree when the theme changed (an unselected tab page) was not reached by the
+            // theme's InvalidateVisual walk: redraw it when it comes back if it was drawn for another icon set.
+            Loaded += (s, e) => { if (_renderedLook != CurrentLook) InvalidateVisual(); };
         }
+
+        // Which look the icon was last drawn in: 0 = modern outline, 1 = Windows 98 pixels, 2 = Frutiger Aero gel.
+        private int _renderedLook = -1;
+        private static int CurrentLook => App.IsRetroTheme ? 1 : App.IsAeroTheme ? 2 : 0;
 
         /// <summary>The brush that is drawn: <see cref="Fill"/>, or the text color of the surroundings when it is not set.</summary>
         public Brush? ResolvedFill => Fill ?? TextElement.GetForeground(this);
@@ -76,6 +83,7 @@ namespace ArbeitszeitBericht.Views
 
         protected override void OnRender(DrawingContext drawingContext)
         {
+            _renderedLook = CurrentLook;
             if (Kind is not { } kind || ResolvedFill is not { } fill) return;
             double side = Math.Min(RenderSize.Width, RenderSize.Height);
             if (side <= 0) return;
@@ -89,10 +97,61 @@ namespace ArbeitszeitBericht.Views
             double scale = side / 24.0;
             drawingContext.PushTransform(new TranslateTransform((RenderSize.Width - side) / 2, (RenderSize.Height - side) / 2));
             drawingContext.PushTransform(new ScaleTransform(scale, scale));
-            drawingContext.DrawGeometry(fill, null, Icons.Get(kind));
+            if (App.IsAeroTheme && fill is SolidColorBrush solid)
+            {
+                RenderAero(drawingContext, Icons.Get(kind), solid, scale);
+            }
+            else
+            {
+                drawingContext.DrawGeometry(fill, null, Icons.Get(kind));
+            }
             drawingContext.Pop();
             drawingContext.Pop();
         }
+
+        // Frutiger Aero: per colour, the gel brush and the engraving brush (frozen, built once per colour).
+        private static readonly Dictionary<Color, (Brush Gel, Brush Engraving)> AeroBrushes = new();
+
+        /// <summary>
+        /// Frutiger Aero theme: the same outline, drawn as a small gel - lighter at the top, the colour in the middle, a
+        /// little deeper at the bottom - over an engraved copy one device-independent pixel lower (light under a dark
+        /// glyph, dark under a light one: the etched Vista look). The drawing context is already scaled to the 24 grid.
+        /// </summary>
+        private static void RenderAero(DrawingContext drawingContext, Geometry geometry, SolidColorBrush fill, double scale)
+        {
+            var color = fill.Color;
+            color.A = (byte)Math.Round(color.A * Math.Clamp(fill.Opacity, 0, 1));
+            if (!AeroBrushes.TryGetValue(color, out var brushes))
+            {
+                double luminance = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255;
+                var engraving = luminance > 0.6
+                    ? Color.FromArgb((byte)(0x47 * color.A / 255), 0x0B, 0x25, 0x40)
+                    : Color.FromArgb((byte)(0xB3 * color.A / 255), 0xFF, 0xFF, 0xFF);
+                var gel = new LinearGradientBrush(new GradientStopCollection
+                {
+                    new GradientStop(Lerp(color, Colors.White, 0.35), 0),
+                    new GradientStop(color, 0.5),
+                    new GradientStop(Lerp(color, Colors.Black, 0.12), 1)
+                }, new Point(0, 0), new Point(0, 1));
+                gel.Freeze();
+                var engravingBrush = new SolidColorBrush(engraving);
+                engravingBrush.Freeze();
+                brushes = (gel, engravingBrush);
+                // Bounded: the app uses a few dozen colours; a pathological caller cannot grow it without limit.
+                if (AeroBrushes.Count < 256) AeroBrushes[color] = brushes;
+            }
+
+            drawingContext.PushTransform(new TranslateTransform(0, 1 / scale));
+            drawingContext.DrawGeometry(brushes.Engraving, null, geometry);
+            drawingContext.Pop();
+            drawingContext.DrawGeometry(brushes.Gel, null, geometry);
+        }
+
+        private static Color Lerp(Color from, Color to, double t) => Color.FromArgb(
+            from.A,
+            (byte)Math.Round(from.R + (to.R - from.R) * t),
+            (byte)Math.Round(from.G + (to.G - from.G) * t),
+            (byte)Math.Round(from.B + (to.B - from.B) * t));
 
         /// <summary>
         /// Windows 98 theme: the 16 x 16 pixel bitmap of <see cref="RetroIcons"/>, one bitmap pixel = a whole number of device

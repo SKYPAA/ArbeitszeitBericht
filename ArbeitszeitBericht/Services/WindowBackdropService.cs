@@ -121,7 +121,9 @@ namespace ArbeitszeitBericht.Services
                 return;
             }
 
-            bool glass = App.IsGlassActive;
+            // Liquid Glass, or the Frutiger Aero glass frame (its frame and title bar show the backdrop; the content area
+            // is painted opaque by Views/AeroBackdrop).
+            bool glass = App.IsGlassActive || App.AeroGlassFrameInEffect;
 
             try
             {
@@ -139,9 +141,10 @@ namespace ArbeitszeitBericht.Services
                     int border = flat ? DWMWA_COLOR_NONE : DWMWA_COLOR_DEFAULT;
                     DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
 
+                    // Aero glass was blurred: always Acrylic there, whatever backdrop the Liquid Glass setting names.
                     int backdrop = !glass
                         ? DWMSBT_NONE
-                        : App.CurrentBackdropKind == BackdropKind.Mica ? DWMSBT_MAINWINDOW : DWMSBT_TRANSIENTWINDOW;
+                        : App.CurrentBackdropKind == BackdropKind.Mica && !App.IsAeroTheme ? DWMSBT_MAINWINDOW : DWMSBT_TRANSIENTWINDOW;
                     DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
                 }
 
