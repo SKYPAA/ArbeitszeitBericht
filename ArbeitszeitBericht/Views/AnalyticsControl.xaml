@@ -83,8 +83,9 @@
                         <!-- Colored glow under the glass tube: one blurred plate per segment (code-behind),
                              nothing in Solid. Outside the tube's lens effect, which would cut it off. -->
                         <Grid x:Name="GridDistributionGlow" Grid.Row="1" Height="24" Margin="0,5,0,15" IsHitTestVisible="False"/>
+                        <!-- BarTubeRadius = GlassCapsuleRadius, except Frutiger Aero (capsule gel tubes there too). -->
                         <Border Grid.Row="1" Height="24" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource ControlHoverBrush}" BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="1" Margin="0,5,0,15"
-                                helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" helpers:SoftCorners.ClipChild="True"
+                                helpers:SoftCorners.GlassMax="{DynamicResource BarTubeRadius}" helpers:SoftCorners.ClipChild="True"
                                 effects:LensEffect.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseLiquidLens}">
                             <Grid x:Name="GridDistributionBar"/>
                         </Border>
@@ -135,12 +136,12 @@
                                                 <Grid Grid.Column="0" Height="10">
                                                     <Border IsHitTestVisible="False" CornerRadius="5" Background="{Binding ColorBrush}" Margin="0,2,0,-2"
                                                             Opacity="{DynamicResource BarGlowOpacity}" Effect="{DynamicResource BarGlowSmallEffect}"
-                                                            helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"/>
+                                                            helpers:SoftCorners.GlassMax="{DynamicResource BarTubeRadius}"/>
                                                     <Border CornerRadius="5" Background="{Binding ColorBrush}"
-                                                            OpacityMask="{DynamicResource BarBodyMaskVerticalBrush}" helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"/>
+                                                            OpacityMask="{DynamicResource BarBodyMaskVerticalBrush}" helpers:SoftCorners.GlassMax="{DynamicResource BarTubeRadius}"/>
                                                     <Border IsHitTestVisible="False" Background="{DynamicResource BarGlossVerticalBrush}"
                                                             BorderBrush="{DynamicResource BarRimBrush}" BorderThickness="{DynamicResource BarRimThickness}"
-                                                            helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"/>
+                                                            helpers:SoftCorners.GlassMax="{DynamicResource BarTubeRadius}"/>
                                                 </Grid>
                                             </Grid>
                                         </Grid>

@@ -201,6 +201,15 @@ namespace ArbeitszeitBericht.Helpers
             dict["PillTrackBorderBrush"] = dict.Contains("BorderBrush")
                 ? dict["BorderBrush"]
                 : app?.TryFindResource("BorderBrush") as Brush ?? Brushes.Gray;
+
+            // Tokens the Frutiger Aero theme changes (Themes/FrutigerAero/AeroStyles.xaml), again with exactly the value the
+            // elements used before. Window roots: the window colour (Aero: transparent, the frame/title glass shows and
+            // Views/AeroBackdrop paints the content area). Sidebar: the island surface. Chart tubes: the glass capsule bound.
+            dict["ShellBackgroundBrush"] = dict.Contains("WindowBackgroundBrush")
+                ? dict["WindowBackgroundBrush"]
+                : app?.TryFindResource("WindowBackgroundBrush") as Brush ?? Brushes.White;
+            dict["SidebarSurfaceBrush"] = dict["GlassSurfaceBrush"];
+            dict["BarTubeRadius"] = dict["GlassCapsuleRadius"];
         }
 
         // Tokens for the shared control styles in App.xaml (Phase 5). The rule is the same as for

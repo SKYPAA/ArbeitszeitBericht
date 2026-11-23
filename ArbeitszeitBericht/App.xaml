@@ -20,6 +20,11 @@
             <Visibility x:Key="ModernVisibility">Visible</Visibility>
             <Visibility x:Key="RetroTitleBarVisibility">Collapsed</Visibility>
             <FontWeight x:Key="TitleBarFontWeight">SemiBold</FontWeight>
+            <!-- Frutiger Aero theme switches (Themes/FrutigerAero/AeroStyles.xaml redefines them): the sky canvas
+                 (Views/AeroBackdrop) and the glass layer of the title bar are bound to AeroVisibility; the title text gets
+                 TitleBarTextEffect (the white glow behind it), nothing in every other theme. -->
+            <Visibility x:Key="AeroVisibility">Collapsed</Visibility>
+            <x:Null x:Key="TitleBarTextEffect"/>
             <converters:RoundedClipConverter x:Key="RoundedClipConverter"/>
 
             <!-- Loading spinner rotation (the Canvas carries its own RotateTransform). It runs only while the

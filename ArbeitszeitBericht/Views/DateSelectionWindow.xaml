@@ -21,12 +21,15 @@
     </WindowChrome.WindowChrome>
 
 
-    <Border Background="{DynamicResource WindowBackgroundBrush}">
+    <Border Background="{DynamicResource ShellBackgroundBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
+
+            <!-- Frutiger Aero only: the plain sky behind the content (the root above is transparent in that theme). -->
+            <local:AeroBackdrop Grid.Row="1" Decorated="False" Visibility="{DynamicResource AeroVisibility}"/>
 
             <!-- Title Bar (hide pin, minimize, maximize buttons) -->
             <local:CustomTitleBar Grid.Row="0" ShowPinButton="False" ShowMinimizeButton="False" ShowMaximizeButton="False"/>

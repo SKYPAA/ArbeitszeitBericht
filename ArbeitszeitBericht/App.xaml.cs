@@ -15,7 +15,11 @@ namespace ArbeitszeitBericht
         Midnight,
         // Windows 98: classic grey 3D look (Themes/Win98.xaml + Themes/Win98/Win98Styles.xaml + Helpers/RetroChrome).
         // Overrides the material (always Solid), the layout (always Klassisch) and the shadows while it is active.
-        Win98
+        Win98,
+        // Frutiger Aero (Vista/7 era): sky canvas, glossy gel controls, Aero glass frame (Themes/FrutigerAero.xaml +
+        // Themes/FrutigerAero/AeroStyles.xaml + Helpers/AeroChrome + Views/AeroBackdrop). Brings its own glass, so the
+        // saved material is ignored while it is active; layout and shadows are honoured. See FRUTIGER_AERO_THEME_PLAN.md.
+        FrutigerAero
     }
 
     public enum AppLayoutMode
@@ -54,12 +58,43 @@ namespace ArbeitszeitBericht
         public static bool IsGlassActive =>
             CurrentMaterialMode == AppMaterialMode.Glass
             && !IsRetroTheme
+            && !IsAeroTheme
             && WindowBackdropService.IsBackdropSupported
             && WindowBackdropService.AreTransparencyEffectsEnabled()
             && !SystemParameters.HighContrast;
 
         /// <summary>The Windows 98 theme is active: no glass, no floating layout, no shadows, square corners (see WIN98_THEME_PLAN.md).</summary>
         public static bool IsRetroTheme => CurrentThemeMode == AppThemeMode.Win98;
+
+        /// <summary>The Frutiger Aero theme is active (see FRUTIGER_AERO_THEME_PLAN.md).</summary>
+        public static bool IsAeroTheme => CurrentThemeMode == AppThemeMode.FrutigerAero;
+
+        /// <summary>
+        /// Frutiger Aero with a real glass frame: the window frame and title bar show the DWM Acrylic backdrop through a blue
+        /// tint. Needs what Liquid Glass needs (Windows 11 backdrop support, "Transparenzeffekte" on, no High Contrast) and
+        /// no Remote Desktop session; otherwise the frame and title bar are painted opaque glass.
+        /// </summary>
+        public static bool IsAeroGlassFrame =>
+            IsAeroTheme
+            && WindowBackdropService.IsBackdropSupported
+            && WindowBackdropService.AreTransparencyEffectsEnabled()
+            && !SystemParameters.HighContrast
+            && !SystemParameters.IsRemoteSession;
+
+        /// <summary>
+        /// <see cref="IsAeroGlassFrame"/> as of the last ApplyTheme: what the title bar brush, the window frames and the DWM
+        /// backdrop were built for. Everything that draws the Aero glass reads this, so they always agree; a change of the
+        /// live value (Windows setting, Remote Desktop connect) re-applies the theme.
+        /// </summary>
+        public static bool AeroGlassFrameInEffect => IsAeroTheme && _lastAeroGlassFrame;
+
+        /// <summary>The style dictionary of a theme that replaces the App.xaml control templates (Windows 98, Frutiger Aero), else null.</summary>
+        internal static string? StyleDictionaryOf(AppThemeMode mode) => mode switch
+        {
+            AppThemeMode.Win98 => "pack://application:,,,/ArbeitszeitBericht;component/Themes/Win98/Win98Styles.xaml",
+            AppThemeMode.FrutigerAero => "pack://application:,,,/ArbeitszeitBericht;component/Themes/FrutigerAero/AeroStyles.xaml",
+            _ => null
+        };
 
         /// <summary>The layout actually used: the Windows 98 theme always docks (Klassisch); the saved choice is kept.</summary>
         public static AppLayoutMode EffectiveLayoutMode => IsRetroTheme ? AppLayoutMode.Classic : CurrentLayoutMode;
@@ -70,6 +105,7 @@ namespace ArbeitszeitBericht
         private static ResourceDictionary? _appResources;
 
         private static bool _lastGlassActive;
+        private static bool _lastAeroGlassFrame;
         private static bool _lastOsAnimations = true;
 
         // Performance mode: two independent graduated sliders (Schatteneffekte, Animationen)
@@ -156,7 +192,17 @@ namespace ArbeitszeitBericht
                 // Windows "Animationseffekte" switch (decides whether glass motion may play).
                 bool systemThemeChanged = CurrentThemeMode == AppThemeMode.System && IsWindowsInDarkMode() != IsDarkMode;
                 if (systemThemeChanged || IsGlassActive != _lastGlassActive
+                    || IsAeroGlassFrame != _lastAeroGlassFrame
                     || SystemParameters.ClientAreaAnimation != _lastOsAnimations)
+                {
+                    Current?.Dispatcher.Invoke(ApplyTheme);
+                }
+            };
+
+            // Remote Desktop connect/disconnect raises no UserPreferenceChanged, but decides whether the Aero frame is glass.
+            SystemEvents.SessionSwitch += (s, ev) =>
+            {
+                if (IsAeroGlassFrame != _lastAeroGlassFrame)
                 {
                     Current?.Dispatcher.Invoke(ApplyTheme);
                 }
@@ -328,15 +374,16 @@ namespace ArbeitszeitBericht
 
         public static void SetThemeMode(AppThemeMode mode)
         {
-            bool wasRetro = IsRetroTheme;
+            string? oldStyles = StyleDictionaryOf(CurrentThemeMode);
             CurrentThemeMode = mode;
             ArbeitszeitBericht.Properties.Settings.Default.ThemeMode = mode.ToString();
             ArbeitszeitBericht.Properties.Settings.Default.Save();
             ApplyTheme();
-            // Entering or leaving Windows 98 also changes the material/layout in effect, and the named styles the
-            // open views resolved when they loaded only follow after a restart: offer one. Posted, so the theme
-            // picker's drop-down closes and the new look is on screen before the question appears.
-            if (wasRetro != IsRetroTheme)
+            // Entering or leaving a theme with its own style dictionary (Windows 98, Frutiger Aero) also changes the
+            // material/layout in effect, and the named styles the open views resolved when they loaded only follow after
+            // a restart: offer one. Posted, so the theme picker's drop-down closes and the new look is on screen before
+            // the question appears.
+            if (oldStyles != StyleDictionaryOf(mode))
             {
                 PerformanceSettingsChanged?.Invoke(null, EventArgs.Empty);
                 Current?.Dispatcher.BeginInvoke(new Action(AskRestartAfterThemeChange), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
@@ -558,6 +605,10 @@ namespace ArbeitszeitBericht
                     themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/Win98.xaml";
                     isDark = false;
                     break;
+                case AppThemeMode.FrutigerAero:
+                    themeXamlPath = "pack://application:,,,/ArbeitszeitBericht;component/Themes/FrutigerAero.xaml";
+                    isDark = false;
+                    break;
                 case AppThemeMode.System:
                 default:
                     isDark = IsWindowsInDarkMode();
@@ -569,22 +620,24 @@ namespace ArbeitszeitBericht
             if (Current is App app)
             {
                 bool retro = IsRetroTheme;
+                bool aero = IsAeroTheme;
+                string? themeStyles = StyleDictionaryOf(CurrentThemeMode);
                 _appResources ??= app.Resources;
                 var dict = new ResourceDictionary
                 {
                     Source = new Uri(themeXamlPath)
                 };
 
-                // Leaving or entering Windows 98 swaps the root dictionary (see _appResources). Whatever the old
-                // root was, its merged dictionaries are dropped first, so the App.xaml dictionary is only ever in
-                // one place.
+                // Leaving or entering a theme with its own style dictionary (Windows 98, Frutiger Aero) swaps the root
+                // dictionary (see _appResources). Whatever the old root was, its merged dictionaries are dropped first, so
+                // the App.xaml dictionary is only ever in one place.
                 if (!ReferenceEquals(app.Resources, _appResources))
                 {
                     app.Resources.MergedDictionaries.Clear();
                 }
                 _appResources.MergedDictionaries.Clear();
                 ResourceDictionary target;
-                if (retro)
+                if (themeStyles != null)
                 {
                     target = new ResourceDictionary();
                     target.MergedDictionaries.Add(_appResources);
@@ -618,15 +671,28 @@ namespace ArbeitszeitBericht
 
                 target.MergedDictionaries.Add(GlassResourceBuilder.Build(_lastGlassActive, isDark, GlassTintOpacity, floating));
 
-                // Windows 98: control templates and token overrides, last so they win over everything above.
+                // Windows 98 / Frutiger Aero: control templates and token overrides, last so they win over everything above.
+                if (themeStyles != null)
+                {
+                    target.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(themeStyles) });
+                }
                 if (retro)
                 {
-                    target.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ArbeitszeitBericht;component/Themes/Win98/Win98Styles.xaml") });
                     // The hover/focus border of a field is the very same brush as its normal border: a template
                     // trigger then changes nothing, so the exact sunken edge RetroChrome drew is kept.
                     target["FieldHoverBorderBrush"] = target["FieldBorderBrush"];
                 }
-                RetroChrome.SetActive(retro);
+                _lastAeroGlassFrame = IsAeroGlassFrame;
+                if (aero)
+                {
+                    // Over the real DWM glass the title bar is a translucent tint, without it painted opaque glass.
+                    target["AeroTitleBarBrush"] = target[_lastAeroGlassFrame ? "AeroTitleBarGlassBrush" : "AeroTitleBarSolidBrush"];
+                }
+                // The old theme's runtime chrome goes first, before the new one remembers the windows' frame values.
+                if (!retro) RetroChrome.SetActive(false);
+                if (!aero) AeroChrome.SetActive(false);
+                if (retro) RetroChrome.SetActive(true);
+                if (aero) AeroChrome.SetActive(true);
 
                 // Backdrop/corners/dark-mode flag for every window that already exists (windows
                 // opened later apply it themselves, see the Loaded class handler in OnStartup).

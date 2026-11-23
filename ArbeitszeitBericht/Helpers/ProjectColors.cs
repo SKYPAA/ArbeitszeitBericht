@@ -21,6 +21,13 @@ namespace ArbeitszeitBericht.Helpers
             "#FF8080", "#0066CC", "#CCCCFF", "#000080", "#FF00FF"
         };
 
+        /// <summary>The Frutiger Aero theme: vivid sky, grass, sun and water colours, same count and order of use.</summary>
+        public static readonly IReadOnlyList<string> AeroPaletteHex = new[]
+        {
+            "#1E9BE0", "#5DBB2F", "#F5A623", "#E8533A", "#8E5CD9",
+            "#E25AA8", "#17B8C4", "#2EAD6B", "#FF7F2A", "#3D6FE0"
+        };
+
         private static SolidColorBrush[] ToBrushes(IReadOnlyList<string> hexes) => hexes.Select(hex =>
         {
             var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
@@ -31,7 +38,9 @@ namespace ArbeitszeitBericht.Helpers
         private static readonly SolidColorBrush[] ModernBrushes = ToBrushes(PaletteHex);
         private static readonly SolidColorBrush[] RetroBrushes = ToBrushes(RetroPaletteHex);
 
-        private static SolidColorBrush[] Brushes => App.IsRetroTheme ? RetroBrushes : ModernBrushes;
+        private static readonly SolidColorBrush[] AeroBrushes = ToBrushes(AeroPaletteHex);
+
+        private static SolidColorBrush[] Brushes => App.IsRetroTheme ? RetroBrushes : App.IsAeroTheme ? AeroBrushes : ModernBrushes;
 
         /// <summary>Index into the palette for a project name (case-insensitive, stable across runs).</summary>
         public static int IndexFor(string? projectName)

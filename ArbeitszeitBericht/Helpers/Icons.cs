@@ -85,6 +85,8 @@ namespace ArbeitszeitBericht.Helpers
         ThemeMidnight,
         /// <summary>The "Windows 98" theme: a classic window with a thick title bar.</summary>
         ThemeWin98,
+        /// <summary>The "Frutiger Aero" theme: soap bubbles with a gloss highlight.</summary>
+        ThemeAero,
     }
 
     public static class Icons
@@ -145,6 +147,7 @@ namespace ArbeitszeitBericht.Helpers
             [IconKind.ThemeDark] = "M12.3,2A10,10 0 0,0 2,12.3A10,10 0 0,0 12,22A10,10 0 0,0 22,12C22,11.2 21.9,10.4 21.7,9.7C20.7,11.7 18.7,13 16.4,13A6.4,6.4 0 0,1 10,6.6C10,4.3 11.3,2.3 13.3,1.3C12.9,1.1 12.6,1 12.3,2Z",
             [IconKind.ThemeMidnight] = "M12,2L14.5,8.5L21,9.5L16.5,14L18,20.5L12,17L6,20.5L7.5,14L3,9.5L9.5,8.5L12,2Z",
             [IconKind.ThemeWin98] = "M2,3H22V21H2V3Z M4,9V19H20V9H4Z M15,4.5V7.5H16.5V4.5H15Z M17.5,4.5V7.5H19V4.5H17.5Z M6,11V13H13V11H6Z M6,15V17H11V15H6Z",
+            [IconKind.ThemeAero] = "M10,4.5A8.5,8.5 0 1,1 10,21.5A8.5,8.5 0 1,1 10,4.5Z M10,6A7,7 0 1,0 10,20A7,7 0 1,0 10,6Z M5.2,11.2C5.6,8.9 7.4,7.2 9.6,6.9L9.8,8.3C8.2,8.6 6.9,9.8 6.6,11.5Z M19,1.5A3,3 0 1,1 19,7.5A3,3 0 1,1 19,1.5Z M19,2.6A1.9,1.9 0 1,0 19,6.4A1.9,1.9 0 1,0 19,2.6Z M20.5,10.8A1.2,1.2 0 1,1 20.5,13.2A1.2,1.2 0 1,1 20.5,10.8Z",
         };
 
         private static readonly Dictionary<IconKind, Geometry> Cache = new();

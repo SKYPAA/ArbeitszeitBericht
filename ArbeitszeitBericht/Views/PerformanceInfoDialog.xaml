@@ -51,13 +51,16 @@
         </Style>
     </Window.Resources>
 
-    <Border Background="{DynamicResource WindowBackgroundBrush}">
+    <Border Background="{DynamicResource ShellBackgroundBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
+
+            <!-- Frutiger Aero only: the plain sky behind the content (the root above is transparent in that theme). -->
+            <local:AeroBackdrop Grid.Row="1" Grid.RowSpan="2" Decorated="False" Visibility="{DynamicResource AeroVisibility}"/>
 
             <!-- Custom Title Bar -->
             <local:CustomTitleBar Grid.Row="0" ShowPinButton="False" ShowMinimizeButton="False" ShowMaximizeButton="False"/>

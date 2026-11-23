@@ -38,7 +38,8 @@
              Geometry comes from Themes/Layout/*.xaml, brushes/shadow from GlassResourceBuilder
              (all through DynamicResource, so the layout switch is live). -->
         <Style x:Key="SidebarIslandStyle" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource GlassSurfaceBrush}"/>
+            <!-- SidebarSurfaceBrush = GlassSurfaceBrush in every theme but Frutiger Aero (frosted aqua glass there). -->
+            <Setter Property="Background" Value="{DynamicResource SidebarSurfaceBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource IslandBorderBrush}"/>
             <Setter Property="BorderThickness" Value="{DynamicResource SidebarBorderThickness}"/>
             <Setter Property="CornerRadius" Value="{DynamicResource IslandCornerRadius}"/>
@@ -146,12 +147,16 @@
     <!-- Window corners and the outer border/shadow are drawn by Windows (DWM) itself - see
          WindowBackdropService - so nothing here needs a CornerRadius or a maximized/snapped
          flattening trigger any more. -->
-    <Border x:Name="RootBorder" Background="{DynamicResource WindowBackgroundBrush}">
+    <Border x:Name="RootBorder" Background="{DynamicResource ShellBackgroundBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
+
+            <!-- Frutiger Aero only: the sky canvas with ribbons and bubbles behind the content (the window root above is
+                 transparent in that theme, so the title bar and frame show the glass). -->
+            <local:AeroBackdrop Grid.Row="1" Visibility="{DynamicResource AeroVisibility}"/>
 
             <!-- Title Bar -->
             <local:CustomTitleBar Grid.Row="0"/>

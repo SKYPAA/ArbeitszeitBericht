@@ -421,6 +421,18 @@
                                             </StackPanel>
                                         </StackPanel>
                                     </ComboBoxItem>
+
+                                    <!-- Option 6: Frutiger Aero (brings its own glass, ignores the Material choice while active) -->
+                                    <ComboBoxItem Tag="FrutigerAero" Padding="6,4">
+                                        <StackPanel Orientation="Horizontal">
+                                            <local:Icon Kind="ThemeAero"
+                                                  Fill="{DynamicResource PrimaryBrush}" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Frutiger Aero" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
+                                                <TextBlock Text="Himmel, Glas &amp; Glanz – Fensterrahmen aus Aero-Glas" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </ComboBoxItem>
                                 </ComboBox>
                             </StackPanel>
                         </Border>
@@ -432,6 +444,8 @@
                                 <TextBlock Text="Solid zeigt deckende Flächen. Liquid Glass lässt den Windows-Desktop durch die Oberfläche scheinen (Windows 11). Das Layout bestimmt, ob Seitenleiste und Leisten am Fensterrand andocken (Klassisch) oder als abgerundete Flächen schweben (Schwebend). Beides lässt sich frei kombinieren." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
                                 <!-- Only shown with the Windows 98 theme (RetroVisibility is Collapsed in every other theme). -->
                                 <TextBlock Visibility="{DynamicResource RetroVisibility}" Text="Das Farbschema „Windows 98“ zeigt immer deckende Flächen im klassischen Layout ohne Schatten. Die Auswahl hier bleibt gespeichert und gilt wieder, sobald ein anderes Farbschema gewählt ist." FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
+                                <!-- Only shown with the Frutiger Aero theme (AeroVisibility is Collapsed in every other theme). -->
+                                <TextBlock Visibility="{DynamicResource AeroVisibility}" Text="Das Farbschema „Frutiger Aero“ bringt sein eigenes Glas mit: Fensterrahmen und Titelleiste zeigen den Desktop verschwommen, sofern die Windows-Transparenzeffekte eingeschaltet sind. Die Material-Auswahl bleibt gespeichert und gilt wieder, sobald ein anderes Farbschema gewählt ist; das Layout gilt weiterhin." FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
 
                                 <ComboBox x:Name="ComboBoxMaterial" HorizontalAlignment="Left" MinWidth="340" MaxWidth="420" Padding="12,10" FontSize="13" Margin="0,0,0,10" SelectionChanged="ComboBoxMaterial_SelectionChanged">
                                     <ComboBoxItem Tag="Solid" Content="Solid – deckende Flächen" Padding="6,4"/>

@@ -78,6 +78,8 @@
     <SolidColorBrush x:Key="GlassSurfaceBrush" Color="#C0C0C0"/>
     <SolidColorBrush x:Key="GlassSurfaceStrongBrush" Color="#C0C0C0"/>
     <SolidColorBrush x:Key="GlassSurfaceSubtleBrush" Color="#C0C0C0"/>
+    <!-- The sidebar's own token (GlassResourceBuilder aliases it to its GlassSurfaceBrush, which this file overrides). -->
+    <SolidColorBrush x:Key="SidebarSurfaceBrush" Color="#C0C0C0"/>
     <SolidColorBrush x:Key="GlassAccentSurfaceBrush" Color="#000080"/>
     <SolidColorBrush x:Key="GlassSheenBrush" Color="Transparent"/>
     <LinearGradientBrush x:Key="GlassRimBrush" StartPoint="0,0" EndPoint="1,1">
