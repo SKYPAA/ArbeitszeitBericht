@@ -83,6 +83,8 @@ namespace ArbeitszeitBericht.Helpers
         private static void Walk(DependencyObject root, bool apply)
         {
             if (apply) Apply(root); else Restore(root);
+            // Icons draw the pixel set (RetroIcons) or the modern outlines depending on the theme.
+            if (root is Views.Icon icon) icon.InvalidateVisual();
             int count = VisualTreeHelper.GetChildrenCount(root);
             for (int i = 0; i < count; i++)
             {

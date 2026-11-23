@@ -80,12 +80,43 @@ namespace ArbeitszeitBericht.Views
             double side = Math.Min(RenderSize.Width, RenderSize.Height);
             if (side <= 0) return;
 
+            if (App.IsRetroTheme)
+            {
+                RenderRetro(drawingContext, kind, fill, side);
+                return;
+            }
+
             double scale = side / 24.0;
             drawingContext.PushTransform(new TranslateTransform((RenderSize.Width - side) / 2, (RenderSize.Height - side) / 2));
             drawingContext.PushTransform(new ScaleTransform(scale, scale));
             drawingContext.DrawGeometry(fill, null, Icons.Get(kind));
             drawingContext.Pop();
             drawingContext.Pop();
+        }
+
+        /// <summary>
+        /// Windows 98 theme: the 16 x 16 pixel bitmap of <see cref="RetroIcons"/>, one bitmap pixel = a whole number of device
+        /// pixels (1 below a 28 px slot, 2 below 44 px, ...) and drawn aliased, so it stays a crisp pixel icon instead of a
+        /// blurred scaled one. A slot a bit smaller than 16 px still gets the full 16 px icon, centered (the glyphs keep a
+        /// margin inside their grid, so nothing visible spills over).
+        /// </summary>
+        private void RenderRetro(DrawingContext drawingContext, IconKind kind, Brush fill, double side)
+        {
+            double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            int pixel = Math.Max(1, (int)Math.Floor(side * dpi / RetroIcons.GridSize + 0.25));
+            double scale = pixel / dpi;   // DIP per bitmap pixel
+            double drawn = RetroIcons.GridSize * scale;
+
+            var group = new DrawingGroup();
+            RenderOptions.SetEdgeMode(group, EdgeMode.Aliased);
+            group.Children.Add(new GeometryDrawing(fill, null, RetroIcons.Get(kind)));
+            var transform = new TransformGroup();
+            transform.Children.Add(new ScaleTransform(scale, scale));
+            transform.Children.Add(new TranslateTransform(
+                Math.Round((RenderSize.Width - drawn) / 2 * dpi) / dpi,
+                Math.Round((RenderSize.Height - drawn) / 2 * dpi) / dpi));
+            group.Transform = transform;
+            drawingContext.DrawDrawing(group);
         }
     }
 

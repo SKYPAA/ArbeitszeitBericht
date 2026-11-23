@@ -419,11 +419,11 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <views:RetroBevel x:Name="bevel" Kind="Raised" Background="{TemplateBinding Background}">
-                        <Viewbox x:Name="content" Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                 TextElement.Foreground="{TemplateBinding Foreground}">
-                            <ContentPresenter/>
-                        </Viewbox>
+                    <!-- No Viewbox: the caption glyphs are the pixel icons of RetroIcons (the 8 x 7 cross, 6 x 2 bar,
+                         9 x 9 box inside their 16 x 16 grid), drawn 1:1 - a Viewbox would scale and blur them. -->
+                    <views:RetroBevel x:Name="bevel" Kind="Raised" Background="{TemplateBinding Background}" ClipToBounds="True">
+                        <ContentPresenter x:Name="content" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
                     </views:RetroBevel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsPressed" Value="True">
