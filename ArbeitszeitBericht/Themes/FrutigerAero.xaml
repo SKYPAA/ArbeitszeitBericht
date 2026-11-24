@@ -7,7 +7,7 @@
          Themes/FrutigerAero/AeroStyles.xaml, Views/AeroBackdrop and Helpers/AeroChrome. The contrast pairs are pinned
          by FrutigerAeroThemeTests (WCAG 4.5:1) - check them there before changing a colour. -->
 
-    <Color x:Key="WindowBackgroundColor">#E6F3FB</Color>
+    <Color x:Key="WindowBackgroundColor">#EEF3F9</Color>
     <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
 
     <Color x:Key="ControlBackgroundColor">#FFFFFF</Color>

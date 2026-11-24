@@ -18,7 +18,7 @@ namespace ArbeitszeitBericht.Helpers
         public static bool IsActive { get; private set; }
 
         /// <summary>Frame width on each side in DIP (snapped to whole device pixels).</summary>
-        public const double FrameDip = 6;
+        public const double FrameDip = 8;
 
         private static bool _registered;
 
@@ -30,12 +30,24 @@ namespace ArbeitszeitBericht.Helpers
             public object? BorderThickness, BorderBrush;
         }
 
-        // Tint of the frame, the same colours as AeroTitleBarGlassBrush / AeroTitleBarSolidBrush at the top and a little
-        // lighter at the bottom, so the side frames continue the title bar.
-        private static readonly Brush GlassFrameBrush = Frozen(new LinearGradientBrush(
-            Color.FromArgb(0x73, 0x6E, 0xB4, 0xEA), Color.FromArgb(0x66, 0x8C, 0xC6, 0xEE), 90));
-        private static readonly Brush SolidFrameBrush = Frozen(new LinearGradientBrush(
-            Color.FromRgb(0xBF, 0xE0, 0xF7), Color.FromRgb(0xB3, 0xD9, 0xF5), 90));
+        // The glass of the frame from the top of the window to the bottom: the top continues AeroTitleBarGlassBrush /
+        // AeroTitleBarSolidBrush, the bottom is a deeper blue (Windows 7 "Himmel").
+        private static readonly (Color Top, Color Bottom) GlassFrameColors =
+            (Color.FromArgb(0x7A, 0x8C, 0xB8, 0xE6), Color.FromArgb(0x99, 0x5E, 0x8C, 0xC8));
+        private static readonly (Color Top, Color Bottom) SolidFrameColors =
+            (Color.FromRgb(0xC4, 0xD9, 0xF0), Color.FromRgb(0x9C, 0xBA, 0xE0));
+
+        // Light line just inside the outer edge, and the white line along the inner edge (the outer half of the etched
+        // Windows 7 client edge; Views/AeroBackdrop draws the dark inner half).
+        private static readonly Brush OuterHighlightBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF)));
+        private static readonly Brush InnerEdgeBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF)));
+        // The broad diagonal light streaks of the Windows 7 glass.
+        private static readonly Brush StreakBrush = Frozen(new LinearGradientBrush(new GradientStopCollection
+        {
+            new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0),
+            new GradientStop(Color.FromArgb(0x47, 0xFF, 0xFF, 0xFF), 0.5),
+            new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 1)
+        }, new Point(0, 0), new Point(1, 0)));
 
         /// <summary>Background of an Aero caption button while the mouse is over it (set by the caption button styles).</summary>
         public static readonly DependencyProperty HoverBrushProperty =
@@ -139,6 +151,7 @@ namespace ArbeitszeitBericht.Helpers
             });
             window.StateChanged += Window_StateChanged;
             window.DpiChanged += Window_DpiChanged;
+            window.SizeChanged += Window_SizeChanged;
             UpdateFrame(window);
         }
 
@@ -148,6 +161,7 @@ namespace ArbeitszeitBericht.Helpers
             window.ClearValue(SavedFrameProperty);
             window.StateChanged -= Window_StateChanged;
             window.DpiChanged -= Window_DpiChanged;
+            window.SizeChanged -= Window_SizeChanged;
             RestoreLocal(window, System.Windows.Controls.Control.BorderThicknessProperty, saved.BorderThickness);
             RestoreLocal(window, System.Windows.Controls.Control.BorderBrushProperty, saved.BorderBrush);
         }
@@ -168,6 +182,11 @@ namespace ArbeitszeitBericht.Helpers
             if (sender is Window window) UpdateFrame(window);
         }
 
+        private static void Window_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (sender is Window window) UpdateFrame(window);
+        }
+
         private static void UpdateFrame(Window window)
         {
             if (window.GetValue(SavedFrameProperty) == null) return;
@@ -179,11 +198,68 @@ namespace ArbeitszeitBericht.Helpers
                 return;
             }
             double scale = VisualTreeHelper.GetDpi(window).DpiScaleX;
-            double thickness = Math.Max(1, Math.Round(FrameDip * scale)) / scale;
+            double p = 1 / scale;
+            double thickness = Math.Max(2, Math.Round(FrameDip * scale)) / scale;
             // No top side: in Windows 7 the top frame is part of the (glass) title bar, and the caption buttons hang
             // straight from the window's top edge - a frame band above them would look like an extra border.
             window.BorderThickness = new Thickness(thickness, 0, thickness, thickness);
-            window.BorderBrush = App.AeroGlassFrameInEffect ? GlassFrameBrush : SolidFrameBrush;
+            double w = window.ActualWidth, h = window.ActualHeight;
+            window.BorderBrush = w > 2 * thickness && h > 2 * thickness ? FrameBrush(w, h, thickness, p, App.AeroGlassFrameInEffect) : null;
+        }
+
+        /// <summary>
+        /// The frame of a w x h window, drawn for exactly that size (only the border area of it is visible): the glass
+        /// gradient over the whole height, three broad diagonal streaks, a light line just inside the outer edge and the
+        /// white line along the inner edge - one device pixel each.
+        /// </summary>
+        private static Brush FrameBrush(double w, double h, double t, double p, bool glass)
+        {
+            var (top, bottom) = glass ? GlassFrameColors : SolidFrameColors;
+            var group = new DrawingGroup();
+            using (var dc = group.Open())
+            {
+                var fill = new LinearGradientBrush(top, bottom, new Point(0, 0), new Point(0, h)) { MappingMode = BrushMappingMode.Absolute };
+                dc.DrawRectangle(fill, null, new Rect(0, 0, w, h));
+
+                // Streaks: parallelograms leaning to the right, at fixed fractions of the width.
+                foreach (var (x, width) in new[] { (0.08, 0.10), (0.22, 0.04), (0.62, 0.14) })
+                {
+                    double x0 = x * w, sw = Math.Max(24, width * w), lean = h * 0.35;
+                    var streak = new StreamGeometry();
+                    using (var ctx = streak.Open())
+                    {
+                        ctx.BeginFigure(new Point(x0 + lean, 0), true, true);
+                        ctx.LineTo(new Point(x0 + lean + sw, 0), false, false);
+                        ctx.LineTo(new Point(x0 + sw, h), false, false);
+                        ctx.LineTo(new Point(x0, h), false, false);
+                    }
+                    streak.Freeze();
+                    dc.DrawGeometry(StreakBrush, null, streak);
+                }
+
+                // Light line one pixel inside the outer edge (the outermost pixel is DWM's dark window border).
+                dc.DrawRectangle(OuterHighlightBrush, null, new Rect(p, 0, p, h - p));
+                dc.DrawRectangle(OuterHighlightBrush, null, new Rect(w - 2 * p, 0, p, h - p));
+                dc.DrawRectangle(OuterHighlightBrush, null, new Rect(2 * p, h - 2 * p, w - 4 * p, p));
+
+                // White line along the inner edge, next to the content's dark client edge.
+                dc.DrawRectangle(InnerEdgeBrush, null, new Rect(t - p, 0, p, h - t + p));
+                dc.DrawRectangle(InnerEdgeBrush, null, new Rect(w - t, 0, p, h - t + p));
+                dc.DrawRectangle(InnerEdgeBrush, null, new Rect(t, h - t, w - 2 * t, p));
+            }
+            group.Freeze();
+            var brush = new DrawingBrush(group)
+            {
+                Stretch = Stretch.None,
+                AlignmentX = AlignmentX.Left,
+                AlignmentY = AlignmentY.Top,
+                Viewbox = new Rect(0, 0, w, h),
+                ViewboxUnits = BrushMappingMode.Absolute,
+                Viewport = new Rect(0, 0, w, h),
+                ViewportUnits = BrushMappingMode.Absolute
+            };
+            brush.Freeze();
+            return brush;
         }
 
         private static Brush Frozen(Brush brush)

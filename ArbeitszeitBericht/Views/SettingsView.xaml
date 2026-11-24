@@ -1,4 +1,4 @@
-<UserControl x:Class="ArbeitszeitBericht.Views.SettingsView"
+﻿<UserControl x:Class="ArbeitszeitBericht.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
@@ -445,7 +445,7 @@
                                 <!-- Only shown with the Windows 98 theme (RetroVisibility is Collapsed in every other theme). -->
                                 <TextBlock Visibility="{DynamicResource RetroVisibility}" Text="Das Farbschema „Windows 98“ zeigt immer deckende Flächen im klassischen Layout ohne Schatten. Die Auswahl hier bleibt gespeichert und gilt wieder, sobald ein anderes Farbschema gewählt ist." FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
                                 <!-- Only shown with the Frutiger Aero theme (AeroVisibility is Collapsed in every other theme). -->
-                                <TextBlock Visibility="{DynamicResource AeroVisibility}" Text="Das Farbschema „Frutiger Aero“ bringt sein eigenes Glas mit: Fensterrahmen und Titelleiste zeigen den Desktop verschwommen, sofern die Windows-Transparenzeffekte eingeschaltet sind. Die Material-Auswahl bleibt gespeichert und gilt wieder, sobald ein anderes Farbschema gewählt ist; das Layout gilt weiterhin." FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
+                                <TextBlock Visibility="{DynamicResource AeroVisibility}" Text="Das Farbschema „Frutiger Aero“ bringt sein eigenes Glas mit: Fensterrahmen und Titelleiste zeigen den Desktop verschwommen, sofern die Windows-Transparenzeffekte eingeschaltet sind. Wie in Windows 7 docken Seitenleiste und Leisten immer am Fensterrand an (Klassisch). Material- und Layout-Auswahl bleiben gespeichert und gelten wieder, sobald ein anderes Farbschema gewählt ist." FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
 
                                 <ComboBox x:Name="ComboBoxMaterial" HorizontalAlignment="Left" MinWidth="340" MaxWidth="420" Padding="12,10" FontSize="13" Margin="0,0,0,10" SelectionChanged="ComboBoxMaterial_SelectionChanged">
                                     <ComboBoxItem Tag="Solid" Content="Solid – deckende Flächen" Padding="6,4"/>

@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using ArbeitszeitBericht.Helpers;
 using ArbeitszeitBericht.Services;
 using Microsoft.Win32;
@@ -96,8 +96,8 @@ namespace ArbeitszeitBericht
             _ => null
         };
 
-        /// <summary>The layout actually used: the Windows 98 theme always docks (Klassisch); the saved choice is kept.</summary>
-        public static AppLayoutMode EffectiveLayoutMode => IsRetroTheme ? AppLayoutMode.Classic : CurrentLayoutMode;
+        /// <summary>The layout actually used: the Windows 98 and Frutiger Aero themes always dock (Klassisch - their originals had no floating panes); the saved choice is kept.</summary>
+        public static AppLayoutMode EffectiveLayoutMode => IsRetroTheme || IsAeroTheme ? AppLayoutMode.Classic : CurrentLayoutMode;
 
         // The App.xaml dictionary. Outside Windows 98 it IS Application.Resources (with the theme, glass, layout
         // and token dictionaries merged into it); with Windows 98 it is the first merged dictionary of a separate

@@ -133,17 +133,18 @@
 
     <!-- Title bar glass: the tint over the DWM backdrop (App.ApplyTheme copies the glass or the solid one into
          AeroTitleBarBrush, see App.IsAeroGlassFrame), the sheen on its upper half and the Vista light streak. -->
+    <!-- The same blue as the top of the window frame (Helpers/AeroChrome), so title bar and frame are one glass. -->
     <LinearGradientBrush x:Key="AeroTitleBarGlassBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#736EB4EA" Offset="0"/>
-        <GradientStop Color="#618CC6EE" Offset="1"/>
+        <GradientStop Color="#7A8CB8E6" Offset="0"/>
+        <GradientStop Color="#7B8AB6E4" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="AeroTitleBarSolidBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#BFE0F7" Offset="0"/>
-        <GradientStop Color="#A9D4F3" Offset="1"/>
+        <GradientStop Color="#C4D9F0" Offset="0"/>
+        <GradientStop Color="#C0D6EE" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="AeroTitleBarBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#BFE0F7" Offset="0"/>
-        <GradientStop Color="#A9D4F3" Offset="1"/>
+        <GradientStop Color="#C4D9F0" Offset="0"/>
+        <GradientStop Color="#C0D6EE" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="AeroTitleSheenBrush" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#66FFFFFF" Offset="0"/>

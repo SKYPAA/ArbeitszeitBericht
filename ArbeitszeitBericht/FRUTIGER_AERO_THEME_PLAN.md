@@ -166,3 +166,12 @@ Known limits / not verified:
 Reworked to match Windows 7 exactly: minimise, maximise and close form one group hanging from the top edge (no top edge, 26 / 27 / 47 x 20 DIP, neighbours overlap by 1 px so every separator is 1 px, rounded only at the two outer bottom corners, a white inner rim). Glass min/max with a light upper half and the frame showing through the lower half; hover = bright blue lower half with a glow rising from the bottom edge; close = red gel with an orange glow (brighter on hover). The glyphs are the Windows 7 ones - white with a 1 px dark outline on whole pixels, restore glyph while maximized - drawn by the template from `AeroChrome.Glyph`; the modern Icon content of the buttons is not shown in Aero. A dialog without minimise/maximise gets a close button rounded at both corners. Pin stays a separate glass button of the same make.
 
 1.16.1.2: the glass frame has no top side any more (the title bar is the top frame in Windows 7), so the caption group hangs straight from the window's top edge instead of below a 6 DIP band.
+
+## Windows 7 app look (1.16.2.0)
+
+Modelled on real Windows 7 windows (Windows-Fotoanzeige, WordPad), on request:
+
+- **Content:** the sky canvas with ribbons and bubbles is gone; `Views/AeroBackdrop` paints the plain light window face (`CanvasStops` #F4F7FB -> #E9EFF7; `WindowBackgroundColor` #EEF3F9). The `Decorated` variant for dialogs was removed (every window uses the same face).
+- **Etched client edge:** frame glass -> 1 px white line (drawn by the frame along its inner edge, and by the title bar's bottom line) -> 1 px dark grey-blue line (`AeroBackdrop.ClientEdgeColor`) -> content. Maximized: only the top edge.
+- **Frame:** 8 DIP on the sides and the bottom (no top side), drawn per window size: the glass gradient over the whole height (light blue at the top, matching the title bar, deeper blue at the bottom), three broad diagonal streaks, a light line one pixel inside the outer edge; the outer edge itself is the DWM border, coloured dark (#2E3F55). Translucent over Acrylic when Windows allows it, painted otherwise (unchanged rule).
+- **Layout:** always Klassisch while the theme is active (`App.EffectiveLayoutMode`), like Windows 98 - Windows 7 apps had no floating panes; the saved layout is kept. Command bars, status bars and the sidebar keep their earlier Aero look.

@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -10,7 +10,7 @@ namespace ArbeitszeitBericht.Tests;
 /// <summary>
 /// The Frutiger Aero theme (FRUTIGER_AERO_THEME_PLAN.md): its colour dictionary has the same keys as every other theme,
 /// its style dictionary wins over App.xaml while it is active and is removed cleanly (also when switching directly to and
-/// from Windows 98), it ignores the saved material but honours layout and shadows, the views load and lay out with it,
+/// from Windows 98), it ignores the saved material and layout (always Klassisch) but honours shadows, the views load and lay out with it,
 /// the text/background pairs it defines are readable (WCAG 4.5:1), and the new tokens keep their old value in every
 /// other theme. Every test switches the theme back to Light (other tests expect the default resources).
 /// </summary>
@@ -117,13 +117,13 @@ public class FrutigerAeroThemeTests
     }
 
     [Fact]
-    public void AeroStyles_WinOverAppXaml_IgnoreMaterial_HonourLayoutAndShadows() => WithAero(() =>
+    public void AeroStyles_WinOverAppXaml_IgnoreMaterialAndLayout_HonourShadows() => WithAero(() =>
     {
         var app = Application.Current;
         Assert.True(App.IsAeroTheme);
         Assert.False(App.IsRetroTheme);
         Assert.False(App.IsGlassActive);
-        Assert.Equal(App.CurrentLayoutMode, App.EffectiveLayoutMode);
+        Assert.Equal(AppLayoutMode.Classic, App.EffectiveLayoutMode);   // Windows 7 apps only docked
         Assert.Equal(App.ShadowLevel > 0, PerformanceState.Instance.ShowShadows);
         Assert.True(AeroChrome.IsActive);
         Assert.False(RetroChrome.IsActive);
@@ -289,12 +289,12 @@ public class FrutigerAeroThemeTests
                 }
             }
 
-            // Text drawn straight onto the sky canvas (the gaps of the Schwebend layout): every text and accent colour.
-            foreach (var sky in AeroBackdrop.SkyStops.Select(s => s.Color).Concat(AeroBackdrop.PlainSkyColors))
+            // Text drawn straight onto the window canvas: every text and accent colour.
+            foreach (var sky in AeroBackdrop.CanvasStops.Select(s => s.Color))
             {
                 foreach (var key in new[] { "TextColor", "SecondaryTextColor", "PrimaryColor", "SuccessColor", "WarningColor", "ErrorColor" })
                 {
-                    AssertReadable(C(key), sky, $"{key} on the sky canvas {sky}");
+                    AssertReadable(C(key), sky, $"{key} on the window canvas {sky}");
                 }
             }
         });
@@ -350,7 +350,6 @@ public class FrutigerAeroThemeTests
             RenderToDrawing(new Icon { Kind = IconKind.ThemeAero, Fill = fill, Width = 18, Height = 18 }, new Size(18, 18));
         }
         RenderToDrawing(new AeroBackdrop(), new Size(800, 600));
-        RenderToDrawing(new AeroBackdrop { Decorated = false }, new Size(300, 200));
     });
 
     /// <summary>

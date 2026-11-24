@@ -39,6 +39,8 @@ namespace ArbeitszeitBericht.Services
         private const int DWMWA_COLOR_DEFAULT = unchecked((int)0xFFFFFFFF);
         private const int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
 
+        private const int AeroOuterEdgeColor = 0x00553F2E;
+
         private const int DWMSBT_NONE = 1;
         private const int DWMSBT_MAINWINDOW = 2;       // Mica
         private const int DWMSBT_TRANSIENTWINDOW = 3;  // Acrylic
@@ -138,7 +140,8 @@ namespace ArbeitszeitBericht.Services
                     DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corners, sizeof(int));
 
                     // Set every time (DWM keeps the value), so a window that stops being a strip gets its border back.
-                    int border = flat ? DWMWA_COLOR_NONE : DWMWA_COLOR_DEFAULT;
+                    // Frutiger Aero: the dark outer edge of a Windows 7 window (COLORREF 0x00BBGGRR = #2E3F55).
+                    int border = flat ? DWMWA_COLOR_NONE : App.IsAeroTheme ? AeroOuterEdgeColor : DWMWA_COLOR_DEFAULT;
                     DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
 
                     // Aero glass was blurred: always Acrylic there, whatever backdrop the Liquid Glass setting names.
