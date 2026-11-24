@@ -15,6 +15,14 @@
          sets the selected pill's foreground (PrimaryForegroundBrush: white in Light, dark in Midnight (OLED))
          on the TabItem itself, which the page would otherwise inherit for every TextBlock without a Foreground. -->
 
+    <UserControl.Resources>
+        <!-- ONE menu shared by every legend row (a ContextMenu inside the DataTemplate was built once per row).
+             The click handler takes the row from PlacementTarget; the "Weitere" row suppresses it. -->
+        <ContextMenu x:Key="LegendItemContextMenu">
+            <MenuItem Header="Im Projekt-Editor öffnen" Click="MenuItemOpenInProjectEditor_Click"><MenuItem.Icon><local:Icon Kind="Edit"/></MenuItem.Icon></MenuItem>
+        </ContextMenu>
+    </UserControl.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -40,6 +48,7 @@
                 <Border Margin="6,6,6,15" Style="{StaticResource CardBorderShadowStyle}" CacheMode="BitmapCache">
                     <Grid Margin="10">
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
@@ -103,15 +112,11 @@
                                           XamlParseException this replaced in Style.Triggers elsewhere), so the
                                           same code-behind-gated pattern is used here for consistency. -->
                                      <Grid Margin="0,3" Background="Transparent" Cursor="Hand" MouseDown="LegendItem_MouseDown"
-                                           MouseEnter="LegendItem_MouseEnter" MouseLeave="LegendItem_MouseLeave" RenderTransformOrigin="0.5,0.5">
+                                           MouseEnter="LegendItem_MouseEnter" MouseLeave="LegendItem_MouseLeave" RenderTransformOrigin="0.5,0.5"
+                                           ContextMenu="{StaticResource LegendItemContextMenu}" ContextMenuOpening="LegendItem_ContextMenuOpening">
                                          <Grid.RenderTransform>
                                              <ScaleTransform x:Name="LegendScale" ScaleX="1" ScaleY="1"/>
                                          </Grid.RenderTransform>
-                                         <Grid.ContextMenu>
-                                             <ContextMenu>
-                                                 <MenuItem Header="Im Projekt-Editor öffnen" Click="MenuItemOpenInProjectEditor_Click"><MenuItem.Icon><local:Icon Kind="Edit"/></MenuItem.Icon></MenuItem>
-                                             </ContextMenu>
-                                         </Grid.ContextMenu>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="18"/>
                                             <ColumnDefinition Width="160"/>
@@ -151,6 +156,12 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+
+                        <!-- Only when there are more projects than ProjectDistribution.MaxSegments: the legend lists the
+                             top ones plus one "Weitere N Projekte" row; this expands it to every project (and back). -->
+                        <Button Grid.Row="3" x:Name="ButtonLegendToggle" Style="{StaticResource SecondaryButtonStyle}"
+                                HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed"
+                                Click="ButtonLegendToggle_Click"/>
                     </Grid>
                 </Border>
 

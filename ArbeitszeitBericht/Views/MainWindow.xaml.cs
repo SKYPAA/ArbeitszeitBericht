@@ -2210,6 +2210,7 @@ namespace ArbeitszeitBericht.Views
         // (usually much shorter) background data fetch itself starts.
         if (preset != null && !ReferenceEquals(preset, ComboBoxPresets.SelectedItem))
         {
+          CancelDashboardRefresh();
           ShowOverviewLoadingOverlayImmediately();
         }
 
@@ -2557,6 +2558,10 @@ namespace ArbeitszeitBericht.Views
       // dashboard recalculation and the Absence reload that used to run here were wasted.
     }
 
+    // Only the Visuell card's split changes: no database read, it re-splits the projects it already has
+    // (and waits until the page is shown again - Settings is on screen while this fires).
+    private void SettingsCtrl_DistributionLimitChanged(object? sender, EventArgs e) => AnalyticsCtrl.ApplyDistributionLimit();
+
     private void TextBoxDataPath_TextChanged(object sender, TextChangedEventArgs e)
     {
       if (OverviewsCtrl != null)
@@ -2688,7 +2693,7 @@ namespace ArbeitszeitBericht.Views
           return (periodSummary, config, startBalance);
         }, cts.Token);
 
-        if (cts.Token.IsCancellationRequested) return;
+        if (!ShouldContinueDashboardFill(cts)) return;
 
         stopwatch.Stop();
         Log.Information($"Übersicht erzeugt ({stopwatch.ElapsedMilliseconds} ms). {summary.DailySummaries.Count} Arbeitstage verarbeitet. Gesamtdauer: {MainViewModel.FormatTimeSpan(summary.TotalActualDuration)} h.");
@@ -2716,9 +2721,18 @@ namespace ArbeitszeitBericht.Views
 
         UpdateSummaryLabels(summary);
 
+        // The page is filled in steps, each laid out and drawn in its own frame: between them the
+        // dispatcher handles input and renders (the spinner turns), so a click on another preset or
+        // sidebar entry is taken at once and stops the rest of this fill instead of waiting for it.
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        if (!ShouldContinueDashboardFill(cts)) return;
+
         OverviewsCtrl.IsDailySummaryVisible = (fromDate.Date != toDate.Date) && (summary.DailySummaries.Count > 1);
         OverviewsCtrl.BindDailySummaries(summary.DailySummaries);
         OverviewsCtrl.BindProjectSummaries(summary.ProjectSummaries);
+
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        if (!ShouldContinueDashboardFill(cts)) return;
 
         AnalyticsCtrl.RenderData(summary.ProjectSummaries, summary.DailySummaries, targetConfig, fromDate, toDate, summary.DayBalances, trendStartBalance);
       }
@@ -2729,12 +2743,32 @@ namespace ArbeitszeitBericht.Views
       finally
       {
         overlayTimer.Stop();
-        if (_refreshCts == cts && OverviewLoadingOverlay != null)
+        // Not when this refresh was cancelled: a preset click cancels it at once (CancelDashboardRefresh)
+        // and keeps the spinner up for the refresh that follows after the pill slide.
+        if (_refreshCts == cts && !cts.IsCancellationRequested && OverviewLoadingOverlay != null)
         {
           OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
         }
       }
     }
+
+    // Between the steps of a dashboard fill: stop when a newer refresh (or a preset click) cancelled this
+    // one, or when the user left the dashboard meanwhile - then the rest is not drawn behind the view they
+    // went to, and the dashboard is reloaded when it is shown again (SelectDashboardView).
+    private bool ShouldContinueDashboardFill(CancellationTokenSource cts)
+    {
+      if (cts.IsCancellationRequested) return false;
+      if (GridDashboard.Visibility != Visibility.Visible)
+      {
+        _dashboardStale = true;
+        return false;
+      }
+      return true;
+    }
+
+    // A click on another preset: the running refresh is stale already, so its remaining steps are dropped
+    // now rather than when the new refresh starts (after the 220 ms pill slide). The spinner stays up.
+    private void CancelDashboardRefresh() => _refreshCts?.Cancel();
 
     private void UpdateSummaryLabels(PeriodSummary summary)
     {

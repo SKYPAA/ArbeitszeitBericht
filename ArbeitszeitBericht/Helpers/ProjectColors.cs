@@ -59,5 +59,15 @@ namespace ArbeitszeitBericht.Helpers
 
         /// <summary>The frozen palette brush at a position (wraps around), e.g. by rank in a chart.</summary>
         public static SolidColorBrush ForIndex(int index) => Brushes[index % Brushes.Length];
+
+        /// <summary>Neutral grey (not in any palette) for the combined "Weitere N Projekte" segment of the Visuell chart, per theme.</summary>
+        public const string OtherHex = "#94A3B8", RetroOtherHex = "#808080", AeroOtherHex = "#9AABBD";
+
+        private static readonly SolidColorBrush ModernOther = ToBrushes(new[] { OtherHex })[0];
+        private static readonly SolidColorBrush RetroOther = ToBrushes(new[] { RetroOtherHex })[0];
+        private static readonly SolidColorBrush AeroOther = ToBrushes(new[] { AeroOtherHex })[0];
+
+        /// <summary>The frozen brush of the combined "Weitere N Projekte" segment.</summary>
+        public static SolidColorBrush Other => App.IsRetroTheme ? RetroOther : App.IsAeroTheme ? AeroOther : ModernOther;
     }
 }

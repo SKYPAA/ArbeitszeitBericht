@@ -131,5 +131,17 @@
     <Setting Name="EdgeTrackerMonitor" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>
+    <Setting Name="DistributionLimitMode" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Count</Value>
+    </Setting>
+    <Setting Name="DistributionMaxProjects" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">10</Value>
+    </Setting>
+    <Setting Name="DistributionThreshold" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">5</Value>
+    </Setting>
+    <Setting Name="DistributionThresholdUnit" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Percent</Value>
+    </Setting>
   </Settings>
 </SettingsFile>

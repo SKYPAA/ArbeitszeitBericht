@@ -734,6 +734,58 @@
                                 </Grid>
                             </StackPanel>
                         </Border>
+
+                        <!-- Visuell > Projekt-Verteilung: which projects get a bar segment / legend row of their own
+                             (Helpers.DistributionLimit). Fewer rows = faster page for long periods. -->
+                        <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
+                            <StackPanel>
+                                <TextBlock Text="Projekt-Verteilung (Visuell)" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="Welche Projekte im Balken und in der Legende einzeln erscheinen. Alle übrigen werden zu „Weitere N Projekte“ zusammengefasst; „Alle Projekte anzeigen“ unter der Legende listet weiterhin jedes Projekt. Weniger Einträge machen die Seite bei langen Zeiträumen (Jahr, Alle) deutlich schneller." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" MinWidth="220"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Einzeln anzeigen:" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" Margin="0,0,15,0"/>
+                                    <ComboBox Grid.Column="1" x:Name="ComboBoxDistributionMode" HorizontalAlignment="Left" MinWidth="200" MaxWidth="320" Padding="10,6" FontSize="12" Margin="0,0,0,4" SelectionChanged="ComboBoxDistributionMode_SelectionChanged">
+                                        <ComboBoxItem Tag="Count" Content="Feste Anzahl (die größten)"/>
+                                        <ComboBoxItem Tag="Threshold" Content="Ab einem Schwellenwert"/>
+                                    </ComboBox>
+                                </Grid>
+
+                                <!-- Count mode -->
+                                <Grid x:Name="PanelDistributionCount" Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" MinWidth="220"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Anzahl:" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" Margin="0,0,15,0"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,4">
+                                        <TextBox x:Name="TextDistributionCount" Width="60" Margin="0,0,8,0" Padding="6,4" FontSize="12" TextAlignment="Center" LostFocus="TextDistributionCount_LostFocus" KeyDown="DistributionTextBox_KeyDown" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="größte Projekte" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Threshold mode -->
+                                <Grid x:Name="PanelDistributionThreshold" Margin="0,0,0,4" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" MinWidth="220"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Projekte ab:" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" Margin="0,0,15,0"/>
+                                    <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBox x:Name="TextDistributionThreshold" Width="60" Margin="0,0,8,4" Padding="6,4" FontSize="12" TextAlignment="Center" LostFocus="TextDistributionThreshold_LostFocus" KeyDown="DistributionTextBox_KeyDown" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                        <ComboBox x:Name="ComboBoxDistributionThresholdUnit" HorizontalAlignment="Left" MinWidth="160" Padding="10,6" FontSize="12" Margin="0,0,0,4" SelectionChanged="ComboBoxDistributionThresholdUnit_SelectionChanged">
+                                            <ComboBoxItem Tag="Percent" Content="% der Gesamtzeit"/>
+                                            <ComboBoxItem Tag="Hours" Content="Stunden"/>
+                                        </ComboBox>
+                                    </WrapPanel>
+                                </Grid>
+
+                                <TextBlock Text="Ab dem 11. einzeln angezeigten Projekt wiederholen sich die Farben." FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
             </TabItem>
 

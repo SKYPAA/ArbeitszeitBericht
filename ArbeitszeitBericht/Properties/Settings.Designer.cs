@@ -538,5 +538,50 @@ namespace ArbeitszeitBericht.Properties {
                 this["EdgeTrackerMonitor"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Count")]
+        public string DistributionLimitMode {
+            get {
+                return ((string)(this["DistributionLimitMode"]));
+            }
+            set {
+                this["DistributionLimitMode"] = value;
+            }
+        }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("10")]
+        public int DistributionMaxProjects {
+            get {
+                return ((int)(this["DistributionMaxProjects"]));
+            }
+            set {
+                this["DistributionMaxProjects"] = value;
+            }
+        }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("5")]
+        public double DistributionThreshold {
+            get {
+                return ((double)(this["DistributionThreshold"]));
+            }
+            set {
+                this["DistributionThreshold"] = value;
+            }
+        }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Percent")]
+        public string DistributionThresholdUnit {
+            get {
+                return ((string)(this["DistributionThresholdUnit"]));
+            }
+            set {
+                this["DistributionThresholdUnit"] = value;
+            }
+        }
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -19,6 +20,8 @@ namespace ArbeitszeitBericht.Views
         public event EventHandler<string>? DatabasePathChanged;
         public event EventHandler<bool>? BreakWarningsSettingChanged;
         public event EventHandler? HeatMapConfigChanged;
+        /// <summary>Leistung > "Projekt-Verteilung (Visuell)" changed (Helpers.DistributionLimit.Current is already saved).</summary>
+        public event EventHandler? DistributionLimitChanged;
 
         private bool _isViewLoaded = false;
 
@@ -310,6 +313,7 @@ namespace ArbeitszeitBericht.Views
                 CheckBoxEnableActivityTimeline.IsChecked = App.ActivityTimelineEnabled;
                 CheckBoxEnableActivitySuggestions.IsChecked = App.ActivitySuggestionsEnabled;
                 CheckBoxEnableActivitySuggestions.IsEnabled = App.ActivityTimelineEnabled;
+                UpdateDistributionLimitUI();
 
                 // Sync Backup Retention ComboBox
                 int retention = Properties.Settings.Default.BackupRetentionDays;
@@ -973,6 +977,106 @@ namespace ArbeitszeitBericht.Views
                 TextOvertimeWarningHours.Text = Properties.Settings.Default.OvertimeWarningHours.ToString("0");
             }
         }
+
+        #region Projekt-Verteilung (Visuell)
+
+        // Called inside _isUpdatingSettingsUI (UpdateSettingsUI) and after every change, so the controls always
+        // show the stored (clamped) values.
+        private void UpdateDistributionLimitUI()
+        {
+            var limit = Helpers.DistributionLimit.Current;
+            bool wasUpdating = _isUpdatingSettingsUI;
+            _isUpdatingSettingsUI = true;
+            try
+            {
+                SelectComboItemByTag(ComboBoxDistributionMode, limit.Mode.ToString());
+                SelectComboItemByTag(ComboBoxDistributionThresholdUnit, limit.Unit.ToString());
+                TextDistributionCount.Text = limit.MaxProjects.ToString(CultureInfo.CurrentCulture);
+                TextDistributionThreshold.Text = limit.Threshold.ToString("0.##", CultureInfo.CurrentCulture);
+                bool count = limit.Mode == Helpers.DistributionLimitMode.Count;
+                PanelDistributionCount.Visibility = count ? Visibility.Visible : Visibility.Collapsed;
+                PanelDistributionThreshold.Visibility = count ? Visibility.Collapsed : Visibility.Visible;
+            }
+            finally
+            {
+                _isUpdatingSettingsUI = wasUpdating;
+            }
+        }
+
+        private void SaveDistributionLimit(Action<Properties.Settings> change)
+        {
+            var before = Helpers.DistributionLimit.Current;
+            change(Properties.Settings.Default);
+            var after = Helpers.DistributionLimit.Current;
+            UpdateDistributionLimitUI();
+            if (after == before) return;
+            Properties.Settings.Default.Save();
+            DistributionLimitChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void ComboBoxDistributionMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+            if (ComboBoxDistributionMode.SelectedItem is ComboBoxItem { Tag: string tag })
+            {
+                SaveDistributionLimit(s => s.DistributionLimitMode = tag);
+            }
+        }
+
+        private void ComboBoxDistributionThresholdUnit_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+            if (ComboBoxDistributionThresholdUnit.SelectedItem is ComboBoxItem { Tag: string tag })
+            {
+                SaveDistributionLimit(s =>
+                {
+                    s.DistributionThresholdUnit = tag;
+                    // 120 (hours) would mean 120 % - more than every project together.
+                    if (tag == nameof(Helpers.DistributionThresholdUnit.Percent)) s.DistributionThreshold = Math.Min(s.DistributionThreshold, 100);
+                });
+            }
+        }
+
+        private void CommitDistributionCount()
+        {
+            if (int.TryParse(TextDistributionCount.Text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var count))
+            {
+                // Clamped to DistributionLimit.MinProjects..MaxProjectsLimit, the box shows the result.
+                SaveDistributionLimit(s => s.DistributionMaxProjects = Math.Clamp(count, Helpers.DistributionLimit.MinProjects, Helpers.DistributionLimit.MaxProjectsLimit));
+            }
+            else
+            {
+                UpdateDistributionLimitUI();
+            }
+        }
+
+        private void CommitDistributionThreshold()
+        {
+            string text = TextDistributionThreshold.Text.Trim().TrimEnd('%').Trim();
+            bool percent = Helpers.DistributionLimit.Current.Unit == Helpers.DistributionThresholdUnit.Percent;
+            if (double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value) && double.IsFinite(value) && value >= 0)
+            {
+                SaveDistributionLimit(s => s.DistributionThreshold = percent ? Math.Min(value, 100) : value);
+            }
+            else
+            {
+                UpdateDistributionLimitUI();
+            }
+        }
+
+        private void TextDistributionCount_LostFocus(object sender, RoutedEventArgs e) => CommitDistributionCount();
+
+        private void TextDistributionThreshold_LostFocus(object sender, RoutedEventArgs e) => CommitDistributionThreshold();
+
+        private void DistributionTextBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter) return;
+            if (sender == TextDistributionCount) CommitDistributionCount();
+            else CommitDistributionThreshold();
+            e.Handled = true;
+        }
+
+        #endregion
 
         #region HeatMap Gradient & Thresholds Editor
 

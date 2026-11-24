@@ -20,6 +20,9 @@ namespace ArbeitszeitBericht.Views
     public SolidColorBrush ColorBrush { get; set; } = Brushes.Gray;
     public GridLength PercentageGridLength { get; set; }
     public GridLength RemainingGridLength { get; set; }
+
+    /// <summary>The combined "Weitere N Projekte" row: no project behind it (no editor, no context menu); a click expands the legend.</summary>
+    public bool IsOther { get; set; }
   }
 
   public partial class AnalyticsControl : UserControl
@@ -149,24 +152,60 @@ namespace ArbeitszeitBericht.Views
       AnalyticsPlaceholder.Visibility = Visibility.Collapsed;
       AnalyticsContent.Visibility = Visibility.Visible;
 
+      _distributionProjects = validProjects;
+      RenderDistribution();
+
+      // 3. Experimental overtime trend (account balance per day)
+      if (dayBalances != null && overtimeStartBalance.HasValue && fromDate.Date < toDate.Date)
+      {
+        OvertimeChart.SetData(dayBalances, overtimeStartBalance.Value, fromDate, toDate);
+      }
+      else
+      {
+        OvertimeChart.Clear();
+      }
+    }
+
+    // The projects of the last render (sorted, largest first): ApplyDistributionLimit splits them again.
+    private IReadOnlyList<SummaryObject> _distributionProjects = Array.Empty<SummaryObject>();
+
+    private void RenderDistribution()
+    {
+      var validProjects = _distributionProjects;
+      if (validProjects.Count == 0) return;
+
       // 1. Render Project Distribution Stacked Bar & Legend
-      double totalTicks = validProjects.Sum(p => p.Duration.Ticks);
-      double maxTicks = validProjects.Count > 0 ? validProjects.Max(p => p.Duration.Ticks) : 0;
+      // Only the projects the user chose (DistributionLimit: the N largest, or every one above a threshold)
+      // get a segment / legend row of their own, the rest is one grey "Weitere" entry (ProjectDistribution):
+      // one per project made a year (100+ projects) take seconds to lay out.
+      var (shownProjects, restProjects) = ProjectDistribution.Split(validProjects, p => p.Duration, DistributionLimit.Current);
+      _legendShown = shownProjects;
+      _legendRest = restProjects;
+      _legendExpanded = false;
+      _legendTotalTicks = validProjects.Sum(p => p.Duration.Ticks);
+      _legendMaxTicks = validProjects[0].Duration.Ticks;
+      double totalTicks = _legendTotalTicks;
+
+      var segments = shownProjects
+        .Select((p, i) => (Name: p.Name, Duration: p.Duration, Brush: ProjectColors.ForIndex(i), IsOther: false))
+        .ToList();
+      if (restProjects.Count > 0)
+      {
+        segments.Add((ProjectDistribution.RestLabel(restProjects.Count), TimeSpan.FromTicks(restProjects.Sum(p => p.Duration.Ticks)), ProjectColors.Other, true));
+      }
+
       GridDistributionBar.ColumnDefinitions.Clear();
       GridDistributionBar.Children.Clear();
       GridDistributionGlow.ColumnDefinitions.Clear();
       GridDistributionGlow.Children.Clear();
 
-      var legendItems = new List<ProjectLegendItem>();
-
-      for (int i = 0; i < validProjects.Count; i++)
+      for (int i = 0; i < segments.Count; i++)
       {
-        var proj = validProjects[i];
+        var proj = segments[i];
+        bool isOther = proj.IsOther;
         double pct = totalTicks > 0 ? (double)proj.Duration.Ticks / totalTicks : 0;
-        double relativeToMax = maxTicks > 0 ? (double)proj.Duration.Ticks / maxTicks : 0;
-        double remaining = Math.Max(0.0001, 1.0 - relativeToMax);
-        // By rank, not by name: the first 10 projects of one chart never share a color (the palette repeats after that).
-        var colorBrush = Helpers.ProjectColors.ForIndex(i);
+        // By rank, not by name: up to 10 projects drawn on their own never share a color (the palette repeats after that).
+        var colorBrush = proj.Brush;
 
         GridDistributionBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(pct, GridUnitType.Star) });
         GridDistributionGlow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(pct, GridUnitType.Star) });
@@ -185,7 +224,7 @@ namespace ArbeitszeitBericht.Views
         var rect = new Rectangle
         {
           Fill = colorBrush,
-          Cursor = System.Windows.Input.Cursors.Hand
+          Cursor = isOther ? System.Windows.Input.Cursors.Arrow : System.Windows.Input.Cursors.Hand
         };
         // Liquid Glass: a segment is clearer in the middle than at its edges (no mask in Solid).
         rect.SetResourceReference(UIElement.OpacityMaskProperty, "BarBodyMaskVerticalBrush");
@@ -210,40 +249,33 @@ namespace ArbeitszeitBericht.Views
           PopupBarHover.IsOpen = false;
         };
 
-        var barContextMenu = new ContextMenu();
-        var barMenuItem = new MenuItem { Header = "Im Projekt-Editor öffnen", Icon = new Icon { Kind = IconKind.Edit } };
-        barMenuItem.Click += (s, e) => (Window.GetWindow(this) as MainWindow)?.OpenProjectEditorAndSelect(currentProjName);
-        barContextMenu.Items.Add(barMenuItem);
-        rect.ContextMenu = barContextMenu;
-        rect.MouseLeftButtonDown += (s, e) =>
+        // The "Weitere" segment stands for no single project: no editor to open.
+        if (!isOther)
         {
-          if (e.ClickCount == 2)
+          var barContextMenu = new ContextMenu();
+          var barMenuItem = new MenuItem { Header = "Im Projekt-Editor öffnen", Icon = new Icon { Kind = IconKind.Edit } };
+          barMenuItem.Click += (s, e) => (Window.GetWindow(this) as MainWindow)?.OpenProjectEditorAndSelect(currentProjName);
+          barContextMenu.Items.Add(barMenuItem);
+          rect.ContextMenu = barContextMenu;
+          rect.MouseLeftButtonDown += (s, e) =>
           {
-            (Window.GetWindow(this) as MainWindow)?.OpenProjectEditorAndSelect(currentProjName);
-          }
-        };
+            if (e.ClickCount == 2)
+            {
+              (Window.GetWindow(this) as MainWindow)?.OpenProjectEditorAndSelect(currentProjName);
+            }
+          };
+        }
         Grid.SetColumn(rect, i);
         GridDistributionBar.Children.Add(rect);
 
         // Liquid Glass: a lit hairline between two segments (transparent in Solid).
-        if (i < validProjects.Count - 1)
+        if (i < segments.Count - 1)
         {
           var divider = new Rectangle { Width = 1, HorizontalAlignment = HorizontalAlignment.Right, IsHitTestVisible = false };
           divider.SetResourceReference(Shape.FillProperty, "BarSeparatorBrush");
           Grid.SetColumn(divider, i);
           GridDistributionBar.Children.Add(divider);
         }
-
-        // Legend Item
-        legendItems.Add(new ProjectLegendItem
-        {
-          ProjectName = proj.Name,
-          FormattedDuration = $"{MainViewModel.FormatTimeSpan(proj.Duration)} h",
-          PercentageText = $"{pct * 100:F1}%",
-          ColorBrush = colorBrush,
-          PercentageGridLength = new GridLength(Math.Max(0.0001, relativeToMax), GridUnitType.Star),
-          RemainingGridLength = new GridLength(remaining, GridUnitType.Star)
-        });
       }
 
       // Liquid Glass: one gloss layer over the whole bar, so it reads as a single glass tube
@@ -251,20 +283,101 @@ namespace ArbeitszeitBericht.Views
       var barGloss = new Rectangle { IsHitTestVisible = false };
       barGloss.SetResourceReference(Shape.FillProperty, "BarGlossVerticalBrush");
       Grid.SetColumn(barGloss, 0);
-      Grid.SetColumnSpan(barGloss, validProjects.Count);
+      Grid.SetColumnSpan(barGloss, segments.Count);
       GridDistributionBar.Children.Add(barGloss);
 
-      ItemsProjectLegend.ItemsSource = legendItems;
+      BuildLegend();
+    }
 
-      // 3. Experimental overtime trend (account balance per day)
-      if (dayBalances != null && overtimeStartBalance.HasValue && fromDate.Date < toDate.Date)
+    /// <summary>
+    /// Einstellungen > Leistung > "Projekt-Verteilung" changed: the bar and the legend are split again from the
+    /// projects of the last render (no new database read). While the page is not on screen this waits for it
+    /// like a new render does - a pending full render redraws the card anyway.
+    /// </summary>
+    public void ApplyDistributionLimit()
+    {
+      if (_distributionProjects.Count == 0) return;
+      if (!IsVisible)
       {
-        OvertimeChart.SetData(dayBalances, overtimeStartBalance.Value, fromDate, toDate);
+        _pendingRender ??= RenderDistribution;
+        return;
+      }
+      RenderDistribution();
+    }
+
+    // The legend of the last render: the projects with a row of their own, the rest (one "Weitere" row, or a
+    // row each while expanded) and the totals the percentages and mini bars are relative to.
+    private IReadOnlyList<SummaryObject> _legendShown = Array.Empty<SummaryObject>();
+    private IReadOnlyList<SummaryObject> _legendRest = Array.Empty<SummaryObject>();
+    private double _legendTotalTicks;
+    private double _legendMaxTicks;
+    private bool _legendExpanded;
+
+    private void BuildLegend()
+    {
+      var items = new List<ProjectLegendItem>(_legendShown.Count + (_legendExpanded ? _legendRest.Count : 1));
+      for (int i = 0; i < _legendShown.Count; i++)
+      {
+        items.Add(CreateLegendItem(_legendShown[i].Name, _legendShown[i].Duration, ProjectColors.ForIndex(i), isOther: false));
+      }
+
+      if (_legendRest.Count > 0)
+      {
+        if (_legendExpanded)
+        {
+          // Grey swatches: on the bar these projects are all inside the grey "Weitere" segment.
+          foreach (var p in _legendRest)
+          {
+            items.Add(CreateLegendItem(p.Name, p.Duration, ProjectColors.Other, isOther: false));
+          }
+        }
+        else
+        {
+          var restTotal = TimeSpan.FromTicks(_legendRest.Sum(p => p.Duration.Ticks));
+          items.Add(CreateLegendItem(ProjectDistribution.RestLabel(_legendRest.Count), restTotal, ProjectColors.Other, isOther: true));
+        }
+
+        ButtonLegendToggle.Content = _legendExpanded ? "Weniger anzeigen" : $"Alle {_legendShown.Count + _legendRest.Count} Projekte anzeigen";
+        ButtonLegendToggle.Visibility = Visibility.Visible;
       }
       else
       {
-        OvertimeChart.Clear();
+        ButtonLegendToggle.Visibility = Visibility.Collapsed;
       }
+
+      ItemsProjectLegend.ItemsSource = items;
+    }
+
+    private ProjectLegendItem CreateLegendItem(string name, TimeSpan duration, SolidColorBrush brush, bool isOther)
+    {
+      double pct = _legendTotalTicks > 0 ? duration.Ticks / _legendTotalTicks : 0;
+      // The combined row can be larger than the largest project: its mini bar is then simply full.
+      double relativeToMax = _legendMaxTicks > 0 ? Math.Min(1.0, duration.Ticks / _legendMaxTicks) : 0;
+      return new ProjectLegendItem
+      {
+        ProjectName = name,
+        FormattedDuration = $"{MainViewModel.FormatTimeSpan(duration)} h",
+        PercentageText = $"{pct * 100:F1}%",
+        ColorBrush = brush,
+        PercentageGridLength = new GridLength(Math.Max(0.0001, relativeToMax), GridUnitType.Star),
+        RemainingGridLength = new GridLength(Math.Max(0.0001, 1.0 - relativeToMax), GridUnitType.Star),
+        IsOther = isOther
+      };
+    }
+
+    private void SetLegendExpanded(bool expanded)
+    {
+      if (_legendExpanded == expanded || _legendRest.Count == 0) return;
+      _legendExpanded = expanded;
+      BuildLegend();
+    }
+
+    private void ButtonLegendToggle_Click(object sender, RoutedEventArgs e) => SetLegendExpanded(!_legendExpanded);
+
+    // The "Weitere" row has no project behind it.
+    private void LegendItem_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+      if (sender is FrameworkElement { DataContext: ProjectLegendItem { IsOther: true } }) e.Handled = true;
     }
 
     /// <summary>
@@ -293,6 +406,12 @@ namespace ArbeitszeitBericht.Views
     {
       if (sender is FrameworkElement element && element.DataContext is ProjectLegendItem item)
       {
+        if (item.IsOther)
+        {
+          if (e.ChangedButton == System.Windows.Input.MouseButton.Left) SetLegendExpanded(true);
+          return;
+        }
+
         if (e.ClickCount == 2)
         {
           (Window.GetWindow(this) as MainWindow)?.OpenProjectEditorAndSelect(item.ProjectName);
@@ -362,7 +481,9 @@ namespace ArbeitszeitBericht.Views
 
     private void MenuItemOpenInProjectEditor_Click(object sender, RoutedEventArgs e)
     {
-      if (sender is FrameworkElement element && element.DataContext is ProjectLegendItem item)
+      // The menu is shared by all rows (LegendItemContextMenu): the row it was opened on is its PlacementTarget.
+      var row = (sender as MenuItem)?.Parent is ContextMenu { PlacementTarget: FrameworkElement target } ? target : sender as FrameworkElement;
+      if (row?.DataContext is ProjectLegendItem { IsOther: false } item)
       {
         (Window.GetWindow(this) as MainWindow)?.OpenProjectEditorAndSelect(item.ProjectName);
       }

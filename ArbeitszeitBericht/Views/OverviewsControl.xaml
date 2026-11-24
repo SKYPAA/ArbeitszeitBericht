@@ -26,45 +26,24 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition>
-                <ColumnDefinition.Style>
-                    <Style TargetType="ColumnDefinition">
-                        <Setter Property="Width" Value="Auto"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsDailySummaryVisible, ElementName=root}" Value="False">
-                                <Setter Property="Width" Value="0"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </ColumnDefinition.Style>
-            </ColumnDefinition>
-            <ColumnDefinition>
-                <ColumnDefinition.Style>
-                    <Style TargetType="ColumnDefinition">
-                        <Setter Property="Width" Value="15"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsDailySummaryVisible, ElementName=root}" Value="False">
-                                <Setter Property="Width" Value="0"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </ColumnDefinition.Style>
-            </ColumnDefinition>
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
+    <!-- A DockPanel, not a Grid with an Auto column: to size an Auto column whose row is "*", a Grid
+         measures the cell with INFINITE height, and a DataGrid measured that way builds a row for every
+         item (all 355 days of "Jahr", every day of "Alle") - the dashboard froze for seconds. DockPanel
+         gives the left column the real height, so the daily table virtualizes and is still only as wide
+         as its content. Pinned by OverviewsLayoutTests. -->
+    <DockPanel LastChildFill="True">
 
-        <!-- Daily Summaries -->
-        <!-- In a Canvas so the title does not count towards the width of the auto-sized column. -->
-        <Canvas Grid.Row="0" Grid.Column="0" Height="26" Visibility="{Binding IsDailySummaryVisible, ElementName=root, Converter={StaticResource BoolToVis}}">
+        <!-- Daily Summaries (collapsed together with its 15 px gap when it is hidden) -->
+        <Grid DockPanel.Dock="Left" Margin="0,0,15,0" Visibility="{Binding IsDailySummaryVisible, ElementName=root, Converter={StaticResource BoolToVis}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="26"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+        <!-- In a Canvas so the title does not count towards the width of the table column. -->
+        <Canvas Grid.Row="0" Height="26">
             <TextBlock Text="Tageszusammenfassung" FontSize="15" FontWeight="SemiBold" Canvas.Left="6" Foreground="{DynamicResource TextBrush}"/>
         </Canvas>
-        <Grid Grid.Row="1" Grid.Column="0" Style="{StaticResource ListenColumnShadowStyle}" Visibility="{Binding IsDailySummaryVisible, ElementName=root, Converter={StaticResource BoolToVis}}">
+        <Grid Grid.Row="1" Style="{StaticResource ListenColumnShadowStyle}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
@@ -79,7 +58,9 @@
                           MouseDoubleClick="DataGridDaily_MouseDoubleClick">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Tag" Binding="{Binding Name}" SortMemberPath="Date" Width="Auto"/>
-                    <DataGridTemplateColumn x:Name="ColumnDailyStatus" Width="Auto" Header="Status">
+                    <!-- MinWidth = the ArbZG badge: rows are virtualized, so an Auto column only sees the rows on
+                         screen and would widen (the table jumps) when the first badge scrolls into view. -->
+                    <DataGridTemplateColumn x:Name="ColumnDailyStatus" Width="Auto" MinWidth="80" Header="Status">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Border Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}"
@@ -124,10 +105,16 @@
                 </Grid>
             </Border>
         </Grid>
+        </Grid>
 
         <!-- Project Summaries -->
-        <TextBlock Grid.Row="0" Grid.Column="2" Text="Projektzusammenfassung" FontSize="15" FontWeight="SemiBold" Margin="6,0,0,5" Foreground="{DynamicResource TextBrush}"/>
-        <Grid Grid.Row="1" Grid.Column="2" Style="{StaticResource ListenColumnShadowStyle}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="26"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" Text="Projektzusammenfassung" FontSize="15" FontWeight="SemiBold" Margin="6,0,0,5" Foreground="{DynamicResource TextBrush}"/>
+        <Grid Grid.Row="1" Style="{StaticResource ListenColumnShadowStyle}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
@@ -193,5 +180,6 @@
                 </Grid>
             </Border>
         </Grid>
-    </Grid>
+        </Grid>
+    </DockPanel>
 </UserControl>

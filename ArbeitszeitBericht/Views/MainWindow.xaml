@@ -1001,7 +1001,7 @@
                     <local:TargetHoursView x:Name="TargetHoursCtrl" Visibility="Collapsed" TargetHoursSaved="TargetHoursCtrl_TargetHoursSaved"/>
 
                     <!-- 5. Einstellungen View -->
-                    <local:SettingsView x:Name="SettingsCtrl" Visibility="Collapsed" LogVisibilityChanged="SettingsCtrl_LogVisibilityChanged" DeveloperOptionsChanged="SettingsCtrl_DeveloperOptionsChanged" DatabasePathChanged="SettingsCtrl_DatabasePathChanged" BreakWarningsSettingChanged="SettingsCtrl_BreakWarningsSettingChanged" HeatMapConfigChanged="SettingsCtrl_HeatMapConfigChanged"/>
+                    <local:SettingsView x:Name="SettingsCtrl" Visibility="Collapsed" LogVisibilityChanged="SettingsCtrl_LogVisibilityChanged" DeveloperOptionsChanged="SettingsCtrl_DeveloperOptionsChanged" DatabasePathChanged="SettingsCtrl_DatabasePathChanged" BreakWarningsSettingChanged="SettingsCtrl_BreakWarningsSettingChanged" HeatMapConfigChanged="SettingsCtrl_HeatMapConfigChanged" DistributionLimitChanged="SettingsCtrl_DistributionLimitChanged"/>
 
                     <!-- 6. Dynamic Editor Tab Host Grid -->
                     <Grid x:Name="EditorHostGrid" Visibility="Collapsed"/>
