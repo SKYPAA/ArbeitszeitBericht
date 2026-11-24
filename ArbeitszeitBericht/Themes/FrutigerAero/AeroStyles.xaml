@@ -1,4 +1,4 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib"
                     xmlns:primitives="clr-namespace:System.Windows.Controls.Primitives;assembly=PresentationFramework"
@@ -157,32 +157,82 @@
         <GradientStop Color="#00FFFFFF" Offset="1"/>
     </LinearGradientBrush>
 
-    <!-- Caption buttons: glass for minimise/maximise/pin, the red gel for close. -->
-    <LinearGradientBrush x:Key="AeroCaptionBrush" StartPoint="0,0" EndPoint="0,1">
+    <!-- Caption buttons (Windows 7): one joined group hanging from the top edge. Minimise / maximise are clear glass -
+         a light upper half, the frame showing through the lower half - and light up blue with a glow from the bottom
+         on hover; close is the red gel with an orange glow. Each state = a face gradient (hard step at the middle) plus
+         a radial glow along the bottom edge. -->
+    <LinearGradientBrush x:Key="AeroCaptionFaceBrush" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#8CFFFFFF" Offset="0"/>
-        <GradientStop Color="#40FFFFFF" Offset="0.45"/>
-        <GradientStop Color="#14FFFFFF" Offset="0.5"/>
-        <GradientStop Color="#4DFFFFFF" Offset="1"/>
+        <GradientStop Color="#52FFFFFF" Offset="0.46"/>
+        <GradientStop Color="#330E2A45" Offset="0.5"/>
+        <GradientStop Color="#2E6F9CC4" Offset="1"/>
     </LinearGradientBrush>
-    <LinearGradientBrush x:Key="AeroCaptionHoverBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#D9F2FF" Offset="0"/>
-        <GradientStop Color="#A4D9F7" Offset="0.45"/>
-        <GradientStop Color="#63B7EE" Offset="0.5"/>
-        <GradientStop Color="#8FE0FF" Offset="1"/>
+    <LinearGradientBrush x:Key="AeroCaptionFaceHoverBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#E6E3F5FF" Offset="0"/>
+        <GradientStop Color="#CCB4DDF7" Offset="0.46"/>
+        <GradientStop Color="#2B7CC4" Offset="0.5"/>
+        <GradientStop Color="#2A9BE6" Offset="1"/>
     </LinearGradientBrush>
-    <LinearGradientBrush x:Key="AeroCaptionPressedBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#9CC9EA" Offset="0"/>
-        <GradientStop Color="#4E95CC" Offset="0.45"/>
-        <GradientStop Color="#2C73AE" Offset="0.5"/>
-        <GradientStop Color="#4AA6DE" Offset="1"/>
+    <RadialGradientBrush x:Key="AeroCaptionGlowHoverBrush" Center="0.5,1" GradientOrigin="0.5,1" RadiusX="0.6" RadiusY="0.75">
+        <GradientStop Color="#F27FF0FF" Offset="0"/>
+        <GradientStop Color="#663FD2FF" Offset="0.6"/>
+        <GradientStop Color="#003FD2FF" Offset="1"/>
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="AeroCaptionFacePressedBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#CC9DC3E2" Offset="0"/>
+        <GradientStop Color="#B36F9CC6" Offset="0.46"/>
+        <GradientStop Color="#164A7E" Offset="0.5"/>
+        <GradientStop Color="#1C6BAA" Offset="1"/>
     </LinearGradientBrush>
-    <SolidColorBrush x:Key="AeroCaptionBorderBrush" Color="#B3274563"/>
-    <LinearGradientBrush x:Key="AeroCloseBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#EBB2AA" Offset="0"/>
-        <GradientStop Color="#D97A6E" Offset="0.45"/>
-        <GradientStop Color="#C7432F" Offset="0.5"/>
-        <GradientStop Color="#D86A4C" Offset="1"/>
+    <RadialGradientBrush x:Key="AeroCaptionGlowPressedBrush" Center="0.5,1" GradientOrigin="0.5,1" RadiusX="0.6" RadiusY="0.7">
+        <GradientStop Color="#B32FB0F0" Offset="0"/>
+        <GradientStop Color="#002FB0F0" Offset="1"/>
+    </RadialGradientBrush>
+    <SolidColorBrush x:Key="AeroCaptionEdgeBrush" Color="#A6182A40"/>
+    <SolidColorBrush x:Key="AeroCaptionInnerBrush" Color="#80FFFFFF"/>
+    <SolidColorBrush x:Key="AeroCaptionGlyphEdgeBrush" Color="#E61A2C42"/>
+
+    <LinearGradientBrush x:Key="AeroCaptionCloseFaceBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#E9B4A8" Offset="0"/>
+        <GradientStop Color="#D78575" Offset="0.46"/>
+        <GradientStop Color="#C2412A" Offset="0.5"/>
+        <GradientStop Color="#C4462B" Offset="1"/>
     </LinearGradientBrush>
+    <RadialGradientBrush x:Key="AeroCaptionCloseGlowBrush" Center="0.5,1" GradientOrigin="0.5,1" RadiusX="0.55" RadiusY="0.7">
+        <GradientStop Color="#CCF08A5C" Offset="0"/>
+        <GradientStop Color="#00F08A5C" Offset="1"/>
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="AeroCaptionCloseFaceHoverBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#F6C9BD" Offset="0"/>
+        <GradientStop Color="#EB937E" Offset="0.46"/>
+        <GradientStop Color="#D9401F" Offset="0.5"/>
+        <GradientStop Color="#E0502A" Offset="1"/>
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="AeroCaptionCloseGlowHoverBrush" Center="0.5,1" GradientOrigin="0.5,1" RadiusX="0.6" RadiusY="0.8">
+        <GradientStop Color="#FFFFD27A" Offset="0"/>
+        <GradientStop Color="#99FF8A3C" Offset="0.55"/>
+        <GradientStop Color="#00FF6A2C" Offset="1"/>
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="AeroCaptionCloseFacePressedBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#CB8E83" Offset="0"/>
+        <GradientStop Color="#AE5A4A" Offset="0.46"/>
+        <GradientStop Color="#8C2711" Offset="0.5"/>
+        <GradientStop Color="#9C3216" Offset="1"/>
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="AeroCaptionCloseGlowPressedBrush" Center="0.5,1" GradientOrigin="0.5,1" RadiusX="0.55" RadiusY="0.7">
+        <GradientStop Color="#B3E0703A" Offset="0"/>
+        <GradientStop Color="#00E0703A" Offset="1"/>
+    </RadialGradientBrush>
+    <SolidColorBrush x:Key="AeroCaptionCloseEdgeBrush" Color="#BF4A1206"/>
+    <SolidColorBrush x:Key="AeroCaptionCloseGlyphEdgeBrush" Color="#E65A1408"/>
+
+    <!-- The Windows 7 caption glyphs in device-independent pixels (white, a 1 px dark outline; the half-pixel coordinates
+         put the outline on whole pixels at 100 %). -->
+    <Geometry x:Key="AeroCaptionMinimizeGlyph">M0.5,5.5 H9.5 V8.5 H0.5 Z</Geometry>
+    <Geometry x:Key="AeroCaptionMaximizeGlyph">F0 M0.5,0.5 H10.5 V8.5 H0.5 Z M2.5,3.5 V6.5 H8.5 V3.5 Z</Geometry>
+    <Geometry x:Key="AeroCaptionRestoreGlyph">F0 M3.5,0.5 H11.5 V7.5 H9.5 V2.5 H3.5 Z M0.5,3.5 H8.5 V10.5 H0.5 Z M2.5,6.5 V8.5 H6.5 V6.5 Z</Geometry>
+    <Geometry x:Key="AeroCaptionCloseGlyph">M0.5,0.5 H4 L6.5,3 L9,0.5 H12.5 L8.5,4.75 L12.5,9 H9 L6.5,6.5 L4,9 H0.5 L4.5,4.75 Z</Geometry>
+
     <LinearGradientBrush x:Key="AeroCloseHoverBrush" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#F8C9BC" Offset="0"/>
         <GradientStop Color="#F0907B" Offset="0.45"/>
@@ -195,7 +245,7 @@
         <GradientStop Color="#9A2A17" Offset="0.5"/>
         <GradientStop Color="#B9502F" Offset="1"/>
     </LinearGradientBrush>
-    <SolidColorBrush x:Key="AeroCloseBorderBrush" Color="#CC5A1B12"/>
+
 
     <!-- Scroll bar: the vertical thumb's gradient runs across its width, the horizontal one's across its height. -->
     <LinearGradientBrush x:Key="AeroScrollTrackVBrush" StartPoint="0,0" EndPoint="1,0">
@@ -731,45 +781,57 @@
 
     <!-- ===================== Title bar caption buttons ===================== -->
 
-    <!-- Windows 7: minimise / maximise are joined glass buttons hanging from the top edge, close is the wider red gel.
-         Height 20 + a bottom margin of 8 keeps the 28 px the App.xaml caption buttons take (title bar height). The
-         glyphs are white with a dark outline, scaled down to the small Windows 7 glyph size. -->
-    <ControlTemplate x:Key="AeroCaptionTemplate" TargetType="Button">
+    <!-- Windows 7: minimise, maximise and close form ONE group hanging from the top edge of the window: no top edge,
+         a dark edge around the group and between the buttons (neighbours overlap by 1 px so the separators stay 1 px),
+         rounded only at the group's two bottom outer corners, a white inner rim. Sizes 26 / 27 / 47 x 20 DIP as in
+         Windows 7; the bottom margin of 8 keeps the 28 px the App.xaml caption buttons take. The button's Content (the
+         modern Icon CustomTitleBar puts in) is not shown: the glyph is the Windows 7 one, drawn by the template from
+         AeroChrome.Glyph (white, a 1 px dark outline, snapped to whole pixels). Maximise shows the restore glyph while
+         the window is maximised. -->
+    <ControlTemplate x:Key="AeroCaptionTemplate" TargetType="ButtonBase">
         <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="1" CornerRadius="{TemplateBinding Tag}">
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding Tag}" SnapsToDevicePixels="True">
             <Grid>
-                <Border x:Name="highlight" BorderThickness="1" BorderBrush="#59FFFFFF" CornerRadius="{TemplateBinding Tag}" IsHitTestVisible="False"/>
-                <Viewbox Width="11" Height="11" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <ContentPresenter x:Name="glyph" Effect="{DynamicResource AeroGlyphShadowEffect}"/>
-                </Viewbox>
+                <Border x:Name="glow" CornerRadius="{TemplateBinding Tag}" IsHitTestVisible="False"
+                        Background="{Binding Path=(helpers:AeroChrome.GlowBrush), RelativeSource={RelativeSource TemplatedParent}}"/>
+                <Border x:Name="inner" BorderThickness="1,0,1,1" BorderBrush="{DynamicResource AeroCaptionInnerBrush}"
+                        CornerRadius="{TemplateBinding Tag}" IsHitTestVisible="False"/>
+                <Path x:Name="glyph" Stretch="None" StrokeThickness="1" Fill="#FFFFFF"
+                      Data="{Binding Path=(helpers:AeroChrome.Glyph), RelativeSource={RelativeSource TemplatedParent}}"
+                      Stroke="{Binding Path=(helpers:AeroChrome.GlyphEdgeBrush), RelativeSource={RelativeSource TemplatedParent}}"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1"
+                      UseLayoutRounding="True" SnapsToDevicePixels="True" IsHitTestVisible="False"/>
             </Grid>
         </Border>
         <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="border" Property="Background" Value="{Binding Path=(helpers:AeroChrome.HoverBrush), RelativeSource={RelativeSource TemplatedParent}}"/>
+                <Setter TargetName="glow" Property="Background" Value="{Binding Path=(helpers:AeroChrome.HoverGlowBrush), RelativeSource={RelativeSource TemplatedParent}}"/>
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
                 <Setter TargetName="border" Property="Background" Value="{Binding Path=(helpers:AeroChrome.PressedBrush), RelativeSource={RelativeSource TemplatedParent}}"/>
-                <Setter TargetName="highlight" Property="Opacity" Value="0.4"/>
+                <Setter TargetName="glow" Property="Background" Value="{Binding Path=(helpers:AeroChrome.PressedGlowBrush), RelativeSource={RelativeSource TemplatedParent}}"/>
+                <Setter TargetName="inner" Property="Opacity" Value="0.45"/>
             </Trigger>
-            <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
-                <Setter TargetName="glyph" Property="Effect" Value="{x:Null}"/>
-            </DataTrigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
 
     <Style x:Key="CaptionButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="{DynamicResource AeroCaptionBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource AeroCaptionBorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource AeroCaptionFaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AeroCaptionEdgeBrush}"/>
+        <Setter Property="BorderThickness" Value="1,0,1,1"/>
         <Setter Property="Foreground" Value="{DynamicResource AeroWhiteBrush}"/>
-        <Setter Property="helpers:AeroChrome.HoverBrush" Value="{DynamicResource AeroCaptionHoverBrush}"/>
-        <Setter Property="helpers:AeroChrome.PressedBrush" Value="{DynamicResource AeroCaptionPressedBrush}"/>
+        <Setter Property="helpers:AeroChrome.HoverBrush" Value="{DynamicResource AeroCaptionFaceHoverBrush}"/>
+        <Setter Property="helpers:AeroChrome.PressedBrush" Value="{DynamicResource AeroCaptionFacePressedBrush}"/>
+        <Setter Property="helpers:AeroChrome.HoverGlowBrush" Value="{DynamicResource AeroCaptionGlowHoverBrush}"/>
+        <Setter Property="helpers:AeroChrome.PressedGlowBrush" Value="{DynamicResource AeroCaptionGlowPressedBrush}"/>
+        <Setter Property="helpers:AeroChrome.GlyphEdgeBrush" Value="{DynamicResource AeroCaptionGlyphEdgeBrush}"/>
         <Setter Property="Tag">
             <Setter.Value>
                 <CornerRadius>0</CornerRadius>
             </Setter.Value>
         </Setter>
-        <Setter Property="Width" Value="27"/>
+        <Setter Property="Width" Value="26"/>
         <Setter Property="Height" Value="20"/>
         <Setter Property="Margin" Value="0,0,0,8"/>
         <Setter Property="VerticalAlignment" Value="Top"/>
@@ -778,34 +840,93 @@
         <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
         <Setter Property="Template" Value="{StaticResource AeroCaptionTemplate}"/>
     </Style>
+
+    <!-- Minimise is always first in the group: rounded bottom-left. -->
     <Style x:Key="MinButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
+        <Setter Property="helpers:AeroChrome.Glyph" Value="{DynamicResource AeroCaptionMinimizeGlyph}"/>
         <Setter Property="Tag">
             <Setter.Value>
-                <CornerRadius>0,0,0,4</CornerRadius>
-            </Setter.Value>
-        </Setter>
-    </Style>
-    <Style x:Key="MaxButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}"/>
-    <Style x:Key="CloseButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
-        <Setter Property="Width" Value="46"/>
-        <Setter Property="Margin" Value="0,0,6,8"/>
-        <Setter Property="Background" Value="{DynamicResource AeroCloseBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource AeroCloseBorderBrush}"/>
-        <Setter Property="helpers:AeroChrome.HoverBrush" Value="{DynamicResource AeroCloseHoverBrush}"/>
-        <Setter Property="helpers:AeroChrome.PressedBrush" Value="{DynamicResource AeroClosePressedBrush}"/>
-        <Setter Property="Tag">
-            <Setter.Value>
-                <CornerRadius>0,0,4,4</CornerRadius>
+                <CornerRadius>0,0,0,3</CornerRadius>
             </Setter.Value>
         </Setter>
     </Style>
 
-    <!-- Pin ("Immer im Vordergrund"): its own glass button left of the group, blue gel while pinned. -->
+    <!-- Maximise: 27 DIP visible (28 with the 1 px shared with minimise); first in the group when minimise is hidden. -->
+    <Style x:Key="MaxButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
+        <Setter Property="Width" Value="28"/>
+        <Setter Property="Margin" Value="-1,0,0,8"/>
+        <Setter Property="helpers:AeroChrome.Glyph" Value="{DynamicResource AeroCaptionMaximizeGlyph}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                <Setter Property="helpers:AeroChrome.Glyph" Value="{DynamicResource AeroCaptionRestoreGlyph}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding ShowMinimizeButton, RelativeSource={RelativeSource AncestorType=views:CustomTitleBar}}" Value="False">
+                <Setter Property="Width" Value="27"/>
+                <Setter Property="Margin" Value="0,0,0,8"/>
+                <Setter Property="Tag">
+                    <Setter.Value>
+                        <CornerRadius>0,0,0,3</CornerRadius>
+                    </Setter.Value>
+                </Setter>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Close: the red gel, 47 DIP visible, rounded bottom-right; alone (dialogs) it is rounded at both bottom corners. -->
+    <Style x:Key="CloseButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
+        <Setter Property="Width" Value="48"/>
+        <Setter Property="Margin" Value="-1,0,6,8"/>
+        <Setter Property="Background" Value="{DynamicResource AeroCaptionCloseFaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AeroCaptionCloseEdgeBrush}"/>
+        <Setter Property="helpers:AeroChrome.GlowBrush" Value="{DynamicResource AeroCaptionCloseGlowBrush}"/>
+        <Setter Property="helpers:AeroChrome.HoverBrush" Value="{DynamicResource AeroCaptionCloseFaceHoverBrush}"/>
+        <Setter Property="helpers:AeroChrome.PressedBrush" Value="{DynamicResource AeroCaptionCloseFacePressedBrush}"/>
+        <Setter Property="helpers:AeroChrome.HoverGlowBrush" Value="{DynamicResource AeroCaptionCloseGlowHoverBrush}"/>
+        <Setter Property="helpers:AeroChrome.PressedGlowBrush" Value="{DynamicResource AeroCaptionCloseGlowPressedBrush}"/>
+        <Setter Property="helpers:AeroChrome.GlyphEdgeBrush" Value="{DynamicResource AeroCaptionCloseGlyphEdgeBrush}"/>
+        <Setter Property="helpers:AeroChrome.Glyph" Value="{DynamicResource AeroCaptionCloseGlyph}"/>
+        <Setter Property="Tag">
+            <Setter.Value>
+                <CornerRadius>0,0,3,0</CornerRadius>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding ShowMinimizeButton, RelativeSource={RelativeSource AncestorType=views:CustomTitleBar}}" Value="False"/>
+                    <Condition Binding="{Binding ShowMaximizeButton, RelativeSource={RelativeSource AncestorType=views:CustomTitleBar}}" Value="False"/>
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Width" Value="47"/>
+                <Setter Property="Margin" Value="0,0,6,8"/>
+                <Setter Property="Tag">
+                    <Setter.Value>
+                        <CornerRadius>0,0,3,3</CornerRadius>
+                    </Setter.Value>
+                </Setter>
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Pin ("Immer im Vordergrund", not a Windows 7 button): a single glass button of the same make left of the group,
+         lit blue while pinned; the pin is tilted while not pinned. -->
+    <Geometry x:Key="AeroCaptionPinGlyph">M2.5,0.5 H8.5 V2.5 H7.5 V5.5 L9.5,7.5 V8.5 H6 V12.5 H5 V8.5 H1.5 V7.5 L3.5,5.5 V2.5 H2.5 Z</Geometry>
     <Style x:Key="CaptionToggleButtonStyle" TargetType="ToggleButton">
-        <Setter Property="Background" Value="{DynamicResource AeroCaptionBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource AeroCaptionBorderBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource AeroCaptionFaceBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AeroCaptionEdgeBrush}"/>
+        <Setter Property="BorderThickness" Value="1,0,1,1"/>
         <Setter Property="Foreground" Value="{DynamicResource AeroWhiteBrush}"/>
-        <Setter Property="Width" Value="27"/>
+        <Setter Property="helpers:AeroChrome.HoverBrush" Value="{DynamicResource AeroCaptionFaceHoverBrush}"/>
+        <Setter Property="helpers:AeroChrome.PressedBrush" Value="{DynamicResource AeroCaptionFacePressedBrush}"/>
+        <Setter Property="helpers:AeroChrome.HoverGlowBrush" Value="{DynamicResource AeroCaptionGlowHoverBrush}"/>
+        <Setter Property="helpers:AeroChrome.PressedGlowBrush" Value="{DynamicResource AeroCaptionGlowPressedBrush}"/>
+        <Setter Property="helpers:AeroChrome.GlyphEdgeBrush" Value="{DynamicResource AeroCaptionGlyphEdgeBrush}"/>
+        <Setter Property="helpers:AeroChrome.Glyph" Value="{DynamicResource AeroCaptionPinGlyph}"/>
+        <Setter Property="Tag">
+            <Setter.Value>
+                <CornerRadius>0,0,3,3</CornerRadius>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Width" Value="26"/>
         <Setter Property="Height" Value="20"/>
         <Setter Property="Margin" Value="0,0,6,8"/>
         <Setter Property="VerticalAlignment" Value="Top"/>
@@ -816,62 +937,45 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1" CornerRadius="0,0,4,4">
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding Tag}" SnapsToDevicePixels="True">
                         <Grid>
-                            <Border x:Name="highlight" BorderThickness="1" BorderBrush="#59FFFFFF" CornerRadius="0,0,3,3" IsHitTestVisible="False"/>
-                            <ContentPresenter x:Name="glyph" HorizontalAlignment="Center" VerticalAlignment="Center" Effect="{DynamicResource AeroGlyphShadowEffect}"/>
+                            <Border x:Name="glow" CornerRadius="{TemplateBinding Tag}" IsHitTestVisible="False"/>
+                            <Border x:Name="inner" BorderThickness="1,0,1,1" BorderBrush="{DynamicResource AeroCaptionInnerBrush}"
+                                    CornerRadius="{TemplateBinding Tag}" IsHitTestVisible="False"/>
+                            <Path x:Name="glyph" Stretch="None" StrokeThickness="1" Fill="#FFFFFF"
+                                  Data="{Binding Path=(helpers:AeroChrome.Glyph), RelativeSource={RelativeSource TemplatedParent}}"
+                                  Stroke="{Binding Path=(helpers:AeroChrome.GlyphEdgeBrush), RelativeSource={RelativeSource TemplatedParent}}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,1"
+                                  RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+                                <Path.RenderTransform>
+                                    <RotateTransform Angle="45"/>
+                                </Path.RenderTransform>
+                            </Path>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="border" Property="Background" Value="{DynamicResource AeroCaptionHoverBrush}"/>
-                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="border" Property="Background" Value="{DynamicResource AeroGelBrush}"/>
-                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource AeroGelRimBrush}"/>
+                            <Setter TargetName="border" Property="Background" Value="{DynamicResource AeroCaptionFaceHoverBrush}"/>
+                            <Setter TargetName="glow" Property="Background" Value="{DynamicResource AeroCaptionGlowHoverBrush}"/>
+                            <Setter TargetName="glyph" Property="RenderTransform" Value="{x:Null}"/>
+                            <Setter TargetName="glyph" Property="UseLayoutRounding" Value="True"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="border" Property="Background" Value="{Binding Path=(helpers:AeroChrome.HoverBrush), RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <Setter TargetName="glow" Property="Background" Value="{Binding Path=(helpers:AeroChrome.HoverGlowBrush), RelativeSource={RelativeSource TemplatedParent}}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="border" Property="Background" Value="{DynamicResource AeroCaptionPressedBrush}"/>
-                            <Setter TargetName="highlight" Property="Opacity" Value="0.4"/>
+                            <Setter TargetName="border" Property="Background" Value="{Binding Path=(helpers:AeroChrome.PressedBrush), RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <Setter TargetName="glow" Property="Background" Value="{Binding Path=(helpers:AeroChrome.PressedGlowBrush), RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <Setter TargetName="inner" Property="Opacity" Value="0.45"/>
                         </Trigger>
-                        <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
-                            <Setter TargetName="glyph" Property="Effect" Value="{x:Null}"/>
-                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
-    <Style x:Key="PinButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource CaptionToggleButtonStyle}">
-        <Setter Property="ContentTemplate">
-            <Setter.Value>
-                <DataTemplate>
-                    <Path Data="M 5,2 L 11,2 L 11,4 L 10,4 L 10,8 L 12,10 L 12,12 L 9,12 L 9,16 L 7,16 L 7,12 L 4,12 L 4,10 L 6,8 L 6,4 L 5,4 Z"
-                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
-                          Stretch="Uniform" Width="8" Height="11" RenderTransformOrigin="0.5,0.5">
-                        <Path.Style>
-                            <Style TargetType="Path">
-                                <Setter Property="RenderTransform">
-                                    <Setter.Value>
-                                        <RotateTransform Angle="45"/>
-                                    </Setter.Value>
-                                </Setter>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Value="True">
-                                        <Setter Property="RenderTransform">
-                                            <Setter.Value>
-                                                <RotateTransform Angle="0"/>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Path.Style>
-                    </Path>
-                </DataTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
+
+    <Style x:Key="PinButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource CaptionToggleButtonStyle}"/>
 
     <!-- ===================== Text input ===================== -->
 

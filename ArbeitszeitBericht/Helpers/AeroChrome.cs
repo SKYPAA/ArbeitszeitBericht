@@ -7,7 +7,7 @@ namespace ArbeitszeitBericht.Helpers
     /// <summary>
     /// The part of the Frutiger Aero theme that resources cannot do: the thick Aero glass frame around every
     /// custom-chromed window (see FRUTIGER_AERO_THEME_PLAN.md). While <see cref="IsActive"/> each such window gets a
-    /// <see cref="FrameDip"/> wide border (none when maximized) drawn by the window template's own Border, tinted like
+    /// <see cref="FrameDip"/> wide border on the sides and the bottom (none at the top, where the glass title bar is the frame; none when maximized) drawn by the window template's own Border, tinted like
     /// the title bar: translucent over the DWM Acrylic backdrop when <see cref="App.AeroGlassFrameInEffect"/>, painted opaque
     /// glass otherwise. The window's own BorderThickness/BorderBrush are remembered and put back by
     /// <see cref="SetActive"/>(false), so leaving the theme restores the original look without a restart. The edge
@@ -48,6 +48,36 @@ namespace ArbeitszeitBericht.Helpers
             DependencyProperty.RegisterAttached("PressedBrush", typeof(Brush), typeof(AeroChrome), new PropertyMetadata(null));
         public static Brush? GetPressedBrush(DependencyObject d) => (Brush?)d.GetValue(PressedBrushProperty);
         public static void SetPressedBrush(DependencyObject d, Brush? value) => d.SetValue(PressedBrushProperty, value);
+
+        /// <summary>Glow along the bottom edge of a caption button at rest (the close button's orange glow; none on glass).</summary>
+        public static readonly DependencyProperty GlowBrushProperty =
+            DependencyProperty.RegisterAttached("GlowBrush", typeof(Brush), typeof(AeroChrome), new PropertyMetadata(null));
+        public static Brush? GetGlowBrush(DependencyObject d) => (Brush?)d.GetValue(GlowBrushProperty);
+        public static void SetGlowBrush(DependencyObject d, Brush? value) => d.SetValue(GlowBrushProperty, value);
+
+        /// <summary>Glow along the bottom edge while the mouse is over a caption button.</summary>
+        public static readonly DependencyProperty HoverGlowBrushProperty =
+            DependencyProperty.RegisterAttached("HoverGlowBrush", typeof(Brush), typeof(AeroChrome), new PropertyMetadata(null));
+        public static Brush? GetHoverGlowBrush(DependencyObject d) => (Brush?)d.GetValue(HoverGlowBrushProperty);
+        public static void SetHoverGlowBrush(DependencyObject d, Brush? value) => d.SetValue(HoverGlowBrushProperty, value);
+
+        /// <summary>Glow along the bottom edge while a caption button is pressed.</summary>
+        public static readonly DependencyProperty PressedGlowBrushProperty =
+            DependencyProperty.RegisterAttached("PressedGlowBrush", typeof(Brush), typeof(AeroChrome), new PropertyMetadata(null));
+        public static Brush? GetPressedGlowBrush(DependencyObject d) => (Brush?)d.GetValue(PressedGlowBrushProperty);
+        public static void SetPressedGlowBrush(DependencyObject d, Brush? value) => d.SetValue(PressedGlowBrushProperty, value);
+
+        /// <summary>The Windows 7 glyph a caption button draws (white with a dark outline), in DIP.</summary>
+        public static readonly DependencyProperty GlyphProperty =
+            DependencyProperty.RegisterAttached("Glyph", typeof(Geometry), typeof(AeroChrome), new PropertyMetadata(null));
+        public static Geometry? GetGlyph(DependencyObject d) => (Geometry?)d.GetValue(GlyphProperty);
+        public static void SetGlyph(DependencyObject d, Geometry? value) => d.SetValue(GlyphProperty, value);
+
+        /// <summary>The outline colour of a caption button's glyph.</summary>
+        public static readonly DependencyProperty GlyphEdgeBrushProperty =
+            DependencyProperty.RegisterAttached("GlyphEdgeBrush", typeof(Brush), typeof(AeroChrome), new PropertyMetadata(null));
+        public static Brush? GetGlyphEdgeBrush(DependencyObject d) => (Brush?)d.GetValue(GlyphEdgeBrushProperty);
+        public static void SetGlyphEdgeBrush(DependencyObject d, Brush? value) => d.SetValue(GlyphEdgeBrushProperty, value);
 
         /// <summary>
         /// Turns the frame on or off for every open window (and every window opened later). Called by App.ApplyTheme on
@@ -150,7 +180,9 @@ namespace ArbeitszeitBericht.Helpers
             }
             double scale = VisualTreeHelper.GetDpi(window).DpiScaleX;
             double thickness = Math.Max(1, Math.Round(FrameDip * scale)) / scale;
-            window.BorderThickness = new Thickness(thickness);
+            // No top side: in Windows 7 the top frame is part of the (glass) title bar, and the caption buttons hang
+            // straight from the window's top edge - a frame band above them would look like an extra border.
+            window.BorderThickness = new Thickness(thickness, 0, thickness, thickness);
             window.BorderBrush = App.AeroGlassFrameInEffect ? GlassFrameBrush : SolidFrameBrush;
         }
 

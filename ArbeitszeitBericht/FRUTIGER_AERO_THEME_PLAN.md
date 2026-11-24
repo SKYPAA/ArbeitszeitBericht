@@ -160,3 +160,9 @@ Known limits / not verified:
     grid, no duplicates except the documented aliases, tint/disabled behaviour). To look at the set:
     `AZB_AERO_ICON_SHEET=<file>.png dotnet test ArbeitszeitBericht.Tests -c Release --filter AeroIconTests`
     (renders without opening a window). **A new `IconKind` needs an Aero entry too** (or an entry in the glyph list).
+
+## Caption buttons (1.16.1.1)
+
+Reworked to match Windows 7 exactly: minimise, maximise and close form one group hanging from the top edge (no top edge, 26 / 27 / 47 x 20 DIP, neighbours overlap by 1 px so every separator is 1 px, rounded only at the two outer bottom corners, a white inner rim). Glass min/max with a light upper half and the frame showing through the lower half; hover = bright blue lower half with a glow rising from the bottom edge; close = red gel with an orange glow (brighter on hover). The glyphs are the Windows 7 ones - white with a 1 px dark outline on whole pixels, restore glyph while maximized - drawn by the template from `AeroChrome.Glyph`; the modern Icon content of the buttons is not shown in Aero. A dialog without minimise/maximise gets a close button rounded at both corners. Pin stays a separate glass button of the same make.
+
+1.16.1.2: the glass frame has no top side any more (the title bar is the top frame in Windows 7), so the caption group hangs straight from the window's top edge instead of below a 6 DIP band.

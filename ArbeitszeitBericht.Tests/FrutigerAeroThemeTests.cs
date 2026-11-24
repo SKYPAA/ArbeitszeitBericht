@@ -353,6 +353,84 @@ public class FrutigerAeroThemeTests
         RenderToDrawing(new AeroBackdrop { Decorated = false }, new Size(300, 200));
     });
 
+    /// <summary>
+    /// The Windows 7 caption group: minimise / maximise / close are 26 / 27 / 47 DIP wide and 20 high, joined (neighbours
+    /// share their 1 px edge), with no top edge, and each button draws its Windows 7 glyph instead of the modern icon.
+    /// </summary>
+    [Fact]
+    public void CaptionButtons_FormTheWindows7Group() => WithAero(() =>
+    {
+        var (panel, min, max, close) = BuildCaptionGroup();
+        panel.Measure(new Size(400, 40));
+        panel.Arrange(new Rect(0, 0, 400, 40));
+        panel.UpdateLayout();
+
+        Assert.Equal(20, min.ActualHeight);
+        Assert.Equal(26, min.ActualWidth);
+        Assert.Equal(27, max.ActualWidth + max.Margin.Left);
+        Assert.Equal(47, close.ActualWidth + close.Margin.Left);
+        foreach (var button in new[] { min, max, close })
+        {
+            Assert.Equal(0, button.BorderThickness.Top);
+            Assert.NotNull(AeroChrome.GetGlyph(button));
+        }
+        Assert.NotSame(AeroChrome.GetGlyph(min), AeroChrome.GetGlyph(max));
+        Assert.NotSame(AeroChrome.GetGlyph(max), AeroChrome.GetGlyph(close));
+    });
+
+    private static (StackPanel Panel, Button Min, Button Max, Button Close) BuildCaptionGroup()
+    {
+        var app = Application.Current;
+        Button Make(string style) => new() { Style = (Style)app.FindResource(style), Content = new Icon { Kind = IconKind.Close } };
+        var min = Make("MinButtonStyle");
+        var max = Make("MaxButtonStyle");
+        var close = Make("CloseButtonStyle");
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Children = { min, max, close } };
+        return (panel, min, max, close);
+    }
+
+    /// <summary>
+    /// Not a check: with AZB_AERO_CAPTION_SHEET set to a file name, renders the caption group (normal, minimise hovered,
+    /// close hovered, pressed) over the Aero title bar glass at 4x to a PNG, without opening a window.
+    /// </summary>
+    [Fact]
+    public void RenderCaptionSheet_WhenAsked()
+    {
+        string? target = Environment.GetEnvironmentVariable("AZB_AERO_CAPTION_SHEET");
+        if (string.IsNullOrEmpty(target)) return;
+        WithAero(() =>
+        {
+            var app = Application.Current;
+            var rows = new StackPanel { Background = (Brush)app.FindResource("AeroTitleBarSolidBrush") };
+            for (int state = 0; state < 4; state++)
+            {
+                var (panel, min, max, close) = BuildCaptionGroup();
+                panel.HorizontalAlignment = HorizontalAlignment.Right;
+                panel.Margin = new Thickness(0, 0, 0, 4);
+                // The template shows the hover / pressed look through the attached brushes; set them as the resting look.
+                void Light(Button b, bool pressed)
+                {
+                    b.Background = pressed ? AeroChrome.GetPressedBrush(b) : AeroChrome.GetHoverBrush(b);
+                    AeroChrome.SetGlowBrush(b, pressed ? AeroChrome.GetPressedGlowBrush(b) : AeroChrome.GetHoverGlowBrush(b));
+                }
+                if (state == 1) Light(min, false);
+                if (state == 2) Light(close, false);
+                if (state == 3) { Light(max, true); Light(close, true); }
+                rows.Children.Add(new Border { Width = 180, Height = 32, Child = panel });
+            }
+            var size = new Size(180, 4 * 32);
+            rows.Measure(size);
+            rows.Arrange(new Rect(size));
+            rows.UpdateLayout();
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(180 * 4, 128 * 4, 96 * 4, 96 * 4, PixelFormats.Pbgra32);
+            bitmap.Render(rows);
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+            using var stream = System.IO.File.Create(target);
+            encoder.Save(stream);
+        });
+    }
+
     [Fact]
     public void ProjectColors_UseTheAeroPaletteOnlyInAero()
     {
