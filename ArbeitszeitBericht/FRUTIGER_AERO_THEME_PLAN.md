@@ -64,8 +64,7 @@ the same keys, and a small runtime helper for what resources cannot do (the wind
    with the two-tone "command bar" gradient); the sliding selection pills use the gel / the Windows 7 selection
    look; stat cards, banners, toasts and message boxes follow the same rules; message box icons are glossy orbs
    (red error, amber warning, blue info/question). Chart bars are glossy gel bars (white highlight on the top
-   half, a light rim, a soft glow). The project palette is a vivid Frutiger palette. Every icon is drawn with a
-   subtle gel gradient and an engraved highlight. Both layouts (Klassisch / Schwebend) work.
+   half, a light rim, a soft glow). The project palette is a vivid Frutiger palette. Icons: see criterion 12. Both layouts (Klassisch / Schwebend) work.
 8. **Other themes are unchanged.** Light/Dark/OLED/Win98 and Liquid Glass render exactly as before: every Aero
    piece is either an Aero-only resource / element (Collapsed elsewhere) or a token whose non-Aero value equals the
    old literal (`ShellBackgroundBrush` = `WindowBackgroundBrush`, `TitleBarTextEffect` = none, ...).
@@ -109,7 +108,7 @@ Implemented as planned. How each criterion was checked (no visual check by agent
 | 4 | Glass frame and title bar | `App.IsAeroGlassFrame`, `WindowBackdropService` (Acrylic), `ShellBackgroundBrush` + `AeroBackdrop` in every window, `CustomTitleBar` glass layer + `TitleBarTextEffect`, `Helpers/AeroChrome` frame. Token test: `AeroTitleBarBrush` is the glass or the solid variant. Not looked at in a live window. |
 | 5 | Caption buttons | `CaptionButtonStyle`/`Min`/`Max`/`Close`/`PinButtonStyle` in `AeroStyles.xaml`, same 28 px height budget as App.xaml. |
 | 6 | Controls | `AeroStyles.xaml`; every template keeps the App.xaml geometry (exceptions below); views load and lay out with it (`ViewsLoadAndLayOutWithTheAeroTheme`, also constructs `MainWindow`). |
-| 7 | App surfaces | Tokens (`GlassSurface*`, `NavIndicator*`, `SelectedPill*`, `SidebarSurfaceBrush`, `Bar*`/`BarTubeRadius`), `CustomMessageBox.AeroOrb`, `ProjectColors.AeroPaletteHex` (`ProjectColors_UseTheAeroPaletteOnlyInAero`), `Icon.RenderAero`. Both layouts: layout keys untouched. |
+| 7 | App surfaces | Tokens (`GlassSurface*`, `NavIndicator*`, `SelectedPill*`, `SidebarSurfaceBrush`, `Bar*`/`BarTubeRadius`), `ProjectColors.AeroPaletteHex` (`ProjectColors_UseTheAeroPaletteOnlyInAero`), `Icon.RenderAero`. Both layouts: layout keys untouched. |
 | 8 | Other themes unchanged | `NewTokens_KeepTheirOldValueInOtherThemes` (Light, Dark, Win98); the whole existing suite still passes. |
 | 9 | Material ignored, layout/shadows honoured | `AeroStyles_WinOverAppXaml_IgnoreMaterial_HonourLayoutAndShadows`; Settings note bound to `AeroVisibility`. |
 | 10 | Live switch, also Win98 <-> Aero | `SwitchingBetweenStyleThemes_SwapsDictionariesAndChromeCleanly`; `SetThemeMode` offers the restart whenever the style dictionary changes. |
@@ -145,3 +144,19 @@ Known limits / not verified:
 - `RenderTargetBitmap` screenshots cannot show the DWM glass (frame/title bar appear in the opaque `CompositionTarget` colour there).
 - Named styles resolved by views at load time switch only after a restart (offered, as for Windows 98).
 - No hover fades (Windows 7 faded its hover glow in): every state change is instant, like the rest of the app.
+
+## Own icon set (1.16.1.0)
+
+12. **Icons.** The theme has its own icon set, `Helpers/AeroIcons`: one full-colour Windows Vista / 7 style
+    illustration per `IconKind` on the 24 x 24 grid (glossy orbs for Add/Check/Play/Info/Help/Error, the yellow
+    warning triangle, white paper, silver metal, a yellow folder, a blue globe, a red-roofed house for Feierabend,
+    a coffee cup for Pause, ...), built from layers (path + paint + outline) and cached as frozen `Drawing`s.
+    Three styles (`AeroIcons.StyleOf`): **Glyph** (Close, Minimize, Maximize, Resize, Grip, chevrons, Smooth,
+    Step - window/control chrome stays the monochrome gel of `Icon.RenderAero` in the text colour), **Tinted** (the
+    six absence categories: the modern outline as a gel in the caller's `Fill`, so the category colour coding
+    survives) and **Illustrated** (everything else: own colours, `Fill` ignored, as in Vista). A disabled icon
+    (`IsEnabled` false) is drawn grey and half transparent. The message box and the toast drop their tinted badge
+    in Aero and show the status icon itself (36 / 22 px). Tests: `AeroIconTests` (every kind covered, inside the
+    grid, no duplicates except the documented aliases, tint/disabled behaviour). To look at the set:
+    `AZB_AERO_ICON_SHEET=<file>.png dotnet test ArbeitszeitBericht.Tests -c Release --filter AeroIconTests`
+    (renders without opening a window). **A new `IconKind` needs an Aero entry too** (or an entry in the glyph list).

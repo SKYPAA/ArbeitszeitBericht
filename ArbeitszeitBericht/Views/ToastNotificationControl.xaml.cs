@@ -229,6 +229,17 @@ namespace ArbeitszeitBericht.Views
                     break;
             }
 
+            // Frutiger Aero: the set's status icons are full-colour orbs already - no tinted badge behind them.
+            if (App.IsAeroTheme)
+            {
+                IconBadgeBorder.Background = Brushes.Transparent;
+                PathIcon.Width = PathIcon.Height = 22;
+            }
+            else
+            {
+                PathIcon.Width = PathIcon.Height = 14;
+            }
+
             // Windows 98: a tooltip-yellow note with a black frame instead of the coloured card (the icon keeps
             // the type colour). A local value beats the card's style, so it is cleared again in other themes.
             if (App.IsRetroTheme)

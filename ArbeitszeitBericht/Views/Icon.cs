@@ -70,7 +70,12 @@ namespace ArbeitszeitBericht.Views
             base.OnPropertyChanged(e);
             // the inherited text color changes with hover / disabled / theme: redraw when it is what we draw with
             if (e.Property == TextElement.ForegroundProperty && Fill == null) InvalidateVisual();
+            // Frutiger Aero draws a disabled icon grey (the other sets follow the foreground of the disabled control).
+            else if (e.Property == IsEnabledProperty && App.IsAeroTheme) InvalidateVisual();
         }
+
+        /// <summary>Tint of a tinted Aero icon whose fill is not a solid colour.</summary>
+        private static readonly Color DefaultAeroTint = Color.FromRgb(0x0B, 0x5F, 0xB0);
 
         protected override Size MeasureOverride(Size availableSize)
         {
@@ -97,7 +102,18 @@ namespace ArbeitszeitBericht.Views
             double scale = side / 24.0;
             drawingContext.PushTransform(new TranslateTransform((RenderSize.Width - side) / 2, (RenderSize.Height - side) / 2));
             drawingContext.PushTransform(new ScaleTransform(scale, scale));
-            if (App.IsAeroTheme && fill is SolidColorBrush solid)
+            Drawing? aeroDrawing = null;
+            if (App.IsAeroTheme && AeroIcons.StyleOf(kind) != AeroIcons.IconStyle.Glyph)
+            {
+                // Frutiger Aero's own icon set: a full-colour illustration (tinted icons take the fill colour).
+                var tint = fill is SolidColorBrush tintBrush ? tintBrush.Color : DefaultAeroTint;
+                aeroDrawing = AeroIcons.Get(kind, tint, !IsEnabled);
+            }
+            if (aeroDrawing != null)
+            {
+                drawingContext.DrawDrawing(aeroDrawing);
+            }
+            else if (App.IsAeroTheme && fill is SolidColorBrush solid)
             {
                 RenderAero(drawingContext, Icons.Get(kind), solid, scale);
             }
@@ -113,7 +129,8 @@ namespace ArbeitszeitBericht.Views
         private static readonly Dictionary<Color, (Brush Gel, Brush Engraving)> AeroBrushes = new();
 
         /// <summary>
-        /// Frutiger Aero theme: the same outline, drawn as a small gel - lighter at the top, the colour in the middle, a
+        /// Frutiger Aero theme, glyphs only (window and control chrome; every other kind has its own illustration in
+        /// <see cref="AeroIcons"/>): the same outline, drawn as a small gel - lighter at the top, the colour in the middle, a
         /// little deeper at the bottom - over an engraved copy one device-independent pixel lower (light under a dark
         /// glyph, dark under a light one: the etched Vista look). The drawing context is already scaled to the 24 grid.
         /// </summary>

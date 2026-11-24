@@ -62,18 +62,16 @@ namespace ArbeitszeitBericht.Views
 
             if (App.IsAeroTheme)
             {
-                // Frutiger Aero: the glossy Vista orbs, a lit sphere in the type colour with the white glyph on it.
-                (msgBox.PathIcon.Kind, Color orb) = icon switch
+                // Frutiger Aero: the set's own status icons are the glossy Vista orbs / the yellow triangle already.
+                msgBox.PathIcon.Kind = icon switch
                 {
-                    // The Error glyph is a filled disc, which would cover the orb: the Vista error orb carried a white cross.
-                    MessageBoxImage.Error => (IconKind.Close, Color.FromRgb(0xD9, 0x37, 0x2A)),
-                    MessageBoxImage.Warning => (IconKind.Warning, Color.FromRgb(0xE3, 0x9B, 0x12)),
-                    MessageBoxImage.Question => (IconKind.Help, Color.FromRgb(0x1F, 0x7F, 0xD6)),
-                    _ => (IconKind.Info, Color.FromRgb(0x1F, 0x7F, 0xD6))
+                    MessageBoxImage.Error => IconKind.Error,
+                    MessageBoxImage.Warning => IconKind.Warning,
+                    MessageBoxImage.Question => IconKind.Help,
+                    _ => IconKind.Info
                 };
-                msgBox.IconContainer.Background = AeroOrb(orb);
-                msgBox.PathIcon.Width = msgBox.PathIcon.Height = 28;
-                msgBox.PathIcon.Fill = Brushes.White;
+                msgBox.IconContainer.Background = Brushes.Transparent;
+                msgBox.PathIcon.Width = msgBox.PathIcon.Height = 36;
                 return;
             }
 
@@ -104,26 +102,6 @@ namespace ArbeitszeitBericht.Views
                     msgBox.PathIcon.Fill = new SolidColorBrush(Color.FromRgb(59, 130, 246));
                     break;
             }
-        }
-
-        /// <summary>A lit sphere: light near the upper left, the colour in the middle, deeper at the rim.</summary>
-        private static Brush AeroOrb(Color color)
-        {
-            static Color Mix(Color a, Color b, double t) => Color.FromRgb(
-                (byte)Math.Round(a.R + (b.R - a.R) * t), (byte)Math.Round(a.G + (b.G - a.G) * t), (byte)Math.Round(a.B + (b.B - a.B) * t));
-            var brush = new RadialGradientBrush(new GradientStopCollection
-            {
-                new GradientStop(Mix(color, Colors.White, 0.65), 0),
-                new GradientStop(color, 0.5),
-                new GradientStop(Mix(color, Colors.Black, 0.3), 1)
-            })
-            {
-                GradientOrigin = new Point(0.35, 0.28),
-                RadiusX = 0.62,
-                RadiusY = 0.62
-            };
-            brush.Freeze();
-            return brush;
         }
 
         private static void ConfigureButtons(CustomMessageBox msgBox, MessageBoxButton button)
