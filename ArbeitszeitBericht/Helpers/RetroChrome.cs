@@ -27,6 +27,12 @@ namespace ArbeitszeitBericht.Helpers
         // The frame of a custom-chromed window, in pixels (two bevel rings and two face-coloured pixels).
         private const int FramePixels = 4;
 
+        // The caption (title bar) of a Windows 98 window, in DIP: 16 x 14 caption buttons with a 2 px inset
+        // (Win98Styles.xaml). WindowChrome treats ResizeBorderThickness.Top + CaptionHeight from the window's top edge
+        // as the drag area, so the caption height is set to what the visible frame + title bar take (the other
+        // themes keep their own value); otherwise the top of the content below the bar would drag the window.
+        private const double TitleBarHeight = 18;
+
         private static readonly DependencyProperty SavedCornerRadiusProperty =
             DependencyProperty.RegisterAttached("SavedCornerRadius", typeof(object), typeof(RetroChrome), new PropertyMetadata(null));
         private static readonly DependencyProperty SavedRadiusProperty =
@@ -44,6 +50,7 @@ namespace ArbeitszeitBericht.Helpers
         {
             public object? FormattingMode, RenderingMode, FontFamily, BorderThickness, BorderBrush;
             public bool Framed;
+            public double CaptionHeight;
         }
 
         /// <summary>Turns the theme's runtime chrome on or off and applies it to (or removes it from) every open window.</summary>
@@ -195,7 +202,8 @@ namespace ArbeitszeitBericht.Helpers
                 BorderThickness = window.ReadLocalValue(Control.BorderThicknessProperty),
                 BorderBrush = window.ReadLocalValue(Control.BorderBrushProperty),
                 // Only custom-chromed windows get the frame; the edge tracker (a strip on the screen edge) does not.
-                Framed = WindowChrome.GetWindowChrome(window) != null && window is not Views.EdgeTrackerWindow
+                Framed = WindowChrome.GetWindowChrome(window) != null && window is not Views.EdgeTrackerWindow,
+                CaptionHeight = WindowChrome.GetWindowChrome(window)?.CaptionHeight ?? 0
             };
             window.SetValue(SavedWindowProperty, saved);
 
@@ -227,6 +235,8 @@ namespace ArbeitszeitBericht.Helpers
                 window.DpiChanged -= Window_DpiChanged;
                 RestoreLocal(window, Control.BorderThicknessProperty, saved.BorderThickness);
                 RestoreLocal(window, Control.BorderBrushProperty, saved.BorderBrush);
+                var chrome = WindowChrome.GetWindowChrome(window);
+                if (chrome != null && !chrome.IsFrozen) chrome.CaptionHeight = saved.CaptionHeight;
             }
         }
 
@@ -253,15 +263,18 @@ namespace ArbeitszeitBericht.Helpers
         /// </summary>
         private static void UpdateFrame(Window window)
         {
+            double scale = VisualTreeHelper.GetDpi(window).DpiScaleX;
+            double p = Math.Max(1, Math.Round(scale)) / scale;   // one "pixel" in DIP
+
             if (window.WindowState == WindowState.Maximized)
             {
                 window.BorderThickness = new Thickness(0);
                 window.BorderBrush = null;
+                SetCaptionHeight(window, TitleBarHeight);
                 return;
             }
 
-            double scale = VisualTreeHelper.GetDpi(window).DpiScaleX;
-            double p = Math.Max(1, Math.Round(scale)) / scale;   // one "pixel" in DIP
+            SetCaptionHeight(window, FramePixels * p + TitleBarHeight);
             double w = window.ActualWidth, h = window.ActualHeight;
             window.BorderThickness = new Thickness(FramePixels * p);
             if (w <= 0 || h <= 0) return;
@@ -270,6 +283,16 @@ namespace ArbeitszeitBericht.Helpers
                 (Color.FromRgb(0xDF, 0xDF, 0xDF), Colors.Black),
                 (Colors.White, Color.FromRgb(0x80, 0x80, 0x80)));
         }
+
+        /// <summary>Makes the drag area (resize border + caption height) exactly <paramref name="dragArea"/> DIP tall.</summary>
+        private static void SetCaptionHeight(Window window, double dragArea)
+        {
+            var chrome = WindowChrome.GetWindowChrome(window);
+            if (chrome == null || chrome.IsFrozen) return;
+            double caption = Math.Max(0, dragArea - chrome.ResizeBorderThickness.Top);
+            if (Math.Abs(chrome.CaptionHeight - caption) > 0.01) chrome.CaptionHeight = caption;
+        }
+
         private static readonly Color MarkerShadow = Color.FromRgb(0x80, 0x80, 0x80);
 
         /// <summary>

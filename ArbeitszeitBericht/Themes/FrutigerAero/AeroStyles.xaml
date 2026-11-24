@@ -387,6 +387,7 @@
     <Visibility x:Key="AeroVisibility">Visible</Visibility>
     <SolidColorBrush x:Key="ShellBackgroundBrush" Color="Transparent"/>
     <SolidColorBrush x:Key="TitleBarForegroundBrush" Color="#0F2740"/>
+    <SolidColorBrush x:Key="TitleBarInactiveForegroundBrush" Color="#0F2740"/>
     <FontWeight x:Key="TitleBarFontWeight">Normal</FontWeight>
     <!-- The title bar's plain strip is hidden: the Aero glass layer of CustomTitleBar replaces it. -->
     <sys:Double x:Key="TitleBarBackgroundOpacity">0</sys:Double>

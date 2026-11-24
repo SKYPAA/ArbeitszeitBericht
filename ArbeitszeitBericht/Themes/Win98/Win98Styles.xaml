@@ -150,11 +150,23 @@
     </LinearGradientBrush>
     <Thickness x:Key="SliderGrooveBorderThickness">2</Thickness>
 
-    <!-- Title bar: the navy gradient layer of CustomTitleBar is shown, the title text is white and bold. -->
+    <!-- Title bar: the navy gradient layer of CustomTitleBar is shown, the title text is white and bold. The bar is
+         exactly the 18 px caption of Windows 98: 16 x 14 caption buttons with a 2 px inset (RetroChrome.TitleBarHeight
+         relies on it), the 8 pt bold caption font (11 px), the 16 px icon 2 px from the frame, unsmoothed. While the
+         window is not the active one the bar turns grey (silver gradient, light grey text). -->
     <Visibility x:Key="RetroTitleBarVisibility">Visible</Visibility>
     <SolidColorBrush x:Key="TitleBarForegroundBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TitleBarInactiveForegroundBrush" Color="#C0C0C0"/>
+    <LinearGradientBrush x:Key="Win98InactiveTitleBarBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#808080" Offset="0"/>
+        <GradientStop Color="#C0C0C0" Offset="1"/>
+    </LinearGradientBrush>
     <Thickness x:Key="TitleBarBorderThickness">0</Thickness>
     <FontWeight x:Key="TitleBarFontWeight">Bold</FontWeight>
+    <sys:Double x:Key="TitleBarFontSize">11</sys:Double>
+    <Thickness x:Key="TitleBarContentMargin">2,0,0,0</Thickness>
+    <Thickness x:Key="TitleBarIconMargin">0,0,3,0</Thickness>
+    <BitmapScalingMode x:Key="TitleBarIconScalingMode">NearestNeighbor</BitmapScalingMode>
 
     <!-- Sliding selection pills (sidebar navigation): a sunken, pressed-in look instead of an accent pill. -->
     <DrawingBrush x:Key="NavIndicatorBackgroundBrush" TileMode="Tile" Viewport="0,0,2,2" ViewportUnits="Absolute" Viewbox="0,0,2,2" ViewboxUnits="Absolute" Stretch="None">
@@ -412,9 +424,10 @@
     <Style x:Key="CaptionButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource Win98FaceBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource Win98TextBrush}"/>
-        <Setter Property="Width" Value="20"/>
-        <Setter Property="Height" Value="18"/>
-        <Setter Property="Margin" Value="0,4,0,4"/>
+        <!-- 16 x 14 with a 2 px inset: the 18 px caption of Windows 98 (the interior of the bevel is 12 x 10). -->
+        <Setter Property="Width" Value="16"/>
+        <Setter Property="Height" Value="14"/>
+        <Setter Property="Margin" Value="0,2,0,2"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="IsTabStop" Value="False"/>
         <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
@@ -422,7 +435,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <!-- No Viewbox: the caption glyphs are the pixel icons of RetroIcons (the 8 x 7 cross, 6 x 2 bar,
-                         9 x 9 box inside their 16 x 16 grid), drawn 1:1 - a Viewbox would scale and blur them. -->
+                         9 x 9 box inside their 16 x 16 grid, centred on the 12 x 10 interior they land exactly where
+                         Windows 98 draws them), drawn 1:1 - a Viewbox would scale and blur them. -->
                     <views:RetroBevel x:Name="bevel" Kind="Raised" Background="{TemplateBinding Background}" ClipToBounds="True">
                         <ContentPresenter x:Name="content" HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
@@ -442,19 +456,51 @@
         </Setter>
     </Style>
     <Style x:Key="MinButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}"/>
+    <!-- Minimize and maximize touch, the close button is 2 px apart (like Windows 98). While the window is maximized
+         the maximize button shows the "restore" glyph (two overlapping boxes), drawn as pixels like the others. -->
     <Style x:Key="MaxButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
-        <Setter Property="Margin" Value="0,4,2,4"/>
+        <Setter Property="Margin" Value="0,2,2,2"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <views:RetroBevel x:Name="bevel" Kind="Raised" Background="{TemplateBinding Background}" ClipToBounds="True">
+                        <Grid x:Name="glyphs">
+                            <ContentPresenter x:Name="content" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                            <Path x:Name="restoreGlyph" Visibility="Collapsed" Fill="{TemplateBinding Foreground}"
+                                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1,1,0,0"
+                                  RenderOptions.EdgeMode="Aliased" SnapsToDevicePixels="True"
+                                  Data="F1 M2,0 H9 V2 H2 Z M2,2 H3 V3 H2 Z M8,2 H9 V6 H8 Z M0,3 H7 V5 H0 Z M0,5 H1 V7 H0 Z M6,5 H7 V7 H6 Z M0,7 H7 V8 H0 Z"/>
+                        </Grid>
+                    </views:RetroBevel>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                            <Setter TargetName="content" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="restoreGlyph" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bevel" Property="Kind" Value="Pressed"/>
+                            <Setter TargetName="glyphs" Property="RenderTransform">
+                                <Setter.Value>
+                                    <TranslateTransform X="1" Y="1"/>
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style x:Key="CloseButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
-        <Setter Property="Margin" Value="0,4,4,4"/>
+        <Setter Property="Margin" Value="0,2,2,2"/>
     </Style>
 
     <Style x:Key="CaptionToggleButtonStyle" TargetType="ToggleButton">
         <Setter Property="Background" Value="{DynamicResource Win98FaceBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource Win98TextBrush}"/>
-        <Setter Property="Width" Value="20"/>
-        <Setter Property="Height" Value="18"/>
-        <Setter Property="Margin" Value="0,4,2,4"/>
+        <Setter Property="Width" Value="16"/>
+        <Setter Property="Height" Value="14"/>
+        <Setter Property="Margin" Value="0,2,2,2"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="IsTabStop" Value="False"/>
         <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
@@ -462,7 +508,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <views:RetroBevel x:Name="bevel" Kind="Raised" Background="{TemplateBinding Background}">
-                        <Viewbox x:Name="content" Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox x:Name="content" Width="8" Height="8" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <ContentPresenter/>
                         </Viewbox>
                     </views:RetroBevel>
@@ -480,7 +526,7 @@
         </Setter>
     </Style>
     <Style x:Key="PinButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource CaptionToggleButtonStyle}">
-        <Setter Property="Margin" Value="0,4,4,4"/>
+        <Setter Property="Margin" Value="0,2,2,2"/>
         <Setter Property="ContentTemplate">
             <Setter.Value>
                 <DataTemplate>
@@ -699,7 +745,7 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="bevel" Property="Kind" Value="ThinSunken"/>
+                            <Setter TargetName="bevel" Property="Kind" Value="Flat"/>
                             <Setter TargetName="arrow" Property="RenderTransform">
                                 <Setter.Value>
                                     <TranslateTransform X="1" Y="1"/>
@@ -843,7 +889,7 @@
                                         </views:RetroBevel>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsPressed" Value="True">
-                                                <Setter TargetName="bevel" Property="Kind" Value="ThinSunken"/>
+                                                <Setter TargetName="bevel" Property="Kind" Value="Flat"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -887,7 +933,7 @@
                     </views:RetroBevel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="bevel" Property="Kind" Value="ThinSunken"/>
+                            <Setter TargetName="bevel" Property="Kind" Value="Flat"/>
                             <Setter TargetName="arrow" Property="RenderTransform">
                                 <Setter.Value>
                                     <TranslateTransform X="1" Y="1"/>
@@ -1352,7 +1398,7 @@
                             <Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="bevel" Property="Kind" Value="ThinSunken"/>
+                            <Setter TargetName="bevel" Property="Kind" Value="Flat"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

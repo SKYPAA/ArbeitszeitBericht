@@ -83,3 +83,17 @@ Known limits / not verified:
 - Named styles resolved by views at load time switch only after a restart (toast says so).
 - Windows 98 had no hover feedback; the app keeps a faint hover face (`ControlHoverColor` `#D4D0C8`) where templates use it.
 - A few view-specific accents stay as they are, in Win98 colours: the timeline dots of the editor, the absence "Soll-Stunden / Feste Stunden" dot track, the VGA heat map.
+
+## Refinement 1.16.1.3 (compared with a real Windows 98 screenshot)
+
+- Title bar is the exact 18 px caption: gradient flush to the frame (it used to be inset by 2 px inside a 26 px bar),
+  16 x 14 caption buttons with a 2 px inset, 8 pt bold title (11 px), 16 px icon unsmoothed and 2 px from the frame.
+- **Inactive windows** get the grey caption (#808080 -> #C0C0C0 gradient, #C0C0C0 text) - visible in the screenshot on the
+  window behind. Exception to the 4.5:1 contrast rule on purpose: this is how an inactive Windows 98 caption looks.
+- The maximize button shows the "restore" glyph while the window is maximized.
+- Pressed scroll bar arrows, drop-down buttons and list headers use the flat one-line #808080 edge (`BevelKind.Flat`)
+  instead of the thin sunken edge.
+- `RetroChrome` sizes `WindowChrome.CaptionHeight` to frame + title bar so the content below the bar is not a drag area.
+- Not done (needs a view change or a look at the running app): toolbar grippers, status bar panels as separate sunken
+  fields, the dotted focus rectangle on selected list rows, 8 pt body text everywhere (views set their own font sizes).
+

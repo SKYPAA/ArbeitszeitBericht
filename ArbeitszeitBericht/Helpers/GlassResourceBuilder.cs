@@ -181,6 +181,8 @@ namespace ArbeitszeitBericht.Helpers
         private static void AddRetroDefaults(ResourceDictionary dict, Application? app)
         {
             dict["TitleBarForegroundBrush"] = app?.TryFindResource("TextBrush") as Brush ?? Brushes.Black;
+            // Title text while the window is not active (only Windows 98 draws it differently).
+            dict["TitleBarInactiveForegroundBrush"] = dict["TitleBarForegroundBrush"];
             // Sidebar navigation pill: hover colour with an accent border (the glass hover tint in Glass).
             dict["NavIndicatorBackgroundBrush"] = dict.Contains("ControlHoverBrush")
                 ? dict["ControlHoverBrush"]

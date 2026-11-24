@@ -1,6 +1,7 @@
 <Application x:Class="ArbeitszeitBericht.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="clr-namespace:System;assembly=mscorlib"
              xmlns:converters="clr-namespace:ArbeitszeitBericht.Converters"
              xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
              xmlns:views="clr-namespace:ArbeitszeitBericht.Views"
@@ -20,6 +21,11 @@
             <Visibility x:Key="ModernVisibility">Visible</Visibility>
             <Visibility x:Key="RetroTitleBarVisibility">Collapsed</Visibility>
             <FontWeight x:Key="TitleBarFontWeight">SemiBold</FontWeight>
+            <!-- Title bar metrics (CustomTitleBar); Windows 98 uses its 8 pt caption font, 2 px inset and unsmoothed icon. -->
+            <sys:Double x:Key="TitleBarFontSize">12</sys:Double>
+            <Thickness x:Key="TitleBarContentMargin">10,0,0,0</Thickness>
+            <Thickness x:Key="TitleBarIconMargin">0,0,8,0</Thickness>
+            <BitmapScalingMode x:Key="TitleBarIconScalingMode">HighQuality</BitmapScalingMode>
             <!-- Frutiger Aero theme switches (Themes/FrutigerAero/AeroStyles.xaml redefines them): the sky canvas
                  (Views/AeroBackdrop) and the glass layer of the title bar are bound to AeroVisibility; the title text gets
                  TitleBarTextEffect (the white glow behind it), nothing in every other theme. -->

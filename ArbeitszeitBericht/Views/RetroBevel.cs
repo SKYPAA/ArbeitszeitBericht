@@ -26,7 +26,9 @@ namespace ArbeitszeitBericht.Views
         /// <summary>The default (or focused) push button: a black frame around the raised edge.</summary>
         DefaultRaised,
         /// <summary>The default push button while pressed: a black frame and a dark grey line.</summary>
-        DefaultPressed
+        DefaultPressed,
+        /// <summary>A pressed scroll bar arrow, drop-down button or list header: a single dark grey line on all four sides.</summary>
+        Flat
     }
 
     /// <summary>
@@ -105,6 +107,7 @@ namespace ArbeitszeitBericht.Views
             BevelKind.ThinSunken => new[] { (ShadowBrush, HighlightBrush) },
             BevelKind.DefaultRaised => new[] { (DarkShadowBrush, DarkShadowBrush), (HighlightBrush, DarkShadowBrush), (LightBrush, ShadowBrush) },
             BevelKind.DefaultPressed => new[] { (DarkShadowBrush, DarkShadowBrush), (ShadowBrush, ShadowBrush) },
+            BevelKind.Flat => new[] { (ShadowBrush, ShadowBrush) },
             _ => Array.Empty<(Brush, Brush)>()
         };
 
