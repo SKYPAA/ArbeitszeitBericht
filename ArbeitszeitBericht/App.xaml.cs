@@ -547,6 +547,20 @@ namespace ArbeitszeitBericht
             EdgeTrackerSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
+        // How the dashboard picks its period: the Tag/Woche/Monat/Jahr/Alle buttons (default) or a calendar panel
+        // (Helpers/PeriodSelection, Views/PeriodCalendarPanel). MainWindow applies it live.
+        public static PeriodSelectionMode PeriodSelectionMode => PeriodSelection.ParseMode(ArbeitszeitBericht.Properties.Settings.Default.PeriodSelectionMode);
+
+        public static event EventHandler? PeriodSelectionModeChanged;
+
+        public static void SetPeriodSelectionMode(PeriodSelectionMode mode)
+        {
+            if (mode == PeriodSelectionMode) return;
+            ArbeitszeitBericht.Properties.Settings.Default.PeriodSelectionMode = mode.ToString();
+            ArbeitszeitBericht.Properties.Settings.Default.Save();
+            PeriodSelectionModeChanged?.Invoke(null, EventArgs.Empty);
+        }
+
         public static void SetEdgeTrackerEnabled(bool enabled)
         {
             ArbeitszeitBericht.Properties.Settings.Default.EnableEdgeTracker = enabled;

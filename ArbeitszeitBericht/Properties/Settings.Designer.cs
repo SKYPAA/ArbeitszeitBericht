@@ -229,6 +229,18 @@ namespace ArbeitszeitBericht.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Buttons")]
+        public string PeriodSelectionMode {
+            get {
+                return ((string)(this["PeriodSelectionMode"]));
+            }
+            set {
+                this["PeriodSelectionMode"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
         public bool UpgradeRequired {
             get {
@@ -383,6 +395,18 @@ namespace ArbeitszeitBericht.Properties {
             }
         }
 
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("0")]
+        public double CalendarDrawerWidth {
+            get {
+                return ((double)(this["CalendarDrawerWidth"]));
+            }
+            set {
+                this["CalendarDrawerWidth"] = value;
+            }
+        }
+        
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("0.55")]

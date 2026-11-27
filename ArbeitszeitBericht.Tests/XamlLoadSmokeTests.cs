@@ -48,6 +48,8 @@ public class XamlLoadSmokeTests
     [Fact] public void Absence() => LoadsAndLaysOut(() => new AbsenceView());
     [Fact] public void Analytics() => LoadsAndLaysOut(() => new AnalyticsControl());
     [Fact] public void MonthCalendar() => LoadsAndLaysOut(() => new CustomMonthCalendar());
+    [Fact] public void PeriodCalendar() => LoadsAndLaysOut(() => new PeriodCalendarPanel());
+    [Fact] public void CalendarHome() => LoadsAndLaysOut(() => new CalendarHomeView());
     [Fact] public void TextEditor() => LoadsAndLaysOut(() => new TextEditorControl());
     [Fact] public void ProjectManagement() => LoadsAndLaysOut(() => new ProjectManagementView());
     [Fact] public void MainWindowShell() => Sta(() => { EnsureApp(); _ = new MainWindow(); });

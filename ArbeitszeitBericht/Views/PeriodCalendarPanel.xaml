@@ -1,0 +1,132 @@
+<UserControl x:Class="ArbeitszeitBericht.Views.PeriodCalendarPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
+             SnapsToDevicePixels="True"
+             UseLayoutRounding="True"
+             Focusable="False"
+             Foreground="{DynamicResource TextBrush}">
+
+    <!-- The period picker of the dashboard in "Kalender" mode. It looks like the Abwesenheiten calendar (CustomMonthCalendar):
+         a card with < > and Heute around the title, a KW column, rounded day cells with the work-hours heatmap, the hours or the
+         absence icon and the holiday name. Clicking the title zooms out like the standard Windows calendar (days -> the 12 months
+         of a year -> the years of a decade). It fills the space it is given: the cells grow and shrink, and the detail they show
+         follows their size (see PeriodCalendarPanel.UpdateDetailLevel), so it is comfortable in a narrow and in a wide window. -->
+    <Border x:Name="Root" Style="{StaticResource CardBorderShadowStyle}" Padding="12">
+        <Grid x:Name="LayoutGrid">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Navigation header: < > | title (zoom out) | Heute -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                    <Button x:Name="ButtonPrev" Content="&lt;" Width="32" Height="32" Click="ButtonPrev_Click" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontWeight="Bold" Margin="0,0,4,0" Style="{StaticResource SecondaryButtonStyle}"/>
+                    <Button x:Name="ButtonNext" Content="&gt;" Width="32" Height="32" Click="ButtonNext_Click" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontWeight="Bold" Style="{StaticResource SecondaryButtonStyle}"/>
+                </StackPanel>
+                <Button Content="Heute" Style="{StaticResource SecondaryButtonStyle}" DockPanel.Dock="Right" Padding="10,4" Click="ButtonToday_Click" ToolTip="Zum aktuellen Zeitraum" Cursor="Hand"/>
+                <Button x:Name="ButtonTitle" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0" Click="ButtonTitle_Click" Cursor="Hand" Focusable="False">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="b" Background="Transparent" CornerRadius="6" Padding="10,4">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                    <TextBlock x:Name="TextTitle" Text="November 2026" FontSize="16" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextBrush}"/>
+                </Button>
+            </DockPanel>
+
+            <!-- Weekday header (days view only; the first column is the KW column, which selects a whole week) -->
+            <Grid x:Name="GridWeekdays" Grid.Row="1" Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="30"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="KW" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}"/>
+                <TextBlock Grid.Column="1" Text="Mo" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Grid.Column="2" Text="Di" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Grid.Column="3" Text="Mi" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Grid.Column="4" Text="Do" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Grid.Column="5" Text="Fr" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Grid.Column="6" Text="Sa" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Grid.Column="7" Text="So" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+            </Grid>
+
+            <!-- Body: the 6 x 7 day grid, or the 3 x 4 tiles of the month / year views (both built in code) -->
+            <Grid Grid.Row="2">
+                <Grid x:Name="GridDays" SizeChanged="GridDays_SizeChanged">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="30"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" MinHeight="32"/>
+                        <RowDefinition Height="*" MinHeight="32"/>
+                        <RowDefinition Height="*" MinHeight="32"/>
+                        <RowDefinition Height="*" MinHeight="32"/>
+                        <RowDefinition Height="*" MinHeight="32"/>
+                        <RowDefinition Height="*" MinHeight="32"/>
+                    </Grid.RowDefinitions>
+                </Grid>
+
+                <Grid x:Name="GridPicker" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" MinHeight="48"/>
+                        <RowDefinition Height="*" MinHeight="48"/>
+                        <RowDefinition Height="*" MinHeight="48"/>
+                        <RowDefinition Height="*" MinHeight="48"/>
+                    </Grid.RowDefinitions>
+                </Grid>
+            </Grid>
+
+            <!-- Footer: quick selection around the start of the current selection, everything up to today, and what is
+                 selected. Under the grid; in a wide and short panel (the calendar on top of a narrow dashboard) it moves to a
+                 column at the right instead (PeriodCalendarPanel.UpdateFooterPlacement), so the day grid keeps its height. -->
+            <StackPanel x:Name="FooterPanel" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,10,0,0">
+                <UniformGrid x:Name="PanelQuick" Columns="4" Rows="1">
+                    <Button Content="Woche" Margin="0,0,4,0" Padding="4,5" FontSize="11" Style="{StaticResource SecondaryButtonStyle}"
+                            Click="ButtonQuickWeek_Click" ToolTip="Die ganze Woche der Auswahl" Cursor="Hand"/>
+                    <Button x:Name="ButtonQuickMonth" Content="Monat" Margin="0,0,4,0" Padding="4,5" FontSize="11" Style="{StaticResource SecondaryButtonStyle}"
+                            Click="ButtonQuickMonth_Click" ToolTip="Der ganze Monat der Auswahl" Cursor="Hand"/>
+                    <Button Content="Jahr" Margin="0,0,4,0" Padding="4,5" FontSize="11" Style="{StaticResource SecondaryButtonStyle}"
+                            Click="ButtonQuickYear_Click" ToolTip="Das ganze Jahr der Auswahl" Cursor="Hand"/>
+                    <Button Content="Alle" Margin="0" Padding="4,5" FontSize="11" Style="{StaticResource SecondaryButtonStyle}"
+                            Click="ButtonQuickAll_Click" ToolTip="Alle Einträge bis heute" Cursor="Hand"/>
+                </UniformGrid>
+                <TextBlock x:Name="TextRange" Margin="0,10,0,0" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

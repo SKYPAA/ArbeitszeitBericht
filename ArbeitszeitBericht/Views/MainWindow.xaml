@@ -693,6 +693,14 @@
                     <Grid Grid.Row="0">
                         <!-- 1. Hauptübersicht (Dashboard) Grid -->
                     <Grid x:Name="GridDashboard" Visibility="Visible">
+                        <!-- The Hauptübersicht shows ONE of two views, chosen in Einstellungen > Darstellung ("Darstellung der
+                             Hauptübersicht", setting PeriodSelectionMode; MainWindow.ApplyPeriodSelectionMode):
+                               DashboardMainGrid - the classic one: period buttons, stat cards, Listen / Visuell pages.
+                               CalendarHome      - the calendar-focused one: a big calendar, its evaluation in a drawer. -->
+                        <local:CalendarHomeView x:Name="CalendarHome" Visibility="Collapsed" Margin="{DynamicResource CalendarHomeMargin}"/>
+
+                        <!-- Everything the dashboard showed before the calendar view existed (its own two rows). -->
+                        <Grid x:Name="DashboardMainGrid">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
@@ -711,8 +719,9 @@
                         <Border x:Name="DashboardToolbar" Padding="15,10" Style="{StaticResource ViewHeaderBar}">
                             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
 
-                                <!-- Group 1: Segmented Period Selector -->
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,15,4">
+                                <!-- Group 1: Segmented Period Selector (hidden in "Kalender" mode; stays in the tree, its ComboBox
+                                     and the radio buttons are state the classic mode reads again after switching back) -->
+                                <StackPanel x:Name="PeriodButtonsGroup" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,15,4">
                                     <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource PillTrackBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="3">
                                         <Grid x:Name="GridPresetContainer">
                                             <!-- Hover Indicator: sits behind the selection pill, so hovering an already-
@@ -761,8 +770,9 @@
                                     <ComboBox x:Name="ComboBoxPresets" Width="120" Visibility="Collapsed" SelectionChanged="ComboBoxPresets_SelectionChanged" DisplayMemberPath="Name"/>
                                 </StackPanel>
 
-                                <!-- Group 2: Date Range Stepper & Period Title Display -->
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,15,4">
+                                <!-- Group 2: Date Range Stepper & Period Title Display (hidden in "Kalender" mode; the title text block
+                                     keeps being updated, the "no entries" banner reads it) -->
+                                <StackPanel x:Name="PeriodStepperGroup" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,15,4">
                                     <Button x:Name="ButtonPreviousPeriod" Width="30" Height="30" Margin="0,0,6,0" Click="ButtonPreviousPeriod_Click" ToolTip="Vorheriger Zeitraum (Strg+Bild↑)" Cursor="Hand">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
@@ -816,7 +826,7 @@
                                     <TextBox x:Name="TextBoxDataPath" Visibility="Collapsed" TextChanged="TextBoxDataPath_TextChanged"/>
 
                                     <DatePicker x:Name="DatePickerFrom" Width="105" CalendarOpened="DatePicker_CalendarOpened" SelectedDateChanged="DatePicker_SelectedDateChanged" Style="{StaticResource CustomDatePickerStyle}"/>
-                                    <TextBlock Text="bis" VerticalAlignment="Center" Margin="6,0" Foreground="{DynamicResource SecondaryTextBrush}" FontWeight="SemiBold" FontSize="11"/>
+                                    <TextBlock x:Name="TextDatePickersTo" Text="bis" VerticalAlignment="Center" Margin="6,0" Foreground="{DynamicResource SecondaryTextBrush}" FontWeight="SemiBold" FontSize="11"/>
                                     <DatePicker x:Name="DatePickerTo" Width="105" Margin="0,0,10,0" CalendarOpened="DatePicker_CalendarOpened" SelectedDateChanged="DatePicker_SelectedDateChanged" Style="{StaticResource CustomDatePickerStyle}"/>
 
                                     <Button x:Name="ButtonDbChip" Click="NavButtonSettings_Click" Margin="0,0,6,0" Cursor="Hand" ToolTip="Datenbank in den Einstellungen verwalten">
@@ -988,6 +998,7 @@
                                 </local:GlassPanel>
                             </Grid>
 
+                        </Grid>
                         </Grid>
                     </Grid>
 

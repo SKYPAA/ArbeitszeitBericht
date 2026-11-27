@@ -156,6 +156,18 @@ namespace ArbeitszeitBericht.Views
     private bool _isUpdatingDates = false;
     private bool _suppressAutoRefresh = false;
 
+    // "Kalender" mode (Einstellungen > Darstellung > "Darstellung der Hauptübersicht"): the Hauptübersicht shows the
+    // calendar view (CalendarHome) instead of the classic dashboard (DashboardMainGrid). DatePickerFrom/To stay THE
+    // state of the period in both modes (hidden in calendar mode); the calendar reads and writes them.
+    private bool _calendarMode = App.PeriodSelectionMode == Helpers.PeriodSelectionMode.Calendar;
+    // True while the title update is the echo of a selection the user just made in the calendar itself, so
+    // the calendar does not scroll to another month under the mouse.
+    private bool _calendarCommitting;
+    private int _periodCalendarLoadVersion;
+
+    // The calendar of the calendar view (it lives inside CalendarHome).
+    private PeriodCalendarPanel PeriodCal => CalendarHome.Calendar;
+
     // Guards the background dashboard refresh (see ReadDataFromDateRangeAsync) so that a newer
     // preset/timeframe change always wins over a still-running older one.
     private CancellationTokenSource? _refreshCts;
@@ -180,6 +192,24 @@ namespace ArbeitszeitBericht.Views
       PreviewKeyDown += MainWindow_PreviewKeyDown;
       ToastService.OnShowToast += ToastService_OnShowToast;
       ProjectsCtrl.ProjectMappingChanged += ProjectsCtrl_ProjectMappingChanged;
+
+      // The calendar view (Hauptübersicht in "Kalender" mode)
+      CalendarHome.Calendar.PeriodSelected += PeriodCal_PeriodSelected;
+      CalendarHome.Calendar.AllRequested += PeriodCal_AllRequested;
+      CalendarHome.Calendar.TodayRequested += PeriodCal_TodayRequested;
+      CalendarHome.Calendar.DisplayMonthChanged += PeriodCal_DisplayMonthChanged;
+      CalendarHome.Calendar.DayOpenRequested += PeriodCal_DayOpenRequested;
+      CalendarHome.OpenEditorRequested += (s, date) => OpenOrSelectEditorTab(date);
+      CalendarHome.RefreshRequested += (s, e) => ButtonRefresh_Click(this, new RoutedEventArgs());
+      CalendarHome.SelectDatabaseRequested += (s, e) => ButtonSelectPath_Click(this, new RoutedEventArgs());
+      // The width the user pulled the Auswertung drawer to is remembered (written once per drag, never while dragging).
+      CalendarHome.PreferredDrawerWidth = Properties.Settings.Default.CalendarDrawerWidth;
+      CalendarHome.DrawerWidthChanged += (s, width) =>
+      {
+        Properties.Settings.Default.CalendarDrawerWidth = width;
+        Properties.Settings.Default.Save();
+      };
+
       Init();
 
       // Capture whatever view Init() left us on (the default Dashboard, or the pre-selected
@@ -201,6 +231,9 @@ namespace ArbeitszeitBericht.Views
       ApplyDashboardTopLayout();
 
       App.EdgeTrackerSettingsChanged += (s, e) => Dispatcher.Invoke(ApplyEdgeTrackerSetting);
+
+      App.PeriodSelectionModeChanged += (s, e) => Dispatcher.Invoke(ApplyPeriodSelectionMode);
+      ApplyPeriodSelectionMode();
     }
 
     #region Native window hook (work-area clamping, min size, resize suspend)
@@ -622,6 +655,10 @@ namespace ArbeitszeitBericht.Views
       else if (RadioPresetMonat?.IsChecked == true) target = RadioPresetMonat;
       else if (RadioPresetJahr?.IsChecked == true) target = RadioPresetJahr;
       else if (RadioPresetAlle?.IsChecked == true) target = RadioPresetAlle;
+
+      // No button checked (a range that is none of the presets, e.g. one chosen in the calendar before switching
+      // back to the buttons): the pill has nothing to mark.
+      PresetSlidingIndicator.Opacity = target == null ? 0 : 1;
 
       if (target == null)
       {
@@ -2394,6 +2431,16 @@ namespace ArbeitszeitBericht.Views
       DateTime fromDate = DatePickerFrom.SelectedDate.Value.Date;
       DateTime toDate = DatePickerTo.SelectedDate.Value.Date;
 
+      if (_calendarMode)
+      {
+        // No preset buttons to read the kind from: it is inferred from the dates alone.
+        string title = Helpers.PeriodSelection.Title(fromDate, toDate);
+        TextPeriodTitle.FontSize = title.Contains('\n') ? 10.5 : 13;
+        TextPeriodTitle.Text = title;
+        PeriodCal.SetSelection(fromDate, toDate, ensureMonthVisible: !_calendarCommitting);
+        return;
+      }
+
       if (RadioPresetTag?.IsChecked == true || fromDate == toDate)
       {
         TextPeriodTitle.FontSize = 13;
@@ -2442,8 +2489,37 @@ namespace ArbeitszeitBericht.Views
       TriggerAutoRefresh();
     }
 
+    // Sets the period from code in calendar mode (Heute, the stepper keys): the same steps as every other
+    // period change - dates under the guard, title (which also moves the calendar), one refresh.
+    private void ApplyCalendarPeriod(DateTime from, DateTime to)
+    {
+      CalendarHome.ShowLoading(from, to);
+      CancelDashboardRefresh();
+      ShowOverviewLoadingOverlayImmediately();
+      _isUpdatingDates = true;
+      try
+      {
+        DatePickerFrom.SelectedDate = from;
+        DatePickerTo.SelectedDate = to;
+      }
+      finally
+      {
+        _isUpdatingDates = false;
+      }
+      UpdatePeriodTitleText();
+      TriggerAutoRefresh();
+    }
+
     private void ButtonTodayPeriod_Click(object sender, RoutedEventArgs e)
     {
+      if (_calendarMode)
+      {
+        if (!DatePickerFrom.SelectedDate.HasValue || !DatePickerTo.SelectedDate.HasValue) return;
+        var (from, to) = Helpers.PeriodSelection.ContainingToday(DatePickerFrom.SelectedDate.Value, DatePickerTo.SelectedDate.Value, DateTime.Today);
+        ApplyCalendarPeriod(from, to);
+        return;
+      }
+
       ShowOverviewLoadingOverlayImmediately();
       _isUpdatingDates = true;
       try
@@ -2481,8 +2557,25 @@ namespace ArbeitszeitBericht.Views
       TriggerAutoRefresh();
     }
 
+    // Strg+Bild hoch/runter in calendar mode (there are no arrow buttons): the previous/next period of the
+    // kind the current range is (a day skips days without target hours, a week/month/year steps by one unit,
+    // any other range by its own length).
+    private void StepCalendarPeriod(int direction)
+    {
+      if (!DatePickerFrom.SelectedDate.HasValue || !DatePickerTo.SelectedDate.HasValue) return;
+      var targetConfig = DatabaseService.GetTargetHoursConfig(TextBoxDataPath.Text);
+      var (from, to) = Helpers.PeriodSelection.Step(DatePickerFrom.SelectedDate.Value, DatePickerTo.SelectedDate.Value, direction, targetConfig);
+      ApplyCalendarPeriod(from, to);
+    }
+
     private void ButtonPreviousPeriod_Click(object sender, RoutedEventArgs e)
     {
+      if (_calendarMode)
+      {
+        StepCalendarPeriod(-1);
+        return;
+      }
+
       if (ComboBoxPresets.SelectedItem is DatePreset selectedPreset && DatePickerFrom.SelectedDate.HasValue)
       {
         ShowOverviewLoadingOverlayImmediately();
@@ -2505,6 +2598,12 @@ namespace ArbeitszeitBericht.Views
 
     private void ButtonNextPeriod_Click(object sender, RoutedEventArgs e)
     {
+      if (_calendarMode)
+      {
+        StepCalendarPeriod(1);
+        return;
+      }
+
       if (ComboBoxPresets.SelectedItem is DatePreset selectedPreset && DatePickerFrom.SelectedDate.HasValue)
       {
         ShowOverviewLoadingOverlayImmediately();
@@ -2524,6 +2623,164 @@ namespace ArbeitszeitBericht.Views
         TriggerAutoRefresh();
       }
     }
+
+    #region Period calendar ("Kalender" mode)
+
+    // Switches what the Hauptübersicht shows (live, from the settings): the classic dashboard or the calendar view.
+    // Both are fed from the same period (DatePickerFrom/To), so the one that comes to the front is refilled.
+    private void ApplyPeriodSelectionMode()
+    {
+      bool calendar = App.PeriodSelectionMode == Helpers.PeriodSelectionMode.Calendar;
+      bool changed = calendar != _calendarMode;
+      _calendarMode = calendar;
+
+      DashboardMainGrid.Visibility = calendar ? Visibility.Collapsed : Visibility.Visible;
+      CalendarHome.Visibility = calendar ? Visibility.Visible : Visibility.Collapsed;
+      if (!changed) return;
+
+      if (calendar)
+      {
+        UpdatePeriodTitleText(); // puts the calendar on the period
+        _ = LoadPeriodCalendarDataAsync(TextBoxDataPath.Text);
+      }
+      else
+      {
+        CalendarHome.CloseDrawer();
+        SyncPresetButtonsFromDates();
+        // The pill is positioned from the buttons' layout, which they only have once they are visible again.
+        Dispatcher.BeginInvoke(new Action(() => UpdatePresetSlidingIndicator(animate: false)), DispatcherPriority.Loaded);
+      }
+
+      TriggerAutoRefresh();
+    }
+
+    // Back to the buttons: show the preset that matches the range chosen meanwhile (a day, week, month or year);
+    // any other range leaves no button checked (and the stepper keeps its last preset), like typed-in dates did.
+    private void SyncPresetButtonsFromDates()
+    {
+      if (!DatePickerFrom.SelectedDate.HasValue || !DatePickerTo.SelectedDate.HasValue) return;
+
+      var kind = Helpers.PeriodSelection.Infer(DatePickerFrom.SelectedDate.Value, DatePickerTo.SelectedDate.Value);
+      RadioButton? radio = kind switch
+      {
+        Helpers.PeriodKind.Day => RadioPresetTag,
+        Helpers.PeriodKind.Week => RadioPresetWoche,
+        Helpers.PeriodKind.Month => RadioPresetMonat,
+        Helpers.PeriodKind.Year => RadioPresetJahr,
+        _ => null
+      };
+
+      if (radio != null)
+      {
+        radio.IsChecked = true;
+        var preset = DatePreset.Presets.FirstOrDefault(p => p.Name == (string)radio.Tag);
+        if (preset != null)
+        {
+          // The selection handler would reset the dates to the preset's own period; the dates stay.
+          _isUpdatingDates = true;
+          try
+          {
+            ComboBoxPresets.SelectedItem = preset;
+          }
+          finally
+          {
+            _isUpdatingDates = false;
+          }
+        }
+      }
+      else
+      {
+        RadioPresetTag.IsChecked = false;
+        RadioPresetWoche.IsChecked = false;
+        RadioPresetMonat.IsChecked = false;
+        RadioPresetJahr.IsChecked = false;
+        RadioPresetAlle.IsChecked = false;
+      }
+
+      UpdatePeriodTitleText();
+    }
+
+    private void PeriodCal_TodayRequested(object? sender, EventArgs e) => ButtonTodayPeriod_Click(this, new RoutedEventArgs());
+
+    // The heatmap of the month the calendar shows: the same cached read the Abwesenheiten calendar uses, on a
+    // background thread; the newest request wins.
+    private async Task LoadPeriodCalendarDataAsync(string path)
+    {
+      if (!_calendarMode || string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+
+      DateTime month = PeriodCal.DisplayMonth;
+      int version = ++_periodCalendarLoadVersion;
+      try
+      {
+        var (details, holidays) = await Task.Run(() =>
+        {
+          var days = DatabaseService.LoadMonthDayDetails(path, month);
+          var names = DatabaseService.GetTargetHoursConfig(path).GetHolidayNames(month.AddDays(-10), month.AddMonths(1).AddDays(10));
+          return (days, names);
+        });
+
+        // Superseded, or the month changed while reading (that change started its own load).
+        if (version != _periodCalendarLoadVersion || !_calendarMode || PeriodCal.DisplayMonth != month) return;
+        PeriodCal.SetData(details, holidays);
+      }
+      catch (Exception ex)
+      {
+        Log.Warning($"Kalenderdaten für den Zeitraum-Kalender nicht lesbar: {ex.Message}");
+      }
+    }
+
+    private void PeriodCal_DisplayMonthChanged(object? sender, EventArgs e)
+    {
+      _ = LoadPeriodCalendarDataAsync(TextBoxDataPath.Text);
+    }
+
+    // A final selection from the calendar (mouse released, KW, month or quick button): the dashboard shows it.
+    private void PeriodCal_PeriodSelected(object? sender, PeriodRangeEventArgs e)
+    {
+      CommitCalendarPeriod(e.From, e.To);
+    }
+
+    private void CommitCalendarPeriod(DateTime from, DateTime to)
+    {
+      CalendarHome.OpenDrawerForPick();
+      if (DatePickerFrom.SelectedDate?.Date == from && DatePickerTo.SelectedDate?.Date == to) return;
+
+      _calendarCommitting = true;
+      try
+      {
+        ApplyCalendarPeriod(from, to);
+      }
+      finally
+      {
+        _calendarCommitting = false;
+      }
+    }
+
+    // "Alle": from the earliest entry of the database up to today, like the "Alle" preset.
+    private async void PeriodCal_AllRequested(object? sender, EventArgs e)
+    {
+      string path = TextBoxDataPath.Text;
+      DateTime today = DateTime.Today;
+      DateTime earliest = today;
+      try
+      {
+        earliest = await Task.Run(() => DatabaseService.GetEarliestEntryDate(path)) ?? today;
+      }
+      catch (Exception ex)
+      {
+        Log.Warning($"Frühester Eintrag nicht lesbar: {ex.Message}");
+      }
+
+      if (earliest > today) earliest = today;
+      CommitCalendarPeriod(earliest, today);
+    }
+
+    private void PeriodCal_DayOpenRequested(object? sender, DateTime date)
+    {
+      OpenOrSelectEditorTab(date);
+    }
+
+    #endregion
 
     private void ButtonRefresh_Click(object sender, RoutedEventArgs e)
     {
@@ -2589,6 +2846,9 @@ namespace ArbeitszeitBericht.Views
       string path = TextBoxDataPath.Text;
       bool hasValidDb = !string.IsNullOrWhiteSpace(path) && File.Exists(path);
 
+      // The calendar view has nothing to show without a database.
+      CalendarHome.HasDatabase = hasValidDb;
+
       if (BannerNoDatabase != null)
       {
         BannerNoDatabase.Visibility = hasValidDb ? Visibility.Collapsed : Visibility.Visible;
@@ -2648,6 +2908,9 @@ namespace ArbeitszeitBericht.Views
       DateTime fromDate = DatePickerFrom.SelectedDate.Value.Date;
       DateTime toDate = DatePickerTo.SelectedDate.Value.Date;
 
+      // Every dashboard load passes here, so the calendar's heatmap follows saves too (a cached read).
+      if (_calendarMode) _ = LoadPeriodCalendarDataAsync(path);
+
       if (fromDate > toDate)
       {
         CustomMessageBox.Show("Das Startdatum muss vor dem Enddatum liegen.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -2680,7 +2943,8 @@ namespace ArbeitszeitBericht.Views
         // The token also reaches the row loop of the read, so a refresh superseded by a newer one
         // (quick clicks on the period arrows in Jahr/Alle) stops instead of finishing for nothing.
         var token = cts.Token;
-        var (summary, targetConfig, trendStartBalance) = await Task.Run(() =>
+        bool forCalendar = _calendarMode;
+        var (summary, targetConfig, trendStartBalance, dayEntries) = await Task.Run(() =>
         {
           DatabaseService.InitializeDatabase(path);
           FileService.MigrateToSqlite(path);
@@ -2690,13 +2954,23 @@ namespace ArbeitszeitBericht.Views
           // Experimental overtime trend card: the balance before the period (only needed, and only read,
           // for a period of two days or more). Cancellable like the rest of the refresh.
           TimeSpan? startBalance = fromDate < toDate ? DatabaseService.GetOvertimeBalanceBefore(path, fromDate, token) : null;
-          return (periodSummary, config, startBalance);
+
+          // The calendar view lists the entries of a single day too.
+          IReadOnlyList<TimeEntryItem>? entries = forCalendar && fromDate == toDate ? DatabaseService.GetEntriesForDate(path, fromDate) : null;
+          return (periodSummary, config, startBalance, entries);
         }, cts.Token);
 
         if (!ShouldContinueDashboardFill(cts)) return;
 
         stopwatch.Stop();
         Log.Information($"Übersicht erzeugt ({stopwatch.ElapsedMilliseconds} ms). {summary.DailySummaries.Count} Arbeitstage verarbeitet. Gesamtdauer: {MainViewModel.FormatTimeSpan(summary.TotalActualDuration)} h.");
+
+        // Hauptübersicht in "Kalender" mode: the calendar view shows the result (its drawer), not the classic dashboard.
+        if (_calendarMode)
+        {
+          CalendarHome.ShowSummary(summary, targetConfig, fromDate, toDate, trendStartBalance, dayEntries, path);
+          return;
+        }
 
         bool hasEntries = summary.DailySummaries.Count > 0;
         if (BannerNoEntries != null)

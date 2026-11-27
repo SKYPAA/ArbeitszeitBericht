@@ -1,0 +1,241 @@
+<UserControl x:Class="ArbeitszeitBericht.Views.CalendarHomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
+             xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
+             Foreground="{DynamicResource TextBrush}"
+             SnapsToDevicePixels="True">
+
+    <!-- The Hauptübersicht in "Kalender" mode (Einstellungen > Darstellung > "Darstellung der Hauptübersicht"): a view of its
+         own, not a variation of the classic dashboard. The calendar is the workflow - it fills the tab, you pick a day, a week,
+         a month, a year or any range in it - and what you picked is evaluated in a drawer that slides in from the right:
+         "Auswertung" (project distribution), "Listen" (days and projects) and "Einträge" (the entries of a single day, with a
+         button to open it in the editor). In a wide window the drawer sits beside the calendar, in a narrow one it covers it
+         (the calendar is one tap away: close the drawer). Nothing here is resizable by hand. -->
+    <UserControl.Resources>
+        <!-- The drawer's tab headers (Auswertung / Listen / Einträge) stretch over the full width of the drawer, the three tabs
+             sharing it equally - the default TabControl style docks its header pill to the left and sizes it to its content. Same
+             template as the default one except for the header's alignment. -->
+        <Style x:Key="DrawerTabControlStyle" TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="1"/>
+                    </ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid KeyboardNavigation.TabNavigation="Local">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0"
+                                    Background="{DynamicResource ControlBackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                    Padding="4"
+                                    Margin="0,0,0,10"
+                                    HorizontalAlignment="Stretch">
+                                <ItemsPresenter KeyboardNavigation.TabIndex="1"/>
+                            </Border>
+                            <Border Grid.Row="1"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    KeyboardNavigation.DirectionalNavigation="Contained"
+                                    KeyboardNavigation.TabIndex="2"
+                                    KeyboardNavigation.TabNavigation="Local">
+                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header bar -->
+        <Border Grid.Row="0" Padding="20,10" Style="{StaticResource ViewHeaderBar}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="ButtonRefresh" Style="{StaticResource SecondaryButtonStyle}" Width="34" Height="34" Padding="0"
+                            Click="ButtonRefresh_Click" Cursor="Hand" ToolTip="Daten neu laden (F5)">
+                        <local:Icon Kind="Refresh" Width="14" Height="14"/>
+                    </Button>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Kalender" FontSize="20" FontWeight="Bold" Margin="0,0,0,2" Foreground="{DynamicResource TextBrush}"/>
+                    <TextBlock Text="Tag, Woche, Monat, Jahr oder einen Bereich wählen – die Auswertung öffnet sich über die Lasche am rechten Rand."
+                               FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Body: the calendar and, when open, the drawer -->
+        <Grid x:Name="BodyGrid" Grid.Row="1" SizeChanged="BodyGrid_SizeChanged">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition x:Name="ColDrawer" Width="30"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Scrolls only when the window is too short for the whole calendar (its day rows have a minimum height) -->
+            <ScrollViewer x:Name="CalendarScroll" Grid.Column="0" Margin="15,15,8,15" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <local:PeriodCalendarPanel x:Name="CalendarPanel"/>
+            </ScrollViewer>
+
+            <!-- The drawer host: the lash (its left edge, always visible, 30 px) and the drawer card (to the right of the lash, only
+                 while open) slide as ONE piece, so the lash always sticks out to the left of the panel. Closed, the host's column is
+                 just the lash wide and the lash sits flush on the right edge of the view. In a narrow window the host spans the whole
+                 body while open. -->
+            <Grid x:Name="DrawerHost" Grid.Column="1" Panel.ZIndex="5">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="DrawerSlide" X="0"/>
+            </Grid.RenderTransform>
+
+            <!-- The drawer. Opaque (GlassSurfaceStrongBrush): in a narrow window it covers the calendar, and the calendar must not
+                 show through. -->
+            <Border x:Name="DrawerCard" Visibility="Collapsed" Margin="30,15,8,15"
+                    Background="{DynamicResource GlassSurfaceStrongBrush}" BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="1"
+                    CornerRadius="{DynamicResource CardCornerRadius}">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <Button x:Name="ButtonDrawerClose" DockPanel.Dock="Right" Style="{StaticResource SecondaryButtonStyle}" Width="32" Height="32" Padding="0"
+                                Click="ButtonDrawerClose_Click" Cursor="Hand" ToolTip="Auswertung schließen (Esc)" VerticalAlignment="Top">
+                            <local:Icon Kind="Close" Width="12" Height="12"/>
+                        </Button>
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock x:Name="TextDrawerTitle" Text="Zeitraum" FontSize="17" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource TextBrush}"/>
+                            <TextBlock x:Name="TextDrawerSubtitle" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <TabControl x:Name="DrawerTabs" Grid.Row="1" Style="{StaticResource DrawerTabControlStyle}">
+                        <TabItem x:Name="TabAnalysis" Header="Auswertung" Padding="12,6" FontWeight="SemiBold">
+                            <local:AnalyticsControl x:Name="Analytics" Margin="0,8,0,0"/>
+                        </TabItem>
+                        <TabItem x:Name="TabLists" Header="Listen" Padding="12,6" FontWeight="SemiBold">
+                            <local:OverviewsControl x:Name="Overviews" Margin="0,8,0,0"/>
+                        </TabItem>
+                        <TabItem x:Name="TabEntries" Header="Einträge" Padding="12,6" FontWeight="SemiBold">
+                            <Grid Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0">
+                                    <ScrollViewer x:Name="EntriesScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                        <ItemsControl x:Name="EntriesList">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Padding="10,8" Margin="0,0,0,6" CornerRadius="8" BorderThickness="1" Opacity="{Binding Opacity}"
+                                                            Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="110"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Grid.Column="0" Text="{Binding Range}" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding Project}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}"/>
+                                                            <TextBlock Grid.Column="2" Text="{Binding Duration}" FontWeight="SemiBold" Margin="10,0,0,0" Foreground="{DynamicResource TextBrush}"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <TextBlock x:Name="TextEntriesHint" Visibility="Collapsed" TextWrapping="Wrap" TextAlignment="Center" FontSize="13"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </Grid>
+
+                                <Button x:Name="ButtonOpenEditor" Grid.Row="1" Style="{StaticResource PrimaryButton}" Margin="0,10,0,0" Padding="14,8"
+                                        Click="ButtonOpenEditor_Click" Cursor="Hand" HorizontalAlignment="Stretch">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <local:Icon Kind="Edit" Width="13" Height="13" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Im Editor öffnen" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+            </Border>
+
+            <!-- The lash ("Lasche"): opens and closes the drawer; dragging it sets the drawer's width. NOTE the Preview events: a
+                 Button captures the mouse on press and its own class handler marks MouseMove as handled while it is pressed, so a
+                 plain MouseMove handler never runs - the drag only works through PreviewMouseMove. Vertically centered; its chevron points left while closed (pull out)
+                 and right while open (push back). The template is local on purpose: a plain Button style would draw a full rounded
+                 button, the lash is square on the side that touches the drawer / the window edge. -->
+            <Button x:Name="ButtonDrawerToggle" Width="30" VerticalAlignment="Center" HorizontalAlignment="Left"
+                    Click="ButtonDrawerToggle_Click" Cursor="SizeWE" Focusable="False"
+                    PreviewMouseLeftButtonDown="Lash_PreviewMouseLeftButtonDown" PreviewMouseMove="Lash_MouseMove"
+                    PreviewMouseLeftButtonUp="Lash_PreviewMouseLeftButtonUp" LostMouseCapture="Lash_LostMouseCapture" FontSize="12" FontWeight="SemiBold"
+                    Foreground="{DynamicResource TextBrush}" ToolTip="Auswertung einblenden">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="LashBorder" Background="{DynamicResource GlassSurfaceStrongBrush}" BorderBrush="{DynamicResource GlassRimBrush}"
+                                BorderThickness="1,1,0,1" CornerRadius="10,0,0,10" Padding="0,14" MinWidth="30">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="LashBorder" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                                <Setter TargetName="LashBorder" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="LashBorder" Property="Opacity" Value="0.85"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <StackPanel>
+                    <local:Icon x:Name="IconDrawerToggle" Kind="ChevronLeft" Width="14" Height="14" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock Text="Auswertung" HorizontalAlignment="Center">
+                        <TextBlock.LayoutTransform>
+                            <RotateTransform Angle="90"/>
+                        </TextBlock.LayoutTransform>
+                    </TextBlock>
+                </StackPanel>
+            </Button>
+            </Grid>
+
+            <!-- No database selected -->
+            <Border x:Name="NoDatabasePanel" Grid.ColumnSpan="2" Panel.ZIndex="10" Visibility="Collapsed" Margin="15" Padding="35,30"
+                    Background="{DynamicResource GlassSurfaceStrongBrush}" BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="1"
+                    CornerRadius="{DynamicResource CardCornerRadius}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520">
+                    <local:Icon Kind="Database" Width="32" Height="32" Margin="0,0,0,14" HorizontalAlignment="Center" Fill="{DynamicResource PrimaryBrush}"/>
+                    <TextBlock Text="Keine Datenbank ausgewählt" FontSize="18" FontWeight="Bold" TextAlignment="Center" Margin="0,0,0,8" Foreground="{DynamicResource TextBrush}"/>
+                    <TextBlock Text="Bitte wählen Sie in den Einstellungen eine SQLite-Datenbank (.db) aus, um Ihre Arbeitszeiten im Kalender zu sehen."
+                               FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,18" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    <Button Style="{StaticResource SecondaryButtonStyle}" Padding="16,10" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center"
+                            Click="ButtonSelectDatabase_Click" Cursor="Hand">
+                        <StackPanel Orientation="Horizontal">
+                            <local:Icon Kind="Settings" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Zu den Einstellungen" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

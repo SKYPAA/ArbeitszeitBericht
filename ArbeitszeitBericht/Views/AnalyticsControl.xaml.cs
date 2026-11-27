@@ -119,6 +119,23 @@ namespace ArbeitszeitBericht.Views
       }), System.Windows.Threading.DispatcherPriority.Background);
     }
 
+    private bool _showOvertimeTrend = true;
+
+    /// <summary>
+    /// The overtime trend card below the distribution (on by default). The calendar view's drawer
+    /// shows the distribution only and switches it off.
+    /// </summary>
+    public bool ShowOvertimeTrend
+    {
+      get => _showOvertimeTrend;
+      set
+      {
+        _showOvertimeTrend = value;
+        OvertimeChart.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        if (!value) OvertimeChart.Clear();
+      }
+    }
+
     // dayBalances / overtimeStartBalance feed the experimental overtime trend card (the balance before the
     // period and every day's delta in it); null = no trend (a period of one day).
     public void RenderData(IEnumerable<SummaryObject> projectSummaries, IEnumerable<SummaryObject> dailySummaries, TargetHoursConfig targetConfig, DateTime fromDate, DateTime toDate,
@@ -156,7 +173,7 @@ namespace ArbeitszeitBericht.Views
       RenderDistribution();
 
       // 3. Experimental overtime trend (account balance per day)
-      if (dayBalances != null && overtimeStartBalance.HasValue && fromDate.Date < toDate.Date)
+      if (_showOvertimeTrend && dayBalances != null && overtimeStartBalance.HasValue && fromDate.Date < toDate.Date)
       {
         OvertimeChart.SetData(dayBalances, overtimeStartBalance.Value, fromDate, toDate);
       }

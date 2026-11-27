@@ -300,6 +300,7 @@ namespace ArbeitszeitBericht.Views
 
                 // Sync Calendar Weeks CheckBox
                 CheckBoxShowCalendarWeeks.IsChecked = Properties.Settings.Default.ShowCalendarWeeks;
+                SelectComboItemByTag(ComboBoxPeriodSelection, App.PeriodSelectionMode.ToString());
 
                 // Sync Performance settings (independent - read from App's live state, which
                 // is what actually drives the app, rather than Settings.Default directly, so
@@ -569,6 +570,15 @@ namespace ArbeitszeitBericht.Views
         {
             if (_isUpdatingSettingsUI) return;
             App.SetEdgeTrackerEnabled(CheckBoxEdgeTracker.IsChecked == true);
+        }
+
+        private void ComboBoxPeriodSelection_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI || !IsLoaded) return;
+            if (ComboBoxPeriodSelection.SelectedItem is ComboBoxItem { Tag: string tag })
+            {
+                App.SetPeriodSelectionMode(Helpers.PeriodSelection.ParseMode(tag));
+            }
         }
 
         private void CheckBoxShowCalendarWeeks_Click(object sender, RoutedEventArgs e)

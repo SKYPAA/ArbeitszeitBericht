@@ -46,6 +46,8 @@
     <!-- Dashboard: Klassisch keeps the toolbar as the docked bar and the stat cards and the tab strip separate below it
          (no shared island, see MainWindow.ApplyDashboardTopLayout): their margins in the content area -->
     <Thickness x:Key="DashboardStatsMargin">15,15,15,0</Thickness>
+    <!-- Hauptübersicht in calendar mode (Views/CalendarHomeView): the margin around the whole view -->
+    <Thickness x:Key="CalendarHomeMargin">0</Thickness>
     <Thickness x:Key="DashboardStripMargin">15,0,15,10</Thickness>
 
     <!-- Title bar: its own strip with a hairline underneath -->

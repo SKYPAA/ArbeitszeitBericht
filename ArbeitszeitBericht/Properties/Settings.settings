@@ -53,6 +53,9 @@
     <Setting Name="ShowCalendarWeeks" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
     </Setting>
+    <Setting Name="PeriodSelectionMode" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Buttons</Value>
+    </Setting>
     <Setting Name="UpgradeRequired" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
     </Setting>
@@ -97,6 +100,9 @@
     </Setting>
     <Setting Name="GlassTintOpacity" Type="System.Double" Scope="User">
       <Value Profile="(Default)">0.55</Value>
+    </Setting>
+    <Setting Name="CalendarDrawerWidth" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">0</Value>
     </Setting>
     <Setting Name="BackdropKind" Type="System.String" Scope="User">
       <Value Profile="(Default)">Acrylic</Value>

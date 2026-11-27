@@ -49,6 +49,8 @@
     <!-- Dashboard top block (toolbar + stat cards + tab strip) as ONE island: where each part sits inside it -->
     <Thickness x:Key="DashboardToolbarMargin">15,0,15,0</Thickness>
     <Thickness x:Key="DashboardStatsMargin">30,5,30,0</Thickness>
+    <!-- Hauptübersicht in calendar mode (Views/CalendarHomeView): the margin around the whole view -->
+    <Thickness x:Key="CalendarHomeMargin">0,2,0,0</Thickness>
     <Thickness x:Key="DashboardStripMargin">30,0,30,20</Thickness>
 
     <!-- Title bar: no strip of its own, the title and caption buttons sit directly on the canvas -->
