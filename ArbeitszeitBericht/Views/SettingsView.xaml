@@ -443,10 +443,13 @@
                                 <TextBlock Text="Material &amp; Layout" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
                                 <TextBlock Text="Solid zeigt deckende Flächen. Liquid Glass lässt den Windows-Desktop durch die Oberfläche scheinen (Windows 11). Das Layout bestimmt, ob Seitenleiste und Leisten am Fensterrand andocken (Klassisch) oder als abgerundete Flächen schweben (Schwebend). Beides lässt sich frei kombinieren." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
                                 <!-- Only shown with the Windows 98 theme (RetroVisibility is Collapsed in every other theme). -->
-                                <TextBlock Visibility="{DynamicResource RetroVisibility}" Text="Das Farbschema „Windows 98“ zeigt immer deckende Flächen im klassischen Layout ohne Schatten. Die Auswahl hier bleibt gespeichert und gilt wieder, sobald ein anderes Farbschema gewählt ist." FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
+                                <TextBlock Visibility="{DynamicResource RetroVisibility}" Text="Das Farbschema „Windows 98“ zeigt immer deckende Flächen im klassischen Layout ohne Schatten. Die Auswahl hier ist gesperrt, bleibt aber gespeichert und gilt wieder, sobald ein anderes Farbschema gewählt ist." FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
                                 <!-- Only shown with the Frutiger Aero theme (AeroVisibility is Collapsed in every other theme). -->
-                                <TextBlock Visibility="{DynamicResource AeroVisibility}" Text="Das Farbschema „Frutiger Aero“ bringt sein eigenes Glas mit: Fensterrahmen und Titelleiste zeigen den Desktop verschwommen, sofern die Windows-Transparenzeffekte eingeschaltet sind. Wie in Windows 7 docken Seitenleiste und Leisten immer am Fensterrand an (Klassisch). Material- und Layout-Auswahl bleiben gespeichert und gelten wieder, sobald ein anderes Farbschema gewählt ist." FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
+                                <TextBlock Visibility="{DynamicResource AeroVisibility}" Text="Das Farbschema „Frutiger Aero“ bringt sein eigenes Glas mit: Fensterrahmen und Titelleiste zeigen den Desktop verschwommen, sofern die Windows-Transparenzeffekte eingeschaltet sind. Wie in Windows 7 docken Seitenleiste und Leisten immer am Fensterrand an (Klassisch). Material- und Layout-Auswahl sind gesperrt, bleiben aber gespeichert und gelten wieder, sobald ein anderes Farbschema gewählt ist." FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,15" TextWrapping="Wrap"/>
 
+                                <!-- Not changeable while the Windows 98 or Frutiger Aero theme is active (MaterialLayoutChoiceEnabled
+                                     is False there; disabling the panel overrides the IsEnabled the code sets on its children). -->
+                                <StackPanel x:Name="PanelMaterialLayoutChoice" IsEnabled="{DynamicResource MaterialLayoutChoiceEnabled}">
                                 <ComboBox x:Name="ComboBoxMaterial" HorizontalAlignment="Left" MinWidth="340" MaxWidth="420" Padding="12,10" FontSize="13" Margin="0,0,0,10" SelectionChanged="ComboBoxMaterial_SelectionChanged">
                                     <ComboBoxItem Tag="Solid" Content="Solid – deckende Flächen" Padding="6,4"/>
                                     <ComboBoxItem Tag="Glass" Content="Liquid Glass – Desktop scheint durch" Padding="6,4"/>
@@ -474,6 +477,7 @@
                                          code (UpdateMaterialControls): the range starts at the active theme's readability minimum. -->
                                     <Slider x:Name="SliderGlassOpacity" Minimum="0.30" Maximum="0.95" SmallChange="0.01" LargeChange="0.05" IsSnapToTickEnabled="False" TickFrequency="0.01" Style="{StaticResource ModernHorizontalSliderStyle}" ValueChanged="SliderGlassOpacity_ValueChanged"/>
                                     <TextBlock x:Name="TextGlassOpacityHint" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
                                 </StackPanel>
 
                                 <TextBlock x:Name="TextMaterialHint" Visibility="Collapsed" FontSize="12" Foreground="{DynamicResource WarningBrush}" Margin="0,12,0,0" TextWrapping="Wrap"/>

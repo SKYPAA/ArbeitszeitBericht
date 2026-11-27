@@ -386,6 +386,8 @@
     <FontFamily x:Key="AppFontFamily">Segoe UI</FontFamily>
 
     <Visibility x:Key="AeroVisibility">Visible</Visibility>
+    <!-- The theme brings its own glass and layout: Settings > Material & Layout is read-only meanwhile. -->
+    <sys:Boolean x:Key="MaterialLayoutChoiceEnabled">False</sys:Boolean>
     <SolidColorBrush x:Key="ShellBackgroundBrush" Color="Transparent"/>
     <SolidColorBrush x:Key="TitleBarForegroundBrush" Color="#0F2740"/>
     <SolidColorBrush x:Key="TitleBarInactiveForegroundBrush" Color="#0F2740"/>

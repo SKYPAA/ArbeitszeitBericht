@@ -124,6 +124,7 @@ public class FrutigerAeroThemeTests
         Assert.False(App.IsRetroTheme);
         Assert.False(App.IsGlassActive);
         Assert.Equal(AppLayoutMode.Classic, App.EffectiveLayoutMode);   // Windows 7 apps only docked
+        Assert.False((bool)app.FindResource("MaterialLayoutChoiceEnabled"));   // Settings > Material & Layout is locked
         Assert.Equal(App.ShadowLevel > 0, PerformanceState.Instance.ShowShadows);
         Assert.True(AeroChrome.IsActive);
         Assert.False(RetroChrome.IsActive);

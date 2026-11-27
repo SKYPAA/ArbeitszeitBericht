@@ -81,6 +81,7 @@ public class Win98ThemeTests
         Assert.True(App.IsRetroTheme);
         Assert.False(App.IsGlassActive);
         Assert.Equal(AppLayoutMode.Classic, App.EffectiveLayoutMode);
+        Assert.False((bool)Application.Current.FindResource("MaterialLayoutChoiceEnabled"));   // Settings > Material & Layout is locked
         Assert.False(PerformanceState.Instance.ShowShadows);
         Assert.False(PerformanceState.Instance.ShowShadowsFull);
         Assert.True(RetroChrome.IsActive);

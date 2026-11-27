@@ -140,6 +140,8 @@
     <!-- Win98-only elements of the views' own templates are Visible, the modern ones they replace Collapsed. -->
     <Visibility x:Key="RetroVisibility">Visible</Visibility>
     <Visibility x:Key="ModernVisibility">Collapsed</Visibility>
+    <!-- The theme brings its own material and layout: Settings > Material & Layout is read-only meanwhile. -->
+    <sys:Boolean x:Key="MaterialLayoutChoiceEnabled">False</sys:Boolean>
 
     <!-- Equalizer sliders (Soll-Zeiten): a sunken groove. -->
     <LinearGradientBrush x:Key="SliderGrooveBorderBrush" StartPoint="0,0" EndPoint="1,1">

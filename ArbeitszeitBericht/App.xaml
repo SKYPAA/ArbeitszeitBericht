@@ -31,6 +31,9 @@
                  TitleBarTextEffect (the white glow behind it), nothing in every other theme. -->
             <Visibility x:Key="AeroVisibility">Collapsed</Visibility>
             <x:Null x:Key="TitleBarTextEffect"/>
+            <!-- Whether Einstellungen > Darstellung > Material & Layout can be changed: False in the Windows 98 and
+                 Frutiger Aero themes (Win98Styles / AeroStyles redefine it), which bring their own material and layout. -->
+            <sys:Boolean x:Key="MaterialLayoutChoiceEnabled">True</sys:Boolean>
             <converters:RoundedClipConverter x:Key="RoundedClipConverter"/>
 
             <!-- Loading spinner rotation (the Canvas carries its own RotateTransform). It runs only while the
