@@ -129,7 +129,7 @@
       <Value Profile="(Default)">False</Value>
     </Setting>
     <Setting Name="EdgeTrackerStyle" Type="System.String" Scope="User">
-      <Value Profile="(Default)">Line</Value>
+      <Value Profile="(Default)">Label</Value>
     </Setting>
     <Setting Name="EdgeTrackerEdge" Type="System.String" Scope="User">
       <Value Profile="(Default)">Right</Value>

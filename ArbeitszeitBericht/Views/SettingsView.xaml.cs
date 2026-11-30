@@ -1381,6 +1381,19 @@ namespace ArbeitszeitBericht.Views
                 PreviewDay9h.Background = new SolidColorBrush(config.EvaluateColor(targetHours + 1.0, targetHours));
                 PreviewDay10h.Background = new SolidColorBrush(config.EvaluateColor(targetHours + 2.0, targetHours));
 
+                // The tiles take the user's own colors, so the text cannot come from the theme: black or white,
+                // whichever reads better on that tile (the small label gets the same color).
+                void ReadableOnTile(Border tile, params TextBlock[] texts)
+                {
+                    var foreground = ContrastText.On(((SolidColorBrush)tile.Background).Color);
+                    foreach (var text in texts) text.Foreground = foreground;
+                }
+                ReadableOnTile(PreviewDay2h, TextPreviewHours1, TextPreviewLabel1);
+                ReadableOnTile(PreviewDay5h, TextPreviewHours2, TextPreviewLabel2);
+                ReadableOnTile(PreviewDay8h, TextPreviewHours3, TextPreviewLabel3);
+                ReadableOnTile(PreviewDay9h, TextPreviewHours4, TextPreviewDelta4);
+                ReadableOnTile(PreviewDay10h, TextPreviewHours5, TextPreviewDelta5);
+
                 // 3. Render Stop Configuration Cards
                 PanelHeatMapStops.Children.Clear();
                 var sortedStops = config.Stops.OrderBy(s => s.Hours).ToList();

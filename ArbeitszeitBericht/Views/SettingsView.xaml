@@ -611,7 +611,7 @@
                                                     <Border x:Name="PreviewDay2h" Grid.Column="0" MinWidth="42" MaxWidth="55" Height="40" CornerRadius="4" Margin="0,0,6,0" Padding="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
                                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                                             <TextBlock x:Name="TextPreviewHours1" Text="2,0h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
-                                                            <TextBlock Text="Teilzeit" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                            <TextBlock x:Name="TextPreviewLabel1" Text="Teilzeit" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                                         </StackPanel>
                                                     </Border>
 
@@ -619,7 +619,7 @@
                                                     <Border x:Name="PreviewDay5h" Grid.Column="1" MinWidth="42" MaxWidth="55" Height="40" CornerRadius="4" Margin="0,0,6,0" Padding="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
                                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                                             <TextBlock x:Name="TextPreviewHours2" Text="5,5h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
-                                                            <TextBlock Text="Halbtag" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                            <TextBlock x:Name="TextPreviewLabel2" Text="Halbtag" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                                         </StackPanel>
                                                     </Border>
 
@@ -627,7 +627,7 @@
                                                     <Border x:Name="PreviewDay8h" Grid.Column="2" MinWidth="42" MaxWidth="55" Height="40" CornerRadius="4" Margin="0,0,6,0" Padding="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
                                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                                             <TextBlock x:Name="TextPreviewHours3" Text="8,0h" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
-                                                            <TextBlock Text="Sollzeit" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                            <TextBlock x:Name="TextPreviewLabel3" Text="Sollzeit" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                                         </StackPanel>
                                                     </Border>
 
@@ -922,31 +922,37 @@
                                 </StackPanel>
 
                                 <WrapPanel Orientation="Horizontal" Margin="0,5,0,0">
-                                    <Border MinWidth="180" MaxWidth="260" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                    <Border Width="300" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                         <StackPanel>
                                             <TextBlock Text="Version" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                            <TextBlock x:Name="TextAppVersion" Text="v1.0.0.0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
-                                            <!-- Update check: "Nach Updates suchen" until a newer release is known, then the primary "Auf vX aktualisieren" button (SettingsView.RefreshUpdateUI) -->
-                                            <TextBlock x:Name="TextUpdateStatus" Visibility="Collapsed" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,8,0,0"/>
-                                            <Button x:Name="ButtonCheckUpdate" Style="{DynamicResource SecondaryButtonStyle}" Content="Nach Updates suchen" Margin="0,8,0,0" Padding="10,6" FontSize="12" HorizontalAlignment="Stretch" Cursor="Hand" Click="ButtonCheckUpdate_Click"/>
+                                            <!-- Update check, on the level of the version: "Nach Updates suchen" until a newer release is known, then the primary "Auf vX aktualisieren" button (SettingsView.RefreshUpdateUI) -->
+                                            <Grid Margin="0,2,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="TextAppVersion" Grid.Column="0" Text="v1.0.0.0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                                <Button x:Name="ButtonCheckUpdate" Grid.Column="1" Style="{DynamicResource SecondaryButtonStyle}" Content="Nach Updates suchen" Margin="12,0,0,0" Padding="10,6" FontSize="12" VerticalAlignment="Center" Cursor="Hand" Click="ButtonCheckUpdate_Click"/>
+                                            </Grid>
+                                            <TextBlock x:Name="TextUpdateStatus" Visibility="Collapsed" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,6,0,0"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border MinWidth="180" MaxWidth="220" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                    <Border Width="300" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                         <StackPanel>
                                             <TextBlock Text="Build-Datum" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                             <TextBlock x:Name="TextBuildDate" Text="-" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border MinWidth="180" MaxWidth="220" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                    <Border Width="300" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                         <StackPanel>
                                             <TextBlock Text="Laufzeitumgebung" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                             <TextBlock x:Name="TextFramework" Text="-" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border MinWidth="180" MaxWidth="220" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                    <Border Width="300" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                         <StackPanel>
                                             <TextBlock Text="Betriebssystem" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                             <TextBlock x:Name="TextOSVersion" Text="-" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>

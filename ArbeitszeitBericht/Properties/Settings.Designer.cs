@@ -529,7 +529,7 @@ namespace ArbeitszeitBericht.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("Line")]
+        [global::System.Configuration.DefaultSettingValueAttribute("Label")]
         public string EdgeTrackerStyle {
             get {
                 return ((string)(this["EdgeTrackerStyle"]));

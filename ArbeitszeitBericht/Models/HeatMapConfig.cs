@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Media;
@@ -154,33 +154,21 @@ namespace ArbeitszeitBericht.Models
             Stops = Stops.OrderBy(s => s.Hours).ToList();
         }
 
+        /// <summary>
+        /// The colors a user gets until they pick their own (also "Auf Standard zurücksetzen"): the same in every theme.
+        /// </summary>
         public static HeatMapConfig CreateThemeDefault()
         {
-            Color low = Color.FromRgb(239, 68, 68);     // #EF4444
-            Color medium = Color.FromRgb(245, 158, 11); // #F59E0B
-            Color target = Color.FromRgb(16, 185, 129); // #10B981
-            Color high = Color.FromRgb(59, 130, 246);   // #3B82F6
-
-            if (Application.Current != null)
-            {
-                if (Application.Current.TryFindResource("HeatMapLowColor") is Color l) low = l;
-                if (Application.Current.TryFindResource("HeatMapMediumColor") is Color m) medium = m;
-                if (Application.Current.TryFindResource("HeatMapTargetColor") is Color tg) target = tg;
-                if (Application.Current.TryFindResource("HeatMapHighColor") is Color h) high = h;
-            }
-
-            var config = new HeatMapConfig
+            return new HeatMapConfig
             {
                 Stops = new List<HeatMapColorStop>
                 {
-                    new HeatMapColorStop { Hours = 0.0, ColorHex = $"#{low.R:X2}{low.G:X2}{low.B:X2}", TransitionMode = HeatMapTransitionMode.Gradient },
-                    new HeatMapColorStop { Hours = 4.0, ColorHex = $"#{medium.R:X2}{medium.G:X2}{medium.B:X2}", TransitionMode = HeatMapTransitionMode.Gradient },
-                    new HeatMapColorStop { Hours = 8.0, ColorHex = $"#{target.R:X2}{target.G:X2}{target.B:X2}", TransitionMode = HeatMapTransitionMode.Threshold },
-                    new HeatMapColorStop { Hours = 10.0, ColorHex = $"#{high.R:X2}{high.G:X2}{high.B:X2}", TransitionMode = HeatMapTransitionMode.Gradient }
+                    new HeatMapColorStop { Hours = 0.0, ColorHex = "#DC2626", TransitionMode = HeatMapTransitionMode.Gradient },
+                    new HeatMapColorStop { Hours = 5.5, ColorHex = "#EAB308", TransitionMode = HeatMapTransitionMode.Gradient },
+                    new HeatMapColorStop { Hours = 8.0, ColorHex = "#10B981", TransitionMode = HeatMapTransitionMode.Threshold },
+                    new HeatMapColorStop { Hours = 10.0, ColorHex = "#3B82F6", TransitionMode = HeatMapTransitionMode.Gradient }
                 }
             };
-
-            return config;
         }
 
         public static HeatMapConfig CreatePresetClassicAmpel()
