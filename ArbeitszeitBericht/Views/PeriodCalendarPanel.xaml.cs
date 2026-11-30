@@ -52,7 +52,8 @@ namespace ArbeitszeitBericht.Views
         private DateTime? _anchor = DateTime.Today;
         private bool _dragging;
 
-        // How much a day cell shows, by the room it has: 0 = the number, 1 = + hours / absence icon, 2 = + holiday name.
+        // How much a day cell shows, by the room it has (CalendarCellDetail): 0 = the number, 1 = + hours / absence icon,
+        // 2 = + holiday name, 3 = + main project, project color strip, absence name and the weekly sums in the KW column.
         private int _detail;
 
         private Dictionary<DateTime, DayDetails>? _details;
@@ -330,31 +331,32 @@ namespace ArbeitszeitBericht.Views
         };
 
         // The panel fills whatever room it gets, so the cells are anything from ~35 px (docked in a medium window)
-        // to 80 px (a wide one). What a cell shows follows its size: below ~50 px only the number (the heat color
-        // still tells the hours), from there the hours / absence icon, and with enough height the holiday name too.
-        // Changing the level rebuilds the 42 cells, and a vertical scroll bar of the host takes ~17 px of width when it
-        // appears (= 2-3 px per cell), so every threshold has a band around it: going up needs a few pixels more than
-        // staying does, otherwise the size and the structure could chase each other.
+        // to 100 px (a wide one). What a cell shows follows its size (CalendarCellDetail.Resolve holds the thresholds
+        // and the band around each of them: changing the level rebuilds the 42 cells, and a vertical scroll bar of the
+        // host takes ~17 px of width when it appears, so going up needs a few pixels more than staying does).
         private void GridDays_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateDetailLevel();
 
         private void UpdateDetailLevel()
         {
             if (GridDays.ActualWidth <= 0 || GridDays.ActualHeight <= 0) return;
 
-            double cellWidth = (GridDays.ActualWidth - 30) / 7;
+            double cellWidth = (GridDays.ActualWidth - CalendarCellDetail.KwColumnWidthFor(_detail)) / 7;
             double cellHeight = GridDays.ActualHeight / 6;
 
-            int level = _detail;
-            if (level == 0 && cellWidth >= 53) level = 1;
-            else if (level >= 1 && cellWidth < 47) level = 0;
-
-            if (level == 1 && cellWidth >= 61 && cellHeight >= 54) level = 2;
-            else if (level == 2 && (cellWidth < 55 || cellHeight < 46)) level = 1;
-
+            int level = CalendarCellDetail.Resolve(_detail, cellWidth, cellHeight);
             if (level == _detail) return;
 
             _detail = level;
+            ApplyKwColumnWidth();
             if (_mode == ViewMode.Days) BuildGrid();
+        }
+
+        // The KW column is wider while it shows the weekly sums (level 3); the weekday header must stay above the cells.
+        private void ApplyKwColumnWidth()
+        {
+            var width = new GridLength(CalendarCellDetail.KwColumnWidthFor(_detail));
+            GridDays.ColumnDefinitions[0].Width = width;
+            GridWeekdays.ColumnDefinitions[0].Width = width;
         }
 
         private void BuildGrid()
@@ -383,14 +385,48 @@ namespace ArbeitszeitBericht.Views
                     Opacity = 0.8
                 };
                 kwText.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryTextBrush");
+
+                string kwTooltip = $"KW {kw} auswählen";
+                UIElement kwContent = kwText;
+                var week = _detail >= 3 ? CalendarCellDetail.WeekSum(_details, monday) : null;
+                if (week != null)
+                {
+                    // The number, and under it what the week added up to (worked hours, difference to the target).
+                    var sums = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                    sums.Children.Add(kwText);
+
+                    var hours = new TextBlock
+                    {
+                        Text = $"{week.Value.Work.TotalHours:F1}h",
+                        FontSize = 10,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Margin = new Thickness(0, 3, 0, 0)
+                    };
+                    hours.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+                    sums.Children.Add(hours);
+
+                    bool zero = week.Value.Delta.Duration() < TimeSpan.FromMinutes(1);
+                    var delta = new TextBlock
+                    {
+                        Text = zero ? "±0:00" : LiveTracker.FormatDuration(week.Value.Delta, signed: true),
+                        FontSize = 10,
+                        HorizontalAlignment = HorizontalAlignment.Center
+                    };
+                    delta.SetResourceReference(TextBlock.ForegroundProperty, !zero && week.Value.Delta < TimeSpan.Zero ? "ErrorBrush" : "SecondaryTextBrush");
+                    sums.Children.Add(delta);
+
+                    kwContent = sums;
+                    kwTooltip += $"\n{TimeHelper.FormatTimeSpan(week.Value.Work)} h gearbeitet, {(zero ? "±0:00" : LiveTracker.FormatDuration(week.Value.Delta, signed: true))} zum Soll";
+                }
+
                 var kwCell = new Border
                 {
                     Margin = new Thickness(2, 2, 6, 2),
                     Background = Brushes.Transparent,
                     Cursor = Cursors.Hand,
                     Tag = monday,
-                    ToolTip = $"KW {kw} auswählen",
-                    Child = kwText
+                    ToolTip = kwTooltip,
+                    Child = kwContent
                 };
                 kwCell.MouseLeftButtonDown += KwCell_MouseLeftButtonDown;
                 Grid.SetRow(kwCell, r);
@@ -432,9 +468,11 @@ namespace ArbeitszeitBericht.Views
             string tooltip = date.ToString("ddd, dd.MM.yyyy", German);
             string? holiday = null;
             _holidays?.TryGetValue(date, out holiday);
+            DayDetails? dayDetails = null;
 
             if (_details != null && _details.TryGetValue(date, out var details))
             {
+                dayDetails = details;
                 if (details.IsAbsence)
                 {
                     string lower = details.PrimaryAbsence.Trim().ToLowerInvariant();
@@ -449,6 +487,17 @@ namespace ArbeitszeitBericht.Views
                     fillBrush = DayColorConverter.GetBrushForHours(details.Duration.TotalHours, details.TargetHours);
                     badgeText = $"{details.Duration.TotalHours:F1}h";
                     tooltip += $" – {TimeHelper.FormatTimeSpan(details.Duration)} h";
+                }
+
+                // What the day was spent on, and how it stands against the target (whatever the cell has room for).
+                foreach (var project in details.Projects.Take(6))
+                {
+                    tooltip += $"\n{project.Name}: {TimeHelper.FormatTimeSpan(project.Duration)} h";
+                }
+                if (details.Projects.Count > 6) tooltip += $"\n… und {details.Projects.Count - 6} weitere";
+                if (details.Duration > TimeSpan.Zero)
+                {
+                    tooltip += $"\nZum Soll: {LiveTracker.FormatDuration(details.Delta, signed: true)} h";
                 }
             }
 
@@ -497,14 +546,27 @@ namespace ArbeitszeitBericht.Views
             }
             stack.Children.Add(header);
 
+            // One line under the number: the holiday name, else (level 3) the day's main project, else the absence's name.
+            bool hasProjects = _detail >= 3 && dayDetails != null && dayDetails.Projects.Count > 0;
             if (holiday != null && _detail >= 2)
             {
                 var name = new TextBlock { Text = holiday, FontSize = 9.5, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
                 name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
                 stack.Children.Add(name);
             }
+            else if (hasProjects)
+            {
+                stack.Children.Add(BuildProjectLine(dayDetails!));
+            }
+            else if (_detail >= 3 && dayDetails is { IsAbsence: true })
+            {
+                var label = new TextBlock { Text = dayDetails.PrimaryAbsence, FontSize = 10, Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+                label.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+                stack.Children.Add(label);
+            }
 
             content.Children.Add(stack);
+            if (hasProjects) content.Children.Add(BuildProjectStrip(dayDetails!));
             cell.Child = content;
             cell.ToolTip = tooltip;
 
@@ -519,6 +581,59 @@ namespace ArbeitszeitBericht.Views
             var dayCell = new DayCell(date, date == DateTime.Today, cell, fill, text);
             _cells.Add(dayCell);
             return cell;
+        }
+
+        // "Reporting +2": the project with the most time of the day, and how many others there were (the count keeps
+        // its place when a long name is cut off, so it is a TextBlock of its own).
+        private static UIElement BuildProjectLine(DayDetails details)
+        {
+            var line = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
+
+            if (details.Projects.Count > 1)
+            {
+                var more = new TextBlock { Text = $"+{details.Projects.Count - 1}", FontSize = 10, Margin = new Thickness(3, 0, 0, 0) };
+                more.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryTextBrush");
+                DockPanel.SetDock(more, Dock.Right);
+                line.Children.Add(more);
+            }
+
+            var name = new TextBlock { Text = details.Projects[0].Name, FontSize = 10, TextTrimming = TextTrimming.CharacterEllipsis };
+            name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+            line.Children.Add(name);
+            return line;
+        }
+
+        // A thin bar along the bottom of the cell, one segment per project in its chart color, as wide as its share of the
+        // day's work. The five largest projects get a segment each, the rest share the neutral "other" color.
+        private static UIElement BuildProjectStrip(DayDetails details)
+        {
+            const int Segments = 5;
+            var shares = new List<(Brush Brush, double Weight)>();
+            double rest = 0;
+            for (int i = 0; i < details.Projects.Count; i++)
+            {
+                var project = details.Projects[i];
+                if (project.Duration <= TimeSpan.Zero) continue;
+                if (i < Segments || details.Projects.Count == Segments + 1) shares.Add((ProjectColors.ForName(project.Name), project.Duration.TotalHours));
+                else rest += project.Duration.TotalHours;
+            }
+            if (rest > 0) shares.Add((ProjectColors.Other, rest));
+
+            var strip = new Grid { Height = 5, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(5, 0, 5, 5), IsHitTestVisible = false };
+            for (int i = 0; i < shares.Count; i++)
+            {
+                strip.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(shares[i].Weight, GridUnitType.Star) });
+                bool first = i == 0, last = i == shares.Count - 1;
+                var segment = new Border
+                {
+                    Background = shares[i].Brush,
+                    Margin = new Thickness(first ? 0 : 1, 0, 0, 0),
+                    CornerRadius = new CornerRadius(first ? 2.5 : 0, last ? 2.5 : 0, last ? 2.5 : 0, first ? 2.5 : 0)
+                };
+                Grid.SetColumn(segment, i);
+                strip.Children.Add(segment);
+            }
+            return strip;
         }
 
         // Only these properties depend on the selection, so a click or a drag step does not rebuild the grid.

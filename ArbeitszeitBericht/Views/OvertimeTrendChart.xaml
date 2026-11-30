@@ -18,7 +18,7 @@
             </DockPanel>
             <TextBlock Text="Überstundenkonto: Startwert plus alle Tagessalden bis zum jeweiligen Tag. Der Wert am Ende kann vom Kartenwert „Überstunden“ abweichen, der nur den gewählten Zeitraum zählt."
                        FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,2,0,8"/>
-            <Grid Height="200" Margin="5" MinWidth="400">
+            <Grid Height="200" Margin="5">
                 <Canvas x:Name="CanvasTrend" SizeChanged="CanvasTrend_SizeChanged"/>
             </Grid>
         </StackPanel>

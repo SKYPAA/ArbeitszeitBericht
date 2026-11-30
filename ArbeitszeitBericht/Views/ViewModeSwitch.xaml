@@ -1,0 +1,54 @@
+<UserControl x:Class="ArbeitszeitBericht.Views.ViewModeSwitch"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
+             Foreground="{DynamicResource TextBrush}"
+             VerticalAlignment="Center"
+             ToolTip="Darstellung der Hauptübersicht: klassisch (Zeitraum-Schaltflächen, Statistiken) oder Kalender">
+
+    <!-- The two-segment switch between the two versions of the Hauptübersicht ("Klassisch" / "Kalender"). It sits in the header of
+         both versions (MainWindow's toolbar and CalendarHomeView's header bar), so the other one is a click away instead of a trip
+         into the settings. Same look as the period preset track (track + a pill behind the selected segment, all theme tokens); the
+         pill does not slide - the two views are swapped, so there is nothing to glide over. -->
+    <UserControl.Resources>
+        <Style x:Key="ModeSegmentStyle" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="b" Background="Transparent" BorderBrush="Transparent"
+                                BorderThickness="{DynamicResource SelectedPillRimThickness}" CornerRadius="5"
+                                helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                Padding="{TemplateBinding Padding}" TextElement.Foreground="{TemplateBinding Foreground}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                                <Setter TargetName="b" Property="TextElement.Foreground" Value="{DynamicResource TextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource SelectedPillBrush}"/>
+                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource SelectedPillRimBrush}"/>
+                                <Setter TargetName="b" Property="TextElement.Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Border Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource PillTrackBorderBrush}" BorderThickness="1"
+            CornerRadius="8" helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" Padding="3">
+        <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="RadioClassic" Content="Klassisch" Style="{StaticResource ModeSegmentStyle}" Checked="Segment_Checked"/>
+            <RadioButton x:Name="RadioCalendar" Content="Kalender" Style="{StaticResource ModeSegmentStyle}" Checked="Segment_Checked"/>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -33,6 +33,9 @@ namespace ArbeitszeitBericht.Views
         /// <summary>The "no database" card: go to the settings.</summary>
         public event EventHandler? SelectDatabaseRequested;
 
+        /// <summary>The user picked the other version of the Hauptübersicht in the header switch (the host makes the switch).</summary>
+        public event EventHandler<PeriodSelectionMode>? ModeRequested;
+
         /// <summary>The user finished dragging the lash and the drawer has a new width (the host remembers it).</summary>
         public event EventHandler<double>? DrawerWidthChanged;
 
@@ -71,6 +74,7 @@ namespace ArbeitszeitBericht.Views
         {
             InitializeComponent();
             PreviewKeyDown += CalendarHomeView_PreviewKeyDown;
+            ModeSwitch.ModeRequested += (s, mode) => ModeRequested?.Invoke(this, mode);
             ApplyDrawerState(animate: false);
         }
 
@@ -78,6 +82,13 @@ namespace ArbeitszeitBericht.Views
         public PeriodCalendarPanel Calendar => CalendarPanel;
 
         public bool IsDrawerOpen => _drawerOpen;
+
+        /// <summary>Shows which version of the Hauptübersicht is active in the header switch (does not raise <see cref="ModeRequested"/>).</summary>
+        public PeriodSelectionMode ViewMode
+        {
+            get => ModeSwitch.Mode;
+            set => ModeSwitch.Mode = value;
+        }
 
         /// <summary>The remembered drawer width (0 = never set: a default share of the view). Opening the drawer uses it, as far as it fits the window.</summary>
         public double PreferredDrawerWidth

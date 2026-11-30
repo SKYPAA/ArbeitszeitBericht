@@ -1618,12 +1618,14 @@ namespace ArbeitszeitBericht.Services
       }
     }
 
-    // The month plus 10 days on either side (the calendar grid shows parts of the neighbor months).
+    // The month plus 10 days before and 14 after (the calendar grid shows 42 days from the Monday of the first week,
+    // i.e. up to 41 days after the 1st - a February that starts on a Monday ends its sixth row 3 days beyond +10, and
+    // the weekly sums of the calendar need every day of a week it shows).
     private static Dictionary<DateTime, DayDetails> ReadMonthDayDetails(string directoryPath, DateTime month)
     {
       var dict = new Dictionary<DateTime, DayDetails>();
       DateTime start = month.AddDays(-10);
-      DateTime end = month.AddMonths(1).AddDays(10);
+      DateTime end = month.AddMonths(1).AddDays(14);
 
       string fromStr = start.ToString("yyyy-MM-dd");
       string toStr   = end.ToString("yyyy-MM-dd");
@@ -1689,11 +1691,36 @@ namespace ArbeitszeitBericht.Services
           }
         }
 
+        // The work projects (largest first) and the numbers of the overtime rule, so the calendar can show what the
+        // day was spent on and add up a week without reading anything else.
+        var projects = new List<DayProject>();
+        TimeSpan work = TimeSpan.Zero;
+        TimeSpan credit = TimeSpan.Zero;
+        foreach (var projKvp in projDict)
+        {
+          if (projKvp.Key.Equals("Pause", StringComparison.OrdinalIgnoreCase) || projKvp.Key.Equals("Feierabend", StringComparison.OrdinalIgnoreCase)) continue;
+
+          if (IsAbsenceProject(projKvp.Key))
+          {
+            if (!IsOvertimeReductionAbsence(projKvp.Key)) credit += projKvp.Value;
+          }
+          else
+          {
+            work += projKvp.Value;
+            projects.Add(new DayProject(projKvp.Key, projKvp.Value));
+          }
+        }
+        projects.Sort((a, b) => b.Duration.CompareTo(a.Duration));
+
         dict[date] = new DayDetails
         {
           Duration = totalDuration,
           PrimaryAbsence = primaryAbsence,
-          TargetHours = targetConfig.GetTargetHoursForDate(date)
+          TargetHours = targetConfig.GetTargetHoursForDate(date),
+          Work = work,
+          // On a public holiday a booked absence is not credited on top (see ReadRange).
+          AbsenceCredit = targetConfig.IsHoliday(date) ? TimeSpan.Zero : credit,
+          Projects = projects
         };
       }
 

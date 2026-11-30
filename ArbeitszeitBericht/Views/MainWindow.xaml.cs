@@ -2632,6 +2632,15 @@ namespace ArbeitszeitBericht.Views
     {
       bool calendar = App.PeriodSelectionMode == Helpers.PeriodSelectionMode.Calendar;
       bool changed = calendar != _calendarMode;
+
+      // The switch in the header of each version shows which one is active (the settings combo box can change it too).
+      ClassicModeSwitch.Mode = App.PeriodSelectionMode;
+      CalendarHome.ViewMode = App.PeriodSelectionMode;
+
+      // The swap and the first fill of the other version take a moment: the spinner is drawn first (only when the
+      // Hauptübersicht is what the user is looking at - from the settings there is nothing to cover).
+      if (changed && IsLoaded && GridDashboard.Visibility == Visibility.Visible) ShowViewSwitchSpinner();
+
       _calendarMode = calendar;
 
       DashboardMainGrid.Visibility = calendar ? Visibility.Collapsed : Visibility.Visible;
@@ -2652,6 +2661,38 @@ namespace ArbeitszeitBericht.Views
       }
 
       TriggerAutoRefresh();
+    }
+
+    // A click on the switch in the header of either version: the same settings change as the combo box in the
+    // settings (App.SetPeriodSelectionMode saves it and raises PeriodSelectionModeChanged -> ApplyPeriodSelectionMode,
+    // which shows the spinner and swaps the views).
+    private void ViewModeSwitch_ModeRequested(object? sender, Helpers.PeriodSelectionMode mode)
+    {
+      App.SetPeriodSelectionMode(mode);
+    }
+
+    private DispatcherTimer? _viewSwitchSpinnerTimer;
+
+    // The spinner over the Hauptübersicht while it swaps its two versions. It is hidden when the refresh that follows the swap
+    // has filled the new version (ReadDataFromDateRangeAsync, every way out of it); the timer is only the safety net for a
+    // refresh that never runs (e.g. the period is invalid).
+    private void ShowViewSwitchSpinner()
+    {
+      ViewSwitchOverlay.Visibility = Visibility.Visible;
+      // Draw it now: the swap that follows blocks the UI thread for a moment.
+      Dispatcher.Invoke(DispatcherPriority.Render, new Action(() => { }));
+
+      _viewSwitchSpinnerTimer?.Stop();
+      _viewSwitchSpinnerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+      _viewSwitchSpinnerTimer.Tick += (s, e) => HideViewSwitchSpinner();
+      _viewSwitchSpinnerTimer.Start();
+    }
+
+    private void HideViewSwitchSpinner()
+    {
+      _viewSwitchSpinnerTimer?.Stop();
+      _viewSwitchSpinnerTimer = null;
+      if (ViewSwitchOverlay != null) ViewSwitchOverlay.Visibility = Visibility.Collapsed;
     }
 
     // Back to the buttons: show the preset that matches the range chosen meanwhile (a day, week, month or year);
@@ -2715,7 +2756,7 @@ namespace ArbeitszeitBericht.Views
         var (details, holidays) = await Task.Run(() =>
         {
           var days = DatabaseService.LoadMonthDayDetails(path, month);
-          var names = DatabaseService.GetTargetHoursConfig(path).GetHolidayNames(month.AddDays(-10), month.AddMonths(1).AddDays(10));
+          var names = DatabaseService.GetTargetHoursConfig(path).GetHolidayNames(month.AddDays(-10), month.AddMonths(1).AddDays(14));
           return (days, names);
         });
 
@@ -2794,6 +2835,18 @@ namespace ArbeitszeitBericht.Views
       SettingsCtrl?.ShowDatabaseTab();
     }
 
+    /// <summary>Opens Einstellungen &gt; Info &amp; Diagnose (the update toast leads here).</summary>
+    public void ShowUpdateInfo()
+    {
+      if (WindowState == WindowState.Minimized)
+      {
+        WindowState = WindowState.Normal;
+      }
+      Activate();
+      SelectSettingsView();
+      SettingsCtrl?.ShowInfoTab();
+    }
+
     private void SettingsCtrl_DatabasePathChanged(object? sender, string newPath)
     {
       TextBoxDataPath.Text = newPath;
@@ -2860,6 +2913,7 @@ namespace ArbeitszeitBericht.Views
         SetDashboardContentShown(false);
         _refreshCts?.Cancel();
         if (OverviewLoadingOverlay != null) OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
+        HideViewSwitchSpinner();
         UpdateDbChipVisuals(path);
         return;
       }
@@ -2902,6 +2956,7 @@ namespace ArbeitszeitBericht.Views
         // Nothing will run to hide it otherwise - guards against the overlay some caller
         // (e.g. RadioPreset_Click, showing it immediately for the slide) already made visible.
         if (OverviewLoadingOverlay != null) OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
+        HideViewSwitchSpinner();
         return;
       }
 
@@ -2915,6 +2970,7 @@ namespace ArbeitszeitBericht.Views
       {
         CustomMessageBox.Show("Das Startdatum muss vor dem Enddatum liegen.", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
         if (OverviewLoadingOverlay != null) OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
+        HideViewSwitchSpinner();
         return;
       }
 
@@ -3023,6 +3079,9 @@ namespace ArbeitszeitBericht.Views
         {
           OverviewLoadingOverlay.Visibility = Visibility.Collapsed;
         }
+
+        // The spinner of a version switch goes with the refresh that followed it (not a cancelled one: its successor hides it).
+        if (_refreshCts == cts && !cts.IsCancellationRequested) HideViewSwitchSpinner();
       }
     }
 

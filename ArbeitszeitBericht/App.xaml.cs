@@ -370,6 +370,92 @@ namespace ArbeitszeitBericht
 
             // Created here instead of through a StartupUri, so a test host (see IsAppProcess) gets no window.
             new Views.MainWindow().Show();
+
+            StartUpdateCheck();
+        }
+
+        /// <summary>
+        /// Once per start, in the background: reports a failed earlier update and, unless switched off in the settings
+        /// (Info &amp; Diagnose), asks GitHub for a newer release. A found one shows a toast that opens
+        /// Einstellungen &gt; Info &amp; Diagnose. Offline or any error: nothing is shown (the manual check reports those).
+        /// </summary>
+        private static void StartUpdateCheck()
+        {
+            Task.Run(async () =>
+            {
+                try
+                {
+                    string? failure = UpdateService.TakeInstallFailure();
+                    if (failure != null)
+                    {
+                        Current?.Dispatcher.BeginInvoke(new Action(() => ToastService.Error(failure, 6000)));
+                    }
+
+                    if (!ArbeitszeitBericht.Properties.Settings.Default.CheckForUpdatesOnStartup) return;
+
+                    var result = await UpdateService.Default.CheckAsync().ConfigureAwait(false);
+                    if (result.Update is { } update)
+                    {
+                        Log.Information("Neue Version verfügbar: {Version}", update.DisplayVersion);
+                        Current?.Dispatcher.BeginInvoke(new Action(() =>
+                            ToastService.ShowWithAction($"Neue Version {update.DisplayVersion} verfügbar", ToastType.Info, "Anzeigen",
+                                () => (Current?.MainWindow as Views.MainWindow)?.ShowUpdateInfo(), 12000)));
+                    }
+                    else if (result.Status == UpdateCheckStatus.Failed)
+                    {
+                        Log.Information("Update-Prüfung beim Start: {Message}", result.Message);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "Update-Prüfung beim Start fehlgeschlagen");
+                }
+            });
+        }
+
+        /// <summary>
+        /// Closes the main window (which asks about unsaved editor tabs - "Abbrechen" there keeps the app running) and
+        /// lets the install script copy the unpacked update over the app folder and start the app again.
+        /// Returns false when nothing happened (cancelled, or the script could not be prepared).
+        /// </summary>
+        public static bool InstallUpdateAndExit(StagedUpdate staged)
+        {
+            string? executable = StartupRegistrationService.GetCurrentExecutablePath();
+            if (string.IsNullOrEmpty(executable) || !System.IO.File.Exists(executable))
+            {
+                ToastService.Error("Das Update konnte nicht installiert werden: Die Programmdatei wurde nicht gefunden.");
+                return false;
+            }
+
+            System.Diagnostics.ProcessStartInfo installer;
+            try
+            {
+                // Everything that can fail happens before the app closes.
+                installer = UpdateService.PrepareInstaller(staged, System.IO.Path.GetDirectoryName(executable)!, executable);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Update-Skript konnte nicht erstellt werden");
+                ToastService.Error("Das Update konnte nicht vorbereitet werden.");
+                return false;
+            }
+
+            if (Current?.MainWindow is Window main)
+            {
+                main.Close();
+                if (main.IsVisible) return false;   // the user cancelled closing
+            }
+
+            try
+            {
+                System.Diagnostics.Process.Start(installer);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Update-Skript konnte nicht gestartet werden");
+            }
+            Current?.Shutdown();
+            return true;
         }
 
         public static void SetThemeMode(AppThemeMode mode)

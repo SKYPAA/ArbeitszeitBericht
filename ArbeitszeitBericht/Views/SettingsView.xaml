@@ -922,10 +922,13 @@
                                 </StackPanel>
 
                                 <WrapPanel Orientation="Horizontal" Margin="0,5,0,0">
-                                    <Border MinWidth="180" MaxWidth="220" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                    <Border MinWidth="180" MaxWidth="260" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                         <StackPanel>
                                             <TextBlock Text="Version" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                             <TextBlock x:Name="TextAppVersion" Text="v1.0.0.0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
+                                            <!-- Update check: "Nach Updates suchen" until a newer release is known, then the primary "Auf vX aktualisieren" button (SettingsView.RefreshUpdateUI) -->
+                                            <TextBlock x:Name="TextUpdateStatus" Visibility="Collapsed" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,8,0,0"/>
+                                            <Button x:Name="ButtonCheckUpdate" Style="{DynamicResource SecondaryButtonStyle}" Content="Nach Updates suchen" Margin="0,8,0,0" Padding="10,6" FontSize="12" HorizontalAlignment="Stretch" Cursor="Hand" Click="ButtonCheckUpdate_Click"/>
                                         </StackPanel>
                                     </Border>
 
@@ -950,6 +953,7 @@
                                         </StackPanel>
                                     </Border>
                                 </WrapPanel>
+                                <CheckBox x:Name="CheckBoxCheckUpdatesOnStartup" Content="Beim Start nach Updates suchen (Anfrage an github.com)" FontSize="12" Margin="0,5,0,0" Click="CheckBoxCheckUpdatesOnStartup_Click"/>
                             </StackPanel>
                         </Border>
 

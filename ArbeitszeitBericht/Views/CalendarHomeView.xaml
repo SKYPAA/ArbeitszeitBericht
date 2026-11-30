@@ -68,6 +68,7 @@
         <Border Grid.Row="0" Padding="20,10" Style="{StaticResource ViewHeaderBar}">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <local:ViewModeSwitch x:Name="ModeSwitch" Margin="0,0,8,0" Mode="Calendar"/>
                     <Button x:Name="ButtonRefresh" Style="{StaticResource SecondaryButtonStyle}" Width="34" Height="34" Padding="0"
                             Click="ButtonRefresh_Click" Cursor="Hand" ToolTip="Daten neu laden (F5)">
                         <local:Icon Kind="Refresh" Width="14" Height="14"/>

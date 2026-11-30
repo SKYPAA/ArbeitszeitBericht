@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -123,6 +124,8 @@ namespace ArbeitszeitBericht.Helpers
                     // of a wide edge - but its size does not change, so SizeChanged never comes. Loaded does, but WPF
                     // raises it only on elements with an instance handler, hence this one.
                     border.Loaded += EdgeBorder_Loaded;
+                    border.Unloaded += EdgeBorder_Unloaded;
+                    WatchBrush(border, true);
                 }
             }
             else if (d is Rectangle rect)
@@ -151,7 +154,39 @@ namespace ArbeitszeitBericht.Helpers
         {
             if (IsActive && sender is Border border && border.GetValue(EdgeProperty) is Edge edge)
             {
+                WatchBrush(border, true);
                 UpdateEdge(border, edge);
+            }
+        }
+
+        private static void EdgeBorder_Unloaded(object sender, RoutedEventArgs e)
+        {
+            // The property descriptor keeps its target alive, so only a loaded border is watched.
+            if (sender is Border border) WatchBrush(border, false);
+        }
+
+        private static readonly DependencyPropertyDescriptor BorderBrushDescriptor =
+            DependencyPropertyDescriptor.FromProperty(Border.BorderBrushProperty, typeof(Border));
+        private static readonly EventHandler BorderBrushChangedHandler = BorderBrush_Changed;
+
+        private static void WatchBrush(Border border, bool watch)
+        {
+            BorderBrushDescriptor.RemoveValueChanged(border, BorderBrushChangedHandler);
+            if (watch) BorderBrushDescriptor.AddValueChanged(border, BorderBrushChangedHandler);
+        }
+
+        /// <summary>
+        /// A hover/focus trigger or a re-resolved template binding hands the Border the theme's raw marker gradient
+        /// again (the field hover brush IS the field brush in Win98) without any size change, which would draw only
+        /// half of a wide edge. Every time the marker comes back, the exact edge is drawn over it again. Our own
+        /// brush is a DrawingBrush, so setting it does not loop.
+        /// </summary>
+        private static void BorderBrush_Changed(object? sender, EventArgs e)
+        {
+            if (IsActive && sender is Border border && MarkerEdge(border.BorderBrush) is Edge kind)
+            {
+                border.SetValue(EdgeProperty, kind);
+                UpdateEdge(border, kind);
             }
         }
 
@@ -166,6 +201,8 @@ namespace ArbeitszeitBericht.Helpers
             if (d.GetValue(EdgeProperty) != null && d is Border edged)
             {
                 edged.Loaded -= EdgeBorder_Loaded;
+                edged.Unloaded -= EdgeBorder_Unloaded;
+                WatchBrush(edged, false);
                 edged.ClearValue(EdgeProperty);
                 edged.InvalidateProperty(Border.BorderBrushProperty);
             }

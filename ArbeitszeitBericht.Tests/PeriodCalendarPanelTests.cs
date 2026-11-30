@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using ArbeitszeitBericht.Helpers;
+using ArbeitszeitBericht.Models;
 using ArbeitszeitBericht.Views;
 
 namespace ArbeitszeitBericht.Tests;
@@ -319,6 +321,108 @@ public class PeriodCalendarPanelTests
             // Only a clearly narrower panel takes the hours away again.
             Layout(panel, 380, 340);
             Assert.Equal(0, DetailLevel(panel));
+        });
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        foreach (object child in LogicalTreeHelper.GetChildren(root))
+        {
+            if (child is not DependencyObject element) continue;
+            yield return element;
+            foreach (var nested in Descendants(element)) yield return nested;
+        }
+    }
+
+    // Monday 2 March 2026 with two projects (8:30 of work against a target of 8 h), Wednesday a booked vacation.
+    private static Dictionary<DateTime, DayDetails> MarchDetails() => new()
+    {
+        [new DateTime(2026, 3, 2)] = new DayDetails
+        {
+            Duration = TimeSpan.FromHours(8.5),
+            Work = TimeSpan.FromHours(8.5),
+            TargetHours = 8,
+            Projects = new[] { new DayProject("ProjB", TimeSpan.FromHours(4.5)), new DayProject("ProjA", TimeSpan.FromHours(4)) }
+        },
+        [new DateTime(2026, 3, 4)] = new DayDetails
+        {
+            Duration = TimeSpan.FromHours(8),
+            PrimaryAbsence = "Urlaub",
+            TargetHours = 8,
+            AbsenceCredit = TimeSpan.FromHours(8)
+        }
+    };
+
+    private static void ShowMarch(PeriodCalendarPanel panel, double width, double height)
+    {
+        Layout(panel, width, height);
+        panel.SetSelection(new DateTime(2026, 3, 2), new DateTime(2026, 3, 2), ensureMonthVisible: true);
+        panel.SetData(MarchDetails(), null);
+        panel.UpdateLayout();
+    }
+
+    [Fact]
+    public void WideCells_ShowTheMainProject_TheProjectStrip_TheAbsenceName_AndTheWeeklySums()
+    {
+        Sta(() =>
+        {
+            var panel = Create();
+            ShowMarch(panel, 800, 640);                  // cells of ~100 x 65 px
+            Assert.Equal(3, DetailLevel(panel));
+
+            var texts = Descendants((DependencyObject)panel.FindName("GridDays")).OfType<TextBlock>().Select(t => t.Text).ToList();
+            Assert.Contains("ProjB", texts);              // the project with the most time
+            Assert.Contains("+1", texts);                 // and one more
+            Assert.Contains("Urlaub", texts);             // an absence day says which absence
+            Assert.Contains("+0:30", texts);              // the week of Monday: 8:30 against 8 h
+
+            // One strip with a segment per project.
+            var strips = Descendants((DependencyObject)panel.FindName("GridDays")).OfType<Grid>().Where(g => g.Height == 5).ToList();
+            Assert.Single(strips);
+            Assert.Equal(2, strips[0].ColumnDefinitions.Count);
+
+            // The KW column is wide enough for the sums, and the weekday header moved with it.
+            Assert.Equal(CalendarCellDetail.KwColumnWidthWithSums, ((Grid)panel.FindName("GridDays")).ColumnDefinitions[0].Width.Value);
+            Assert.Equal(CalendarCellDetail.KwColumnWidthWithSums, ((Grid)panel.FindName("GridWeekdays")).ColumnDefinitions[0].Width.Value);
+        });
+    }
+
+    [Fact]
+    public void NarrowerCells_KeepTheirOldContent_AndTheNarrowKwColumn()
+    {
+        Sta(() =>
+        {
+            var panel = Create();
+            ShowMarch(panel, 560, 700);                  // cells of ~70 px: hours and holiday name, nothing more
+            Assert.Equal(2, DetailLevel(panel));
+
+            var texts = Descendants((DependencyObject)panel.FindName("GridDays")).OfType<TextBlock>().Select(t => t.Text).ToList();
+            Assert.DoesNotContain("ProjB", texts);
+            Assert.DoesNotContain("Urlaub", texts);
+            Assert.DoesNotContain("+0:30", texts);
+            Assert.DoesNotContain(Descendants((DependencyObject)panel.FindName("GridDays")).OfType<Grid>(), g => g.Height == 5);
+
+            Assert.Equal(CalendarCellDetail.KwColumnWidth, ((Grid)panel.FindName("GridDays")).ColumnDefinitions[0].Width.Value);
+            Assert.Equal(CalendarCellDetail.KwColumnWidth, ((Grid)panel.FindName("GridWeekdays")).ColumnDefinitions[0].Width.Value);
+        });
+    }
+
+    [Fact]
+    public void ResizingBackAndForth_MovesTheKwColumnWithTheLevel()
+    {
+        Sta(() =>
+        {
+            var panel = Create();
+            ShowMarch(panel, 800, 640);
+            Assert.Equal(3, DetailLevel(panel));
+
+            Layout(panel, 460, 640);
+            Assert.True(DetailLevel(panel) < 3);
+            Assert.Equal(CalendarCellDetail.KwColumnWidth, ((Grid)panel.FindName("GridWeekdays")).ColumnDefinitions[0].Width.Value);
+
+            Layout(panel, 800, 640);
+            Assert.Equal(3, DetailLevel(panel));
+            Assert.Equal(CalendarCellDetail.KwColumnWidthWithSums, ((Grid)panel.FindName("GridWeekdays")).ColumnDefinitions[0].Width.Value);
         });
     }
 

@@ -11,10 +11,10 @@ public class DrawerSizingTests
     private const double Min = DrawerSizing.MinWidth;
 
     [Fact]
-    public void TheMinimumWidthIs420()
+    public void TheMinimumWidthIs320()
     {
         // Pinned on purpose: changing DrawerSizing.MinWidth changes what the user is told; change the test with it.
-        Assert.Equal(420, Min);
+        Assert.Equal(320, Min);
     }
 
     [Fact]

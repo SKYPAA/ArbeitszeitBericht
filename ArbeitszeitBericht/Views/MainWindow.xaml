@@ -697,7 +697,8 @@
                              Hauptübersicht", setting PeriodSelectionMode; MainWindow.ApplyPeriodSelectionMode):
                                DashboardMainGrid - the classic one: period buttons, stat cards, Listen / Visuell pages.
                                CalendarHome      - the calendar-focused one: a big calendar, its evaluation in a drawer. -->
-                        <local:CalendarHomeView x:Name="CalendarHome" Visibility="Collapsed" Margin="{DynamicResource CalendarHomeMargin}"/>
+                        <local:CalendarHomeView x:Name="CalendarHome" Visibility="Collapsed" Margin="{DynamicResource CalendarHomeMargin}"
+                                                ModeRequested="ViewModeSwitch_ModeRequested"/>
 
                         <!-- Everything the dashboard showed before the calendar view existed (its own two rows). -->
                         <Grid x:Name="DashboardMainGrid">
@@ -849,7 +850,7 @@
                                         </StackPanel>
                                     </Button>
 
-                                    <Button x:Name="ButtonRefresh" Width="30" Height="30" Click="ButtonRefresh_Click" ToolTip="Daten neu laden (F5)" Cursor="Hand">
+                                    <Button x:Name="ButtonRefresh" Width="30" Height="30" Margin="0,0,10,0" Click="ButtonRefresh_Click" ToolTip="Daten neu laden (F5)" Cursor="Hand">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
                                                 <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" x:Name="b" Background="{DynamicResource ToolbarFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}" helpers:GlassPress.Enabled="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=UseGlassPress}" helpers:GlassPress.Pressed="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}" BorderThickness="1" CornerRadius="6">
@@ -864,6 +865,8 @@
                                             </ControlTemplate>
                                         </Button.Template>
                                     </Button>
+                                    <!-- The switch to the other version of the Hauptübersicht (the calendar view has the same one) -->
+                                    <local:ViewModeSwitch x:Name="ClassicModeSwitch" Mode="Buttons" ModeRequested="ViewModeSwitch_ModeRequested"/>
                                 </StackPanel>
                             </WrapPanel>
                         </Border>
@@ -999,6 +1002,33 @@
                             </Grid>
 
                         </Grid>
+                        </Grid>
+
+                        <!-- Shown while the Hauptübersicht switches between its two versions (the switch in both headers,
+                             MainWindow.ShowViewSwitchSpinner): the swap and the first fill of the other version take a moment, this
+                             spinner is drawn before that work starts. Lives next to (not inside) DashboardMainGrid, because that
+                             one is collapsed while the calendar version is shown. -->
+                        <Grid x:Name="ViewSwitchOverlay" Panel.ZIndex="20" Visibility="Collapsed">
+                            <Border Background="{DynamicResource WindowBackgroundBrush}" Opacity="0.55"/>
+                            <local:GlassPanel HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20,14"
+                                              CornerRadius="{DynamicResource PanelCornerRadius}"
+                                              Tint="{DynamicResource GlassSurfaceStrongBrush}" BorderBrush="{DynamicResource GlassRimBrush}" Elevation="Raised">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Viewbox Width="26" Height="26" Margin="0,0,14,0">
+                                        <Canvas Width="48" Height="48" Style="{StaticResource SpinnerCanvasStyle}">
+                                            <Canvas.RenderTransform>
+                                                <RotateTransform Angle="0" CenterX="24" CenterY="24"/>
+                                            </Canvas.RenderTransform>
+                                            <Ellipse Width="40" Height="40" Canvas.Left="4" Canvas.Top="4" Stroke="{DynamicResource BorderBrush}" StrokeThickness="4" Opacity="0.5"/>
+                                            <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" Opacity="0.2" Data="M 24,4 A 20,20 0 0 1 39.32,11.14"/>
+                                            <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" Opacity="0.55" Data="M 39.32,11.14 A 20,20 0 0 1 42.79,30.84"/>
+                                            <Path Stroke="{DynamicResource PrimaryBrush}" StrokeThickness="4" StrokeEndLineCap="Round" Data="M 42.79,30.84 A 20,20 0 0 1 27.47,43.7"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                    <TextBlock Text="Ansicht wird gewechselt..." FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </local:GlassPanel>
                         </Grid>
                     </Grid>
 
