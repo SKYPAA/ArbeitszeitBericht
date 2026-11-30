@@ -459,30 +459,48 @@ namespace ArbeitszeitBericht.Views
             string? message = _updateMessage;
             bool error = _updateMessageIsError;
 
+            ButtonCheckUpdate.IsEnabled = ButtonUpdateMenu.IsEnabled = !_updateBusy;
             if (_updateBusy)
             {
-                ButtonCheckUpdate.IsEnabled = false;
+                // keep the current look while working
             }
             else if (latest != null)
             {
-                ButtonCheckUpdate.IsEnabled = true;
                 ButtonCheckUpdate.Content = CanInstallHere(latest)
                     ? $"Auf {latest.DisplayVersion} aktualisieren"
                     : $"Release {latest.DisplayVersion} öffnen";
-                ButtonCheckUpdate.SetResourceReference(StyleProperty, "PrimaryButton");
+                ApplyUpdateSplitLook(primary: true);
                 message ??= $"Neue Version {latest.DisplayVersion} verfügbar";
             }
             else
             {
-                ButtonCheckUpdate.IsEnabled = true;
                 ButtonCheckUpdate.Content = "Nach Updates suchen";
-                ButtonCheckUpdate.SetResourceReference(StyleProperty, "SecondaryButtonStyle");
+                ApplyUpdateSplitLook(primary: false);
             }
 
             TextUpdateStatus.Text = message ?? string.Empty;
             TextUpdateStatus.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
             TextUpdateStatus.SetResourceReference(TextBlock.ForegroundProperty,
                 error ? "ErrorBrush" : latest != null && !_updateBusy ? "SuccessBrush" : "SecondaryTextBrush");
+        }
+
+        /// <summary>
+        /// The split button's face: the secondary look ("Nach Updates suchen") or, while an update is known, the primary
+        /// look of PrimaryButton (accent tint, accent border and text). Everything by resource reference, so it follows
+        /// the theme.
+        /// </summary>
+        private void ApplyUpdateSplitLook(bool primary)
+        {
+            UpdateSplitHost.SetResourceReference(Border.BackgroundProperty, primary ? "GlassSurfaceBrush" : "ButtonFaceBrush");
+            UpdateSplitHost.SetResourceReference(Border.BorderBrushProperty, primary ? "PrimaryButtonBorderBrush" : "GlassRimBrush");
+            UpdateSplitDivider.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, primary ? "PrimaryButtonBorderBrush" : "BorderBrush");
+            UpdateSplitTint.Visibility = UpdateSplitSheen.Visibility = primary ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var segment in new[] { ButtonCheckUpdate, ButtonUpdateMenu })
+            {
+                segment.SetResourceReference(Control.ForegroundProperty, primary ? "PrimaryButtonForegroundBrush" : "TextBrush");
+                segment.SetResourceReference(FrameworkElement.TagProperty, primary ? "PrimaryButtonTintHoverBrush" : "ControlHoverBrush");
+            }
+            ButtonCheckUpdate.FontWeight = primary ? FontWeights.SemiBold : FontWeights.Normal;
         }
 
         private static string AppDirectory => Path.GetDirectoryName(Services.StartupRegistrationService.GetCurrentExecutablePath() ?? string.Empty) ?? string.Empty;
@@ -561,6 +579,12 @@ namespace ArbeitszeitBericht.Views
                 "Update installieren", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
 
+            await InstallReleaseAsync(latest);
+        }
+
+        /// <summary>Downloads <paramref name="target"/> and hands it to the install script (the app closes and restarts).</summary>
+        private async Task InstallReleaseAsync(Services.UpdateInfo target)
+        {
             string exeName = Path.GetFileName(Services.StartupRegistrationService.GetCurrentExecutablePath() ?? "ArbeitszeitBericht.exe");
             Services.StagedUpdate staged;
             _updateBusy = true;
@@ -568,13 +592,13 @@ namespace ArbeitszeitBericht.Views
             {
                 SetUpdateMessage("Lade herunter … 0 %");
                 var progress = new Progress<double>(p => SetUpdateMessage($"Lade herunter … {(int)Math.Round(p * 100)} %"));
-                staged = await Services.UpdateService.Default.DownloadAndStageAsync(latest, exeName, progress, CancellationToken.None);
+                staged = await Services.UpdateService.Default.DownloadAndStageAsync(target, exeName, progress, CancellationToken.None);
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Update konnte nicht heruntergeladen werden");
+                Log.Error(ex, "Version {Version} konnte nicht heruntergeladen werden", target.DisplayVersion);
                 _updateBusy = false;
-                SetUpdateMessage("Das Update konnte nicht heruntergeladen werden: " + ex.Message, isError: true);
+                SetUpdateMessage("Die Version konnte nicht heruntergeladen werden: " + ex.Message, isError: true);
                 return;
             }
 
@@ -584,7 +608,73 @@ namespace ArbeitszeitBericht.Views
                 // The user cancelled closing the app (unsaved editor changes) or the script could not be prepared.
                 Services.UpdateService.DiscardStaged(staged.Directory);
                 _updateBusy = false;
-                SetUpdateMessage("Update abgebrochen.");
+                SetUpdateMessage("Installation abgebrochen.");
+            }
+        }
+
+        private DateTime _updateMenuClosedAt = DateTime.MinValue;
+
+        // The arrow opens the menu below the whole split button. A click on the arrow while the menu is open first
+        // closes it (the click outside) and would then reopen it: the closing time tells the two apart.
+        private void ButtonUpdateMenu_Click(object sender, RoutedEventArgs e)
+        {
+            if ((DateTime.UtcNow - _updateMenuClosedAt).TotalMilliseconds < 300) return;
+
+            MenuUpdateOptions.PlacementTarget = UpdateSplitHost;
+            MenuUpdateOptions.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            MenuUpdateOptions.Closed -= MenuUpdateOptions_Closed;
+            MenuUpdateOptions.Closed += MenuUpdateOptions_Closed;
+            MenuUpdateOptions.IsOpen = true;
+        }
+
+        private void MenuUpdateOptions_Closed(object sender, RoutedEventArgs e) => _updateMenuClosedAt = DateTime.UtcNow;
+
+        private async void MenuItemDowngrade_Click(object sender, RoutedEventArgs e)
+        {
+            if (_updateBusy) return;
+            try
+            {
+                await RunDowngradeAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Rückstufen fehlgeschlagen");
+                _updateBusy = false;
+                SetUpdateMessage("Das Zurückstufen ist fehlgeschlagen: " + ex.Message, isError: true);
+            }
+        }
+
+        // Lists the older releases that have an installable zip, lets the user pick one and installs it like an update.
+        private async Task RunDowngradeAsync()
+        {
+            string reason = "Die Programmdatei wurde nicht gefunden.";
+            if (AppDirectory.Length == 0 || !Services.UpdateService.CanSelfUpdate(AppDirectory, out reason))
+            {
+                SetUpdateMessage("Zurückstufen ist hier nicht möglich: " + reason, isError: true);
+                return;
+            }
+
+            _updateBusy = true;
+            SetUpdateMessage("Suche frühere Versionen …");
+            var (releases, error) = await Services.UpdateService.Default.GetOlderReleasesAsync();
+            _updateBusy = false;
+
+            if (error != null)
+            {
+                SetUpdateMessage(error, isError: true);
+                return;
+            }
+            if (releases.Count == 0)
+            {
+                SetUpdateMessage("Es gibt keine frühere Version mit Installationspaket.");
+                return;
+            }
+
+            SetUpdateMessage(null);
+            var chosen = VersionPickerDialog.Pick(Window.GetWindow(this), releases, Services.UpdateService.CurrentVersion);
+            if (chosen != null)
+            {
+                await InstallReleaseAsync(chosen);
             }
         }
 

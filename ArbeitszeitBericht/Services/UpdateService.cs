@@ -16,7 +16,7 @@ namespace ArbeitszeitBericht.Services
     /// <param name="PageUrl">The release page on github.com (built from the tag, never taken from the response).</param>
     /// <param name="AssetUrl">Download URL of the zip with the built app; null when the release has no usable zip.</param>
     /// <param name="Sha256">Hex SHA-256 GitHub reports for the asset (null for older releases).</param>
-    public sealed record UpdateInfo(Version Version, string Tag, string PageUrl, string? AssetName, string? AssetUrl, long AssetSize, string? Sha256)
+    public sealed record UpdateInfo(Version Version, string Tag, string PageUrl, string? AssetName, string? AssetUrl, long AssetSize, string? Sha256, DateTime? PublishedAt = null)
     {
         public string DisplayVersion => "v" + Version;
     }
@@ -50,6 +50,9 @@ namespace ArbeitszeitBericht.Services
         public const string Owner = "SKYPAA";
         public const string Repository = "ArbeitszeitBericht";
         public static string LatestReleaseApiUrl => $"https://api.github.com/repos/{Owner}/{Repository}/releases/latest";
+        public static string ReleaseListApiUrl => $"https://api.github.com/repos/{Owner}/{Repository}/releases?per_page=30";
+        /// <summary>How many older versions the downgrade list offers at most.</summary>
+        public const int MaxOlderReleases = 20;
         public static string ReleasePageUrl(string tag) => $"https://github.com/{Owner}/{Repository}/releases/tag/{Uri.EscapeDataString(tag)}";
 
         private static readonly Lazy<UpdateService> DefaultInstance = new(() => new UpdateService(CreateDefaultClient(), LatestReleaseApiUrl));
@@ -59,11 +62,13 @@ namespace ArbeitszeitBericht.Services
 
         private readonly HttpClient _http;
         private readonly string _releaseUrl;
+        private readonly string _releaseListUrl;
 
-        public UpdateService(HttpClient http, string releaseUrl)
+        public UpdateService(HttpClient http, string releaseUrl, string? releaseListUrl = null)
         {
             _http = http;
             _releaseUrl = releaseUrl;
+            _releaseListUrl = releaseListUrl ?? ReleaseListApiUrl;
         }
 
         private static HttpClient CreateDefaultClient()
@@ -147,7 +152,11 @@ namespace ArbeitszeitBericht.Services
         public static UpdateInfo? ParseRelease(string json)
         {
             using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
+            return ParseRelease(doc.RootElement);
+        }
+
+        private static UpdateInfo? ParseRelease(JsonElement root)
+        {
             if (root.ValueKind != JsonValueKind.Object) return null;
 
             if (root.TryGetProperty("draft", out var draft) && draft.ValueKind == JsonValueKind.True) return null;
@@ -185,7 +194,32 @@ namespace ArbeitszeitBericht.Services
                 }
             }
 
-            return new UpdateInfo(version, tag, ReleasePageUrl(tag), assetName, assetUrl, size, sha);
+            DateTime? published = root.TryGetProperty("published_at", out var pub) && pub.ValueKind == JsonValueKind.String
+                && DateTime.TryParse(pub.GetString(), System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var when)
+                ? when : null;
+
+            return new UpdateInfo(version, tag, ReleasePageUrl(tag), assetName, assetUrl, size, sha, published);
+        }
+
+        /// <summary>
+        /// The releases of a <c>/releases</c> list that can be installed in place of the running version: older than
+        /// <paramref name="current"/>, with a zip asset; newest first, at most <see cref="MaxOlderReleases"/>.
+        /// </summary>
+        public static IReadOnlyList<UpdateInfo> ParseInstallableOlderReleases(string json, Version current)
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return Array.Empty<UpdateInfo>();
+
+            return doc.RootElement.EnumerateArray()
+                .Select(ParseRelease)
+                .Where(r => r is { AssetUrl: not null } && IsNewer(current, r.Version))
+                .Select(r => r!)
+                .GroupBy(r => r.Version)
+                .Select(g => g.First())
+                .OrderByDescending(r => r.Version)
+                .Take(MaxOlderReleases)
+                .ToList();
         }
 
         public static bool IsTrustedDownloadUrl(string url)
@@ -252,6 +286,45 @@ namespace ArbeitszeitBericht.Services
             {
                 Log.Warning(ex, "Update-Prüfung: ungültige Antwort von GitHub");
                 return new UpdateCheckResult(UpdateCheckStatus.Failed, null, "Die Antwort von GitHub war ungültig.");
+            }
+        }
+
+        /// <summary>
+        /// Older releases that can be installed instead of the running version (the downgrade list). Never throws
+        /// (except for the caller's own cancellation); on failure <c>Error</c> says why.
+        /// </summary>
+        public async Task<(IReadOnlyList<UpdateInfo> Releases, string? Error)> GetOlderReleasesAsync(CancellationToken cancellationToken = default)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            try
+            {
+                using var response = await _http.GetAsync(_releaseListUrl, timeout.Token).ConfigureAwait(false);
+                if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+                {
+                    return (Array.Empty<UpdateInfo>(), "GitHub hat die Anfrage abgelehnt (Anfragelimit erreicht?). Bitte später erneut versuchen.");
+                }
+                if (!response.IsSuccessStatusCode)
+                {
+                    return (Array.Empty<UpdateInfo>(), $"GitHub antwortete mit Fehler {(int)response.StatusCode}.");
+                }
+
+                string json = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
+                return (ParseInstallableOlderReleases(json, CurrentVersion), null);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return (Array.Empty<UpdateInfo>(), "GitHub antwortet nicht (Zeitüberschreitung).");
+            }
+            catch (HttpRequestException ex)
+            {
+                Log.Warning(ex, "Versionsliste: keine Verbindung zu GitHub");
+                return (Array.Empty<UpdateInfo>(), "Keine Verbindung zu GitHub.");
+            }
+            catch (JsonException ex)
+            {
+                Log.Warning(ex, "Versionsliste: ungültige Antwort von GitHub");
+                return (Array.Empty<UpdateInfo>(), "Die Antwort von GitHub war ungültig.");
             }
         }
 
