@@ -917,18 +917,30 @@ namespace ArbeitszeitBericht.Views
             Select(from, to);
         }
 
+        // The quick buttons also zoom the calendar to the kind of period they pick: Monat = the days of that month,
+        // Jahr = the months of that year, Alle = the years of today's decade (where "Alle" ends). The host's echo of
+        // the selection (SetSelection with ensureMonthVisible = false) leaves the zoom alone.
         private void ButtonQuickMonth_Click(object sender, RoutedEventArgs e)
         {
             var (from, to) = PeriodSelection.MonthContaining(_selFrom);
+            if (from.Year != _display.Year || from.Month != _display.Month) SetDisplay(from, raise: true);
+            if (_mode != ViewMode.Days) SetMode(ViewMode.Days);
             Select(from, to);
         }
 
         private void ButtonQuickYear_Click(object sender, RoutedEventArgs e)
         {
             var (from, to) = PeriodSelection.YearContaining(_selFrom);
+            _navYear = Math.Clamp(from.Year, 1900, 2999);
+            SetMode(ViewMode.Months);
             Select(from, to);
         }
 
-        private void ButtonQuickAll_Click(object sender, RoutedEventArgs e) => AllRequested?.Invoke(this, EventArgs.Empty);
+        private void ButtonQuickAll_Click(object sender, RoutedEventArgs e)
+        {
+            _navDecade = Math.Clamp(DateTime.Today.Year / 10 * 10, 1900, 2990);
+            SetMode(ViewMode.Years);
+            AllRequested?.Invoke(this, EventArgs.Empty);
+        }
     }
 }

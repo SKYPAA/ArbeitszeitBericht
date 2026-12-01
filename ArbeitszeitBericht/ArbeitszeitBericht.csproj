@@ -8,9 +8,15 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<EnableWindowsTargeting>true</EnableWindowsTargeting>
 		<ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
-		<Version>1.19.2.0</Version>
+		<Version>1.19.4.0</Version>
 		<AssemblyVersion>1.19.0.0</AssemblyVersion>
-		<FileVersion>1.19.2.0</FileVersion>
+		<FileVersion>1.19.4.0</FileVersion>
+	</PropertyGroup>
+
+	<!-- Every local build (Debug and Release) gets the blue "DEV" icon so it can be told apart from an installed release;
+	     only the build of the GitHub release workflow (GITHUB_ACTIONS=true) keeps the normal icon. Made by tools\MakeDevIcon.py. -->
+	<PropertyGroup Condition="'$(GITHUB_ACTIONS)' != 'true'">
+		<ApplicationIcon>Resources\AppIcon.Dev.ico</ApplicationIcon>
 	</PropertyGroup>
 
 	<ItemGroup>

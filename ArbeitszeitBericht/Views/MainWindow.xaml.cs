@@ -2514,9 +2514,8 @@ namespace ArbeitszeitBericht.Views
     {
       if (_calendarMode)
       {
-        if (!DatePickerFrom.SelectedDate.HasValue || !DatePickerTo.SelectedDate.HasValue) return;
-        var (from, to) = Helpers.PeriodSelection.ContainingToday(DatePickerFrom.SelectedDate.Value, DatePickerTo.SelectedDate.Value, DateTime.Today);
-        ApplyCalendarPeriod(from, to);
+        // Always the day preset: only today is selected (and the calendar returns to the day view).
+        ApplyCalendarPeriod(DateTime.Today, DateTime.Today);
         return;
       }
 
