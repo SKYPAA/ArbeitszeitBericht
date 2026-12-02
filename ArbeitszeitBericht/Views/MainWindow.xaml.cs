@@ -2537,6 +2537,18 @@ namespace ArbeitszeitBericht.Views
       SettingsCtrl?.ShowDatabaseTab();
     }
 
+    /// <summary>Opens Einstellungen &gt; Info &amp; Diagnose (the update toast leads here).</summary>
+    public void ShowUpdateInfo()
+    {
+      if (WindowState == WindowState.Minimized)
+      {
+        WindowState = WindowState.Normal;
+      }
+      Activate();
+      SelectSettingsView();
+      SettingsCtrl?.ShowInfoTab();
+    }
+
     private void SettingsCtrl_DatabasePathChanged(object? sender, string newPath)
     {
       TextBoxDataPath.Text = newPath;

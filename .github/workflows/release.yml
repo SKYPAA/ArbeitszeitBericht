@@ -1,0 +1,60 @@
+﻿# Builds the app and publishes it as a GitHub Release.
+# BACKPORT branch: this old version only got the update check/updater on top; its releases are never marked "latest".
+#
+#   git tag v1.19.0.0
+#   git push origin v1.19.0.0
+#
+# The tag must equal <Version> in ArbeitszeitBericht/ArbeitszeitBericht.csproj (the build fails otherwise). The release
+# gets ONE asset: ArbeitszeitBericht-<version>-win-x64.zip with the self-contained app (no .NET install needed).
+# The app's update check (Services/UpdateService.cs) reads the newest release, compares its tag with its own version and
+# installs from that zip - so keep the asset name pattern "*.zip" and the app files at the zip's root.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write   # create the release and upload the asset
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Tag must match the project version
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'.TrimStart('v')
+          $version = ([xml](Get-Content ArbeitszeitBericht/ArbeitszeitBericht.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($tag -ne $version) { throw "Tag v$tag does not match <Version> $version in ArbeitszeitBericht.csproj" }
+
+      - name: Publish
+        run: dotnet publish ArbeitszeitBericht/ArbeitszeitBericht.csproj -c Release -r win-x64 --self-contained true -o publish
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          $name = "ArbeitszeitBericht-$('${{ github.ref_name }}'.TrimStart('v'))-win-x64.zip"
+          Compress-Archive -Path publish/* -DestinationPath $name
+          "ASSET=$name" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Create release / attach zip
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Works both for a plain tag push (creates the release) and for a release made in the GitHub web interface
+        # (creating it there also creates the tag, which starts this workflow: the zip is then added to that release).
+        run: |
+          gh release view '${{ github.ref_name }}' *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload '${{ github.ref_name }}' $env:ASSET --clobber
+          } else {
+            gh release create '${{ github.ref_name }}' $env:ASSET --title '${{ github.ref_name }}' --generate-notes --latest=false
+          }
