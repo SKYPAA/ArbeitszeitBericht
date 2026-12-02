@@ -914,10 +914,13 @@ namespace ArbeitszeitBericht.Views
         private void ButtonQuickWeek_Click(object sender, RoutedEventArgs e)
         {
             var (from, to) = PeriodSelection.WeekContaining(_selFrom);
+            // Woche shows the days of the month the selection is in (the week's other days are the grid's neighbours).
+            if (_selFrom.Year != _display.Year || _selFrom.Month != _display.Month) SetDisplay(_selFrom, raise: true);
+            if (_mode != ViewMode.Days) SetMode(ViewMode.Days);
             Select(from, to);
         }
 
-        // The quick buttons also zoom the calendar to the kind of period they pick: Monat = the days of that month,
+        // The quick buttons also zoom the calendar to the kind of period they pick: Woche and Monat = the days of that month,
         // Jahr = the months of that year, Alle = the years of today's decade (where "Alle" ends). The host's echo of
         // the selection (SetSelection with ensureMonthVisible = false) leaves the zoom alone.
         private void ButtonQuickMonth_Click(object sender, RoutedEventArgs e)
