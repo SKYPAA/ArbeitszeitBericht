@@ -808,60 +808,13 @@ namespace ArbeitszeitBericht.Views
             BreakWarningsSettingChanged?.Invoke(this, isEnabled);
         }
 
-        // ---- Datenprüfung: which rules run (the view re-reads the options each time it is shown) ----
-
-        private readonly Dictionary<Helpers.PlausibilityRule, CheckBox> _plausibilityRuleBoxes = new();
-
-        // One check box + hint per rule, built once from the rule list so the settings and the rules
-        // can never disagree about which rules exist.
-        private void BuildPlausibilityRuleBoxes()
-        {
-            if (_plausibilityRuleBoxes.Count > 0) return;
-
-            foreach (var rule in Enum.GetValues<Helpers.PlausibilityRule>())
-            {
-                var box = new CheckBox
-                {
-                    Content = Helpers.PlausibilityCheck.Title(rule),
-                    FontSize = 13,
-                    FontWeight = FontWeights.SemiBold,
-                    Tag = rule,
-                    Margin = new Thickness(0, 6, 0, 0)
-                };
-                box.Click += CheckBoxPlausibilityRule_Click;
-                _plausibilityRuleBoxes[rule] = box;
-
-                var hint = new TextBlock
-                {
-                    Text = Helpers.PlausibilityCheck.Description(rule),
-                    FontSize = 11,
-                    Margin = new Thickness(24, 2, 0, 4),
-                    TextWrapping = TextWrapping.Wrap
-                };
-                hint.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryTextBrush");
-
-                PanelPlausibilityRules.Children.Add(box);
-                PanelPlausibilityRules.Children.Add(hint);
-            }
-        }
+        // ---- Datenprüfung: the limit of the rule "Sehr langer Block" (the view re-reads it each time it is shown).
+        // Which rules are shown is the view's own rule filter, not a setting here.
 
         private void RefreshPlausibilitySettingsUI()
         {
-            BuildPlausibilityRuleBoxes();
-
             var options = Services.PlausibilityService.OptionsFromSettings();
-            foreach (var (rule, box) in _plausibilityRuleBoxes)
-            {
-                box.IsChecked = options.Enabled.Contains(rule);
-            }
             TextPlausibilityLongBlockHours.Text = options.LongBlockHours.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
-        }
-
-        private void CheckBoxPlausibilityRule_Click(object sender, RoutedEventArgs e)
-        {
-            var disabled = _plausibilityRuleBoxes.Where(pair => pair.Value.IsChecked != true).Select(pair => pair.Key);
-            Properties.Settings.Default.PlausibilityDisabledRules = Helpers.PlausibilityOptions.SerializeDisabled(disabled);
-            Properties.Settings.Default.Save();
         }
 
         private void TextPlausibilityLongBlockHours_LostFocus(object sender, RoutedEventArgs e)

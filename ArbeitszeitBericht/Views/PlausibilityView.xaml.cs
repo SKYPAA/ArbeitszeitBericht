@@ -58,6 +58,14 @@ namespace ArbeitszeitBericht.Views
         private List<PlausibilityFinding> _all = [];
         private string _periodText = string.Empty;
 
+        // The preset period follows today (a new week/month/year when the app runs past its end) until the user
+        // navigates to another period with the ‹ › buttons; navigating back to the current one makes it follow again.
+        private bool _followToday = true;
+
+        // The rule filter: the rules whose findings are NOT shown. Display only (every rule always runs), so a change
+        // needs no re-check. Set by a right-click on the "Regel" column; remembered across sessions.
+        private readonly HashSet<PlausibilityRule> _hiddenRules = [];
+
         /// <summary>Raised to open a day in the editor (double click, Enter, "Im Editor öffnen").</summary>
         public event EventHandler<DateTime>? OpenEditorRequested;
 
@@ -65,6 +73,8 @@ namespace ArbeitszeitBericht.Views
         {
             InitializeComponent();
             SetPeriodToPreset("Monat");
+            _hiddenRules.UnionWith(PlausibilityService.HiddenRulesFromSettings());
+            UpdateRuleHeader();
         }
 
         // ------------------------------------------------------------------ host API
@@ -87,6 +97,8 @@ namespace ArbeitszeitBericht.Views
 
         private bool RefreshPresetPeriod()
         {
+            if (!_followToday) return false;
+
             foreach (var radio in new[] { RadioPresetWoche, RadioPresetMonat, RadioPresetJahr })
             {
                 if (radio.IsChecked != true || radio.Tag is not string preset) continue;
@@ -152,7 +164,9 @@ namespace ArbeitszeitBericht.Views
         {
             if (sender is not RadioButton { Tag: string preset }) return;
 
+            _followToday = true;
             if (preset != "Alle") SetPeriodToPreset(preset);
+            UpdateNavigatorState();
             _ = RunCheckAsync();
         }
 
@@ -165,6 +179,7 @@ namespace ArbeitszeitBericht.Views
             {
                 radio.IsChecked = false;
             }
+            UpdateNavigatorState();
 
             if (DatePickerFrom.SelectedDate.HasValue && DatePickerTo.SelectedDate.HasValue)
             {
@@ -172,10 +187,53 @@ namespace ArbeitszeitBericht.Views
             }
         }
 
+        // ------------------------------------------------------------------ navigator
+
+        /// <summary>"Alle" spans the whole history: there is no previous or next period to go to.</summary>
+        private void UpdateNavigatorState()
+        {
+            bool enabled = RadioPresetAlle.IsChecked != true;
+            ButtonPreviousPeriod.IsEnabled = enabled;
+            ButtonNextPeriod.IsEnabled = enabled;
+            ButtonTodayPeriod.IsEnabled = enabled;
+        }
+
+        private void ButtonPreviousPeriod_Click(object sender, RoutedEventArgs e) => StepPeriod(-1);
+
+        private void ButtonNextPeriod_Click(object sender, RoutedEventArgs e) => StepPeriod(1);
+
+        private void ButtonTodayPeriod_Click(object sender, RoutedEventArgs e)
+        {
+            if (DatePickerFrom.SelectedDate is not { } from || DatePickerTo.SelectedDate is not { } to) return;
+
+            // The period of the same kind that contains today (a custom range becomes today).
+            var (newFrom, newTo) = PeriodSelection.ContainingToday(from, to, DateTime.Today);
+            GoToPeriod(newFrom, newTo);
+        }
+
+        private void StepPeriod(int direction)
+        {
+            if (DatePickerFrom.SelectedDate is not { } from || DatePickerTo.SelectedDate is not { } to) return;
+
+            // The same step as the dashboard: a week/month/year by one unit, any other range by its own length.
+            var (newFrom, newTo) = PeriodSelection.Step(from, to, direction);
+            GoToPeriod(newFrom, newTo);
+        }
+
+        private void GoToPeriod(DateTime from, DateTime to)
+        {
+            if (DatePickerFrom.SelectedDate == from && DatePickerTo.SelectedDate == to) return;
+
+            DateTime today = DateTime.Today;
+            _followToday = from <= today && today <= to;
+            SetPickers(from, to);
+            _ = RunCheckAsync();
+        }
+
         // ------------------------------------------------------------------ the check
 
         private static string OptionsKey() =>
-            Properties.Settings.Default.PlausibilityDisabledRules + "|" + Properties.Settings.Default.PlausibilityLongBlockHours.ToString("R", CultureInfo.InvariantCulture);
+            Properties.Settings.Default.PlausibilityLongBlockHours.ToString("R", CultureInfo.InvariantCulture);
 
         private async Task RunCheckAsync()
         {
@@ -254,11 +312,105 @@ namespace ArbeitszeitBericht.Views
 
         private void ButtonRecheck_Click(object sender, RoutedEventArgs e) => _ = RunCheckAsync();
 
+        // ------------------------------------------------------------------ rule filter (right-click on the "Regel" column)
+
+        private static DataGridColumn? FindColumn(DependencyObject? element)
+        {
+            while (element != null)
+            {
+                if (element is System.Windows.Controls.Primitives.DataGridColumnHeader header) return header.Column;
+                if (element is DataGridCell cell) return cell.Column;
+                element = element is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
+            }
+            return null;
+        }
+
+        private void DataGridFindings_PreviewMouseRightButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (e.OriginalSource is DependencyObject source && FindColumn(source) == ColumnRule)
+            {
+                ShowRuleFilterMenu();
+                e.Handled = true;
+            }
+        }
+
+        /// <summary>
+        /// The rule filter menu: one check item per rule with the number of findings it has in the period, so several
+        /// rules can be switched on and off (the menu stays open while ticking). Built per opening, so the counts are
+        /// current and the theme styles it like every other context menu.
+        /// </summary>
+        private void ShowRuleFilterMenu()
+        {
+            var menu = new ContextMenu
+            {
+                PlacementTarget = DataGridFindings,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint
+            };
+
+            var showAll = new MenuItem { Header = "Alle Regeln anzeigen" };
+            showAll.Click += (_, _) => SetHiddenRules([]);
+            menu.Items.Add(showAll);
+
+            var hideAll = new MenuItem { Header = "Alle Regeln ausblenden" };
+            hideAll.Click += (_, _) => SetHiddenRules(Enum.GetValues<PlausibilityRule>());
+            menu.Items.Add(hideAll);
+
+            menu.Items.Add(new Separator());
+
+            foreach (var rule in Enum.GetValues<PlausibilityRule>())
+            {
+                int count = _all.Count(f => f.Rule == rule);
+                var item = new MenuItem
+                {
+                    Header = $"{PlausibilityCheck.Title(rule)} ({count})",
+                    ToolTip = PlausibilityCheck.Description(rule),
+                    IsCheckable = true,
+                    IsChecked = !_hiddenRules.Contains(rule),
+                    StaysOpenOnClick = true
+                };
+                PlausibilityRule captured = rule;
+                item.Click += (sender, _) =>
+                {
+                    bool shown = ((MenuItem)sender).IsChecked;
+                    if (shown) _hiddenRules.Remove(captured); else _hiddenRules.Add(captured);
+                    RuleFilterChanged();
+                };
+                menu.Items.Add(item);
+            }
+
+            menu.IsOpen = true;
+        }
+
+        private void SetHiddenRules(IEnumerable<PlausibilityRule> hidden)
+        {
+            _hiddenRules.Clear();
+            _hiddenRules.UnionWith(hidden);
+            RuleFilterChanged();
+        }
+
+        private void RuleFilterChanged()
+        {
+            PlausibilityService.SaveHiddenRules(_hiddenRules);
+            ApplyFilter();
+        }
+
+        /// <summary>The header of the rule column says when the filter hides rules ("Regel (6 von 9)").</summary>
+        private void UpdateRuleHeader()
+        {
+            int total = Enum.GetValues<PlausibilityRule>().Length;
+            int shown = total - _hiddenRules.Count;
+            ColumnRule.Header = _hiddenRules.Count == 0 ? "Regel" : $"Regel ({shown} von {total})";
+        }
+
+        /// <summary>The findings of the rules the filter lets through.</summary>
+        private IEnumerable<PlausibilityFinding> RuleFiltered() => _all.Where(f => !_hiddenRules.Contains(f.Rule));
+
         private void UpdateCounts()
         {
-            int errors = _all.Count(f => f.Severity == PlausibilitySeverity.Error);
-            int warnings = _all.Count(f => f.Severity == PlausibilitySeverity.Warning);
-            int hints = _all.Count(f => f.Severity == PlausibilitySeverity.Hint);
+            var visible = RuleFiltered().ToList();
+            int errors = visible.Count(f => f.Severity == PlausibilitySeverity.Error);
+            int warnings = visible.Count(f => f.Severity == PlausibilitySeverity.Warning);
+            int hints = visible.Count(f => f.Severity == PlausibilitySeverity.Hint);
             TextErrorCount.Text = $"Fehler {errors}";
             TextWarningCount.Text = $"Warnungen {warnings}";
             TextHintCount.Text = $"Hinweise {hints}";
@@ -266,9 +418,10 @@ namespace ArbeitszeitBericht.Views
 
         private void ApplyFilter()
         {
+            UpdateRuleHeader();
             UpdateCounts();
 
-            var rows = _all
+            var rows = RuleFiltered()
                 .Where(f => f.Severity switch
                 {
                     PlausibilitySeverity.Error => ToggleError.IsChecked == true,
@@ -287,7 +440,7 @@ namespace ArbeitszeitBericht.Views
             }
             else if (rows.Count == 0)
             {
-                ShowState(IconKind.Info, "PrimaryBrush", "Alle Auffälligkeiten sind ausgeblendet", "Schalten Sie oben eine Art wieder ein, um sie zu sehen.", showIcon: true);
+                ShowState(IconKind.Info, "PrimaryBrush", "Keine Auffälligkeiten mit diesen Filtern", "Schalten Sie oben eine Art wieder ein oder wählen Sie per Rechtsklick auf die Spalte „Regel“ weitere Regeln aus.", showIcon: true);
             }
             else
             {

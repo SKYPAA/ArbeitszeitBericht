@@ -9,9 +9,22 @@ namespace ArbeitszeitBericht.Services
     /// </summary>
     public static class PlausibilityService
     {
-        /// <summary>The options the user chose in Einstellungen > Zeiterfassung.</summary>
+        /// <summary>
+        /// Every rule runs; the one number (the "Sehr langer Block" limit) comes from Einstellungen > Zeiterfassung.
+        /// Which rules are SHOWN is the view's rule filter (<see cref="HiddenRulesFromSettings"/>), applied to the findings.
+        /// </summary>
         public static PlausibilityOptions OptionsFromSettings() =>
-            PlausibilityOptions.FromStored(Properties.Settings.Default.PlausibilityDisabledRules, Properties.Settings.Default.PlausibilityLongBlockHours);
+            PlausibilityOptions.FromStored(Properties.Settings.Default.PlausibilityLongBlockHours);
+
+        /// <summary>The rules the user hid with the rule filter of the view (stored in <c>PlausibilityDisabledRules</c>).</summary>
+        public static List<PlausibilityRule> HiddenRulesFromSettings() =>
+            PlausibilityOptions.ParseHidden(Properties.Settings.Default.PlausibilityDisabledRules);
+
+        public static void SaveHiddenRules(IEnumerable<PlausibilityRule> hidden)
+        {
+            Properties.Settings.Default.PlausibilityDisabledRules = PlausibilityOptions.SerializeHidden(hidden);
+            Properties.Settings.Default.Save();
+        }
 
         public static List<PlausibilityFinding> Check(string databasePath, DateTime from, DateTime to, DateTime today, PlausibilityOptions options, CancellationToken cancellationToken = default)
         {

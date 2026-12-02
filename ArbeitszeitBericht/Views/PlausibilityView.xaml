@@ -75,6 +75,37 @@
             </Setter>
         </Style>
 
+        <!-- Period navigator (‹ ›) and "Heute": the face of the dashboard's stepper buttons, from the same tokens. -->
+        <Style x:Key="PlausibilityNavButtonStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="MinWidth" Value="30"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="{DynamicResource ToolbarFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}"
+                                BorderThickness="1" CornerRadius="6"
+                                helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                Padding="{TemplateBinding Padding}" TextElement.Foreground="{TemplateBinding Foreground}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="b" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- The severity icon of a finding row (one icon per meaning: Error / Warning / Info). -->
         <Style x:Key="SeverityIconStyle" TargetType="local:Icon">
             <Setter Property="Width" Value="14"/>
@@ -116,7 +147,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                     <TextBlock Text="Datenprüfung" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
-                    <TextBlock Text="Listet Auffälligkeiten in den erfassten Zeiten eines Zeitraums, damit sie vor dem Bericht korrigiert werden können. Doppelklick öffnet den Tag im Editor."
+                    <TextBlock Text="Listet Auffälligkeiten in den erfassten Zeiten eines Zeitraums, damit sie vor dem Bericht korrigiert werden können. Doppelklick öffnet den Tag im Editor, ein Rechtsklick auf die Spalte „Regel“ wählt die angezeigten Regeln."
                                FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
                 </StackPanel>
                 <Button Grid.Column="1" x:Name="ButtonRecheck" Width="30" Height="30" Margin="12,0,0,0" VerticalAlignment="Center"
@@ -138,10 +169,18 @@
                 </StackPanel>
             </Border>
 
+            <!-- Navigator: previous / next period of the same kind (week, month, year, or a custom range by its own length), and back to today -->
             <StackPanel Orientation="Horizontal" Margin="0,0,15,8" VerticalAlignment="Center">
+                <Button x:Name="ButtonPreviousPeriod" Style="{StaticResource PlausibilityNavButtonStyle}" Margin="0,0,6,0" Click="ButtonPreviousPeriod_Click" ToolTip="Vorheriger Zeitraum">
+                    <local:Icon Kind="ChevronLeft" Width="12" Height="12"/>
+                </Button>
                 <DatePicker x:Name="DatePickerFrom" Width="105" SelectedDateChanged="DatePicker_SelectedDateChanged"/>
                 <TextBlock Text="bis" VerticalAlignment="Center" Margin="6,0" Foreground="{DynamicResource SecondaryTextBrush}" FontWeight="SemiBold" FontSize="11"/>
                 <DatePicker x:Name="DatePickerTo" Width="105" SelectedDateChanged="DatePicker_SelectedDateChanged"/>
+                <Button x:Name="ButtonNextPeriod" Style="{StaticResource PlausibilityNavButtonStyle}" Margin="6,0,0,0" Click="ButtonNextPeriod_Click" ToolTip="Nächster Zeitraum">
+                    <local:Icon Kind="ChevronRight" Width="12" Height="12"/>
+                </Button>
+                <Button x:Name="ButtonTodayPeriod" Style="{StaticResource PlausibilityNavButtonStyle}" Content="Heute" Margin="6,0,0,0" Click="ButtonTodayPeriod_Click" ToolTip="Zum aktuellen Zeitraum springen"/>
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" Margin="0,0,0,8" VerticalAlignment="Center">
@@ -180,6 +219,7 @@
                       SelectionChanged="DataGridFindings_SelectionChanged"
                       MouseDoubleClick="DataGridFindings_MouseDoubleClick"
                       PreviewKeyDown="DataGridFindings_PreviewKeyDown"
+                      PreviewMouseRightButtonUp="DataGridFindings_PreviewMouseRightButtonUp"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <DataGrid.Columns>
                     <DataGridTemplateColumn Header="Art" SortMemberPath="SeverityOrder" Width="Auto" MinWidth="110">
@@ -193,7 +233,8 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Datum" Binding="{Binding DateText}" SortMemberPath="Date" Width="Auto" MinWidth="120"/>
-                    <DataGridTextColumn Header="Regel" Binding="{Binding RuleTitle}" Width="Auto" MinWidth="150"/>
+                    <!-- Right-click on the header or a cell opens the rule filter (the header text shows when it is active). -->
+                    <DataGridTextColumn x:Name="ColumnRule" Header="Regel" Binding="{Binding RuleTitle}" Width="Auto" MinWidth="170"/>
                     <DataGridTextColumn Header="Meldung" Binding="{Binding Message}" Width="*" MinWidth="200" ElementStyle="{StaticResource WrappedMessageStyle}"/>
                 </DataGrid.Columns>
             </DataGrid>

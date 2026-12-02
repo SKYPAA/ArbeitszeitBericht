@@ -15,12 +15,18 @@ namespace ArbeitszeitBericht.Helpers
         Hint = 2
     }
 
-    /// <summary>The rules of the data check. The name is what is stored in the setting <c>PlausibilityDisabledRules</c>.</summary>
+    /// <summary>
+    /// The rules of the data check. The name is what is stored in the setting <c>PlausibilityDisabledRules</c>
+    /// (the rules hidden in the view's rule filter; the setting name dates from when it was a check box in the settings).
+    /// </summary>
     public enum PlausibilityRule
     {
         NoFeierabend,
         MissingDay,
-        ArbZg,
+        /// <summary>ArbZG §3: more than 10 hours of work in a day.</summary>
+        ArbZgMaxHours,
+        /// <summary>ArbZG §4: too little break for the hours worked.</summary>
+        ArbZgBreak,
         RestPeriod,
         LongBlock,
         DeletedProject,
@@ -36,7 +42,7 @@ namespace ArbeitszeitBericht.Helpers
 
     public sealed record PlausibilityFinding(DateTime Date, PlausibilitySeverity Severity, PlausibilityRule Rule, string Message);
 
-    /// <summary>Which rules run and the one number a rule needs.</summary>
+    /// <summary>Which rules run and the one number a rule needs. The app always runs every rule; the view only hides findings.</summary>
     public sealed class PlausibilityOptions
     {
         public const double DefaultLongBlockHours = 6.0;
@@ -51,27 +57,39 @@ namespace ArbeitszeitBericht.Helpers
         public static PlausibilityOptions Only(PlausibilityRule rule, double longBlockHours = DefaultLongBlockHours) =>
             new() { Enabled = [rule], LongBlockHours = longBlockHours };
 
-        /// <summary>Builds the options from the stored text (comma-separated names of the DISABLED rules; unknown names are ignored).</summary>
-        public static PlausibilityOptions FromStored(string? disabledRules, double longBlockHours)
+        /// <summary>Every rule on, the "Sehr langer Block" limit from the stored number (invalid values fall back to the default).</summary>
+        public static PlausibilityOptions FromStored(double longBlockHours)
         {
-            var enabled = new HashSet<PlausibilityRule>(Enum.GetValues<PlausibilityRule>());
-            foreach (var disabled in ParseDisabled(disabledRules)) enabled.Remove(disabled);
             if (double.IsNaN(longBlockHours) || longBlockHours <= 0) longBlockHours = DefaultLongBlockHours;
-            return new PlausibilityOptions { Enabled = enabled, LongBlockHours = Math.Min(longBlockHours, 24.0) };
+            return new PlausibilityOptions { LongBlockHours = Math.Min(longBlockHours, 24.0) };
         }
 
-        public static List<PlausibilityRule> ParseDisabled(string? stored)
+        /// <summary>
+        /// The rules named in the stored text (comma-separated; unknown names are ignored). The old combined rule
+        /// "ArbZg" (before §3 and §4 were split) stands for both of its successors.
+        /// </summary>
+        public static List<PlausibilityRule> ParseHidden(string? stored)
         {
             var result = new List<PlausibilityRule>();
             foreach (var part in (stored ?? string.Empty).Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                if (Enum.TryParse(part, ignoreCase: true, out PlausibilityRule rule) && !result.Contains(rule)) result.Add(rule);
+                if (string.Equals(part, "ArbZg", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var successor in new[] { PlausibilityRule.ArbZgMaxHours, PlausibilityRule.ArbZgBreak })
+                    {
+                        if (!result.Contains(successor)) result.Add(successor);
+                    }
+                }
+                else if (Enum.TryParse(part, ignoreCase: true, out PlausibilityRule rule) && Enum.IsDefined(rule) && !result.Contains(rule))
+                {
+                    result.Add(rule);
+                }
             }
             return result;
         }
 
-        public static string SerializeDisabled(IEnumerable<PlausibilityRule> disabled) =>
-            string.Join(",", disabled.Distinct().OrderBy(r => (int)r).Select(r => r.ToString()));
+        public static string SerializeHidden(IEnumerable<PlausibilityRule> hidden) =>
+            string.Join(",", hidden.Distinct().OrderBy(r => (int)r).Select(r => r.ToString()));
     }
 
     /// <summary>Everything a rule may look at. Plain data: no database, no settings.</summary>
@@ -111,7 +129,7 @@ namespace ArbeitszeitBericht.Helpers
     /// <c>DatabaseService.ReadRange</c> and <see cref="LiveTracker"/> (<see cref="LiveTracker.IsWorkProject"/>,
     /// <see cref="DatabaseService.IsAbsenceProject"/>, the holiday rules of <see cref="TargetHoursConfig"/>).
     /// <para>Today is a day in progress, so it is skipped by the rules that need a finished day: NoFeierabend,
-    /// ArbZG break shortage (the §3 maximum is reported even today, it can only get worse), the "only Pause" check
+    /// ArbZG §4 break shortage (the §3 maximum is reported even today, it can only get worse), the "only Pause" check
     /// of BrokenRows.</para>
     /// </summary>
     public static class PlausibilityCheck
@@ -122,7 +140,8 @@ namespace ArbeitszeitBericht.Helpers
         [
             (PlausibilityRule.NoFeierabend, NoFeierabend),
             (PlausibilityRule.MissingDay, MissingDay),
-            (PlausibilityRule.ArbZg, ArbZg),
+            (PlausibilityRule.ArbZgMaxHours, ArbZgMaxHours),
+            (PlausibilityRule.ArbZgBreak, ArbZgBreak),
             (PlausibilityRule.RestPeriod, RestPeriod),
             (PlausibilityRule.LongBlock, LongBlock),
             (PlausibilityRule.DeletedProject, DeletedProject),
@@ -130,13 +149,14 @@ namespace ArbeitszeitBericht.Helpers
             (PlausibilityRule.BrokenRows, BrokenRows),
         ];
 
-        /// <summary>German name of a rule (settings and the finding list).</summary>
+        /// <summary>German name of a rule (the finding list and its rule filter).</summary>
         public static string Title(PlausibilityRule rule) => rule switch
         {
             PlausibilityRule.NoFeierabend => "Kein Feierabend",
             PlausibilityRule.MissingDay => "Fehlender Arbeitstag",
-            PlausibilityRule.ArbZg => "Arbeitszeitgesetz (§3/§4)",
-            PlausibilityRule.RestPeriod => "Ruhezeit (§5)",
+            PlausibilityRule.ArbZgMaxHours => "Höchstarbeitszeit (ArbZG §3)",
+            PlausibilityRule.ArbZgBreak => "Ruhepausen (ArbZG §4)",
+            PlausibilityRule.RestPeriod => "Ruhezeit (ArbZG §5)",
             PlausibilityRule.LongBlock => "Sehr langer Block",
             PlausibilityRule.DeletedProject => "Projekt „Gelöscht“",
             PlausibilityRule.Unusual => "Ungewöhnliche Buchung",
@@ -144,12 +164,13 @@ namespace ArbeitszeitBericht.Helpers
             _ => rule.ToString()
         };
 
-        /// <summary>One sentence for the settings card.</summary>
+        /// <summary>One sentence about what a rule finds (tooltip of the rule filter).</summary>
         public static string Description(PlausibilityRule rule) => rule switch
         {
             PlausibilityRule.NoFeierabend => "Ein vergangener Tag mit Arbeit endet nicht mit „Feierabend“.",
             PlausibilityRule.MissingDay => "Ein vergangener Arbeitstag (Soll > 0) ohne jeden Eintrag.",
-            PlausibilityRule.ArbZg => "Mehr als 10 Std. Arbeit oder zu wenig Pause (30/45 Min.).",
+            PlausibilityRule.ArbZgMaxHours => "Mehr als 10 Std. Arbeit an einem Tag.",
+            PlausibilityRule.ArbZgBreak => "Zu wenig Pause: unter 30 Min. bei mehr als 6 Std., unter 45 Min. bei mehr als 9 Std. Arbeit.",
             PlausibilityRule.RestPeriod => "Weniger als 11 Std. zwischen Feierabend und Arbeitsbeginn am nächsten Tag.",
             PlausibilityRule.LongBlock => "Ein einzelner Arbeitsblock ist länger als der eingestellte Wert (vergessener Projektwechsel).",
             PlausibilityRule.DeletedProject => "Buchungen auf „Gelöscht“ (Reste gelöschter Projekte).",
@@ -264,21 +285,38 @@ namespace ArbeitszeitBericht.Helpers
 
         // ---------------------------------------------------------------- rule 3
 
-        /// <summary>ArbZG §3/§4 through <see cref="ArbZgHelper.CheckRules"/> (the thresholds live there).</summary>
-        public static IEnumerable<PlausibilityFinding> ArbZg(PlausibilityContext c)
+        /// <summary>ArbZG §3: more than 10 hours of work in a day (<see cref="ArbZgHelper.CheckMaxWorkTime"/>; reported even today, it can only get worse).</summary>
+        public static IEnumerable<PlausibilityFinding> ArbZgMaxHours(PlausibilityContext c)
         {
             foreach (var day in c.PeriodDays())
             {
+                var warning = ArbZgHelper.CheckMaxWorkTime(WorkOf(day));
+                if (!warning.HasWarning || warning.Message == null) continue;
+
+                yield return Finding(day.Date, PlausibilitySeverity.Error, PlausibilityRule.ArbZgMaxHours, warning.Message);
+            }
+        }
+
+        // ---------------------------------------------------------------- rule 3b
+
+        /// <summary>
+        /// ArbZG §4: too little break for the hours worked (<see cref="ArbZgHelper.CheckBreak"/>). Independent of §3, so a
+        /// day over 10 hours without a break is reported by both rules. Today's break may simply not have been taken yet,
+        /// so today is skipped.
+        /// </summary>
+        public static IEnumerable<PlausibilityFinding> ArbZgBreak(PlausibilityContext c)
+        {
+            foreach (var day in c.PeriodDays())
+            {
+                if (day.Date >= c.Today) continue;
+
                 TimeSpan work = WorkOf(day);
                 if (work <= TimeSpan.Zero) continue;
 
-                var warning = ArbZgHelper.CheckRules(work, BreakOf(day));
+                var warning = ArbZgHelper.CheckBreak(work, BreakOf(day));
                 if (!warning.HasWarning || warning.Message == null) continue;
 
-                // Today's break may simply not have been taken yet: only the maximum can be reported.
-                if (day.Date >= c.Today && !warning.IsSevere) continue;
-
-                yield return Finding(day.Date, warning.IsSevere ? PlausibilitySeverity.Error : PlausibilitySeverity.Warning, PlausibilityRule.ArbZg, warning.Message);
+                yield return Finding(day.Date, PlausibilitySeverity.Warning, PlausibilityRule.ArbZgBreak, warning.Message);
             }
         }
 

@@ -8,15 +8,18 @@ namespace ArbeitszeitBericht.Helpers
   {
     /// <summary>
     /// Prüft die geleistete Arbeitszeit und Pausenzeit auf Konformität mit dem Arbeitszeitgesetz (ArbZG §3 und §4).
+    /// Die Höchstarbeitszeit (§3) hat Vorrang: wird sie überschritten, kommt nur diese Meldung (so zeigt es der Editor).
+    /// Wer beide Regeln getrennt braucht, nutzt <see cref="CheckMaxWorkTime"/> und <see cref="CheckBreak"/>.
     /// </summary>
     public static ArbZgWarning CheckRules(TimeSpan workDuration, TimeSpan breakDuration)
     {
-      if (workDuration <= TimeSpan.Zero)
-      {
-        return new ArbZgWarning(false, null, false);
-      }
+      var max = CheckMaxWorkTime(workDuration);
+      return max.HasWarning ? max : CheckBreak(workDuration, breakDuration);
+    }
 
-      // 1. Höchstarbeitszeit-Prüfung (ArbZG § 3: Max. 10 Stunden)
+    /// <summary>ArbZG § 3: Höchstarbeitszeit (max. 10 Stunden am Tag).</summary>
+    public static ArbZgWarning CheckMaxWorkTime(TimeSpan workDuration)
+    {
       if (workDuration > TimeSpan.FromHours(10))
       {
         return new ArbZgWarning(
@@ -26,7 +29,17 @@ namespace ArbeitszeitBericht.Helpers
         );
       }
 
-      // 2. Pausen-Prüfung bei > 9 Stunden (ArbZG § 4: Mindestens 45 Minuten)
+      return new ArbZgWarning(false, null, false);
+    }
+
+    /// <summary>ArbZG § 4: Ruhepausen (mind. 30 Minuten bei mehr als 6 Stunden, mind. 45 Minuten bei mehr als 9 Stunden Arbeit).</summary>
+    public static ArbZgWarning CheckBreak(TimeSpan workDuration, TimeSpan breakDuration)
+    {
+      if (workDuration <= TimeSpan.Zero)
+      {
+        return new ArbZgWarning(false, null, false);
+      }
+
       if (workDuration > TimeSpan.FromHours(9))
       {
         if (breakDuration < TimeSpan.FromMinutes(45))
@@ -39,7 +52,6 @@ namespace ArbeitszeitBericht.Helpers
           );
         }
       }
-      // 3. Pausen-Prüfung bei > 6 bis 9 Stunden (ArbZG § 4: Mindestens 30 Minuten)
       else if (workDuration > TimeSpan.FromHours(6))
       {
         if (breakDuration < TimeSpan.FromMinutes(30))

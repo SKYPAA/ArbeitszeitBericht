@@ -143,38 +143,81 @@ public class PlausibilityCheckTests
         Assert.Empty(noFridayTarget);
     }
 
-    // ------------------------------------------------------------------ rule 3: ArbZG
+    // ------------------------------------------------------------------ rule 3: ArbZG §3 (maximum) and §4 (break), two rules
 
     [Fact]
-    public void ArbZg_UsesTheHelpersThresholdsAndMessages()
+    public void ArbZgMaxHours_IsAnErrorAboveTenHoursAndUsesTheHelpersMessage()
     {
-        var tooLong = Stored(Mon, ("07:00", "A"), ("18:30", "Feierabend"));        // 11:30 h
-        var noBreak = Stored(Tue, ("08:00", "A"), ("15:00", "Feierabend"));         // 7:00 h, no break
-        var fine = Stored(Wed, ("08:00", "A"), ("12:00", "Pause"), ("12:30", "A"), ("16:00", "Feierabend")); // 7:30 h, 30 min break
+        var tooLong = Stored(Mon, ("07:00", "A"), ("12:00", "Pause"), ("13:00", "A"), ("19:30", "Feierabend")); // 11:30 h work, 1 h break
+        var tenExactly = Stored(Tue, ("08:00", "A"), ("12:00", "Pause"), ("12:45", "A"), ("18:45", "Feierabend")); // 10:00 h
 
-        var findings = Run(PlausibilityRule.ArbZg, tooLong, noBreak, fine);
+        var findings = Run(PlausibilityRule.ArbZgMaxHours, tooLong, tenExactly);
 
-        Assert.Equal(2, findings.Count);
-        Assert.Equal(PlausibilitySeverity.Error, findings[0].Severity);
-        Assert.Equal(ArbZgHelper.CheckRules(TimeSpan.FromHours(11.5), TimeSpan.Zero).Message, findings[0].Message);
-        Assert.Equal(PlausibilitySeverity.Warning, findings[1].Severity);
-        Assert.Equal(ArbZgHelper.CheckRules(TimeSpan.FromHours(7), TimeSpan.Zero).Message, findings[1].Message);
+        var f = Assert.Single(findings);
+        Assert.Equal(Mon, f.Date);
+        Assert.Equal(PlausibilitySeverity.Error, f.Severity);
+        Assert.Equal(PlausibilityRule.ArbZgMaxHours, f.Rule);
+        Assert.Equal(ArbZgHelper.CheckMaxWorkTime(TimeSpan.FromHours(11.5)).Message, f.Message);
     }
 
     [Fact]
-    public void ArbZg_TodayOnlyReportsTheMaximumNotAMissingBreak()
+    public void ArbZgMaxHours_IsReportedEvenToday()
+    {
+        var severe = Run(PlausibilityRule.ArbZgMaxHours, Stored(Today, ("06:00", "A"), ("18:00", "A")));
+        Assert.Equal(PlausibilitySeverity.Error, Assert.Single(severe).Severity);
+    }
+
+    [Fact]
+    public void ArbZgBreak_IsAWarningForTooLittleBreakAndUsesTheHelpersMessage()
+    {
+        var noBreak = Stored(Tue, ("08:00", "A"), ("15:00", "Feierabend"));         // 7:00 h, no break
+        var fine = Stored(Wed, ("08:00", "A"), ("12:00", "Pause"), ("12:30", "A"), ("16:00", "Feierabend")); // 7:30 h, 30 min break
+        var needs45 = Stored(Thu, ("08:00", "A"), ("12:00", "Pause"), ("12:30", "A"), ("18:00", "Feierabend")); // 9:30 h, 30 min break
+
+        var findings = Run(PlausibilityRule.ArbZgBreak, noBreak, fine, needs45);
+
+        Assert.Equal(2, findings.Count);
+        Assert.All(findings, f =>
+        {
+            Assert.Equal(PlausibilitySeverity.Warning, f.Severity);
+            Assert.Equal(PlausibilityRule.ArbZgBreak, f.Rule);
+        });
+        Assert.Equal(ArbZgHelper.CheckBreak(TimeSpan.FromHours(7), TimeSpan.Zero).Message, findings[0].Message);
+        Assert.Equal(ArbZgHelper.CheckBreak(TimeSpan.FromHours(9.5), TimeSpan.FromMinutes(30)).Message, findings[1].Message);
+    }
+
+    [Fact]
+    public void ArbZgBreak_SkipsToday()
     {
         // The break of today may not have been taken yet.
-        Assert.Empty(Run(PlausibilityRule.ArbZg, Stored(Today, ("08:00", "A"), ("16:00", "A"))));
+        Assert.Empty(Run(PlausibilityRule.ArbZgBreak, Stored(Today, ("08:00", "A"), ("16:00", "A"))));
+    }
 
-        var severe = Run(PlausibilityRule.ArbZg, Stored(Today, ("06:00", "A"), ("18:00", "A")));
-        Assert.Equal(PlausibilitySeverity.Error, Assert.Single(severe).Severity);
+    [Fact]
+    public void ArbZgMaxHoursAndBreak_AreReportedSeparatelyForTheSameDay()
+    {
+        // 12:00 h without any break breaks §3 AND §4: each rule reports its own finding (the editor's combined check shows only §3).
+        var day = Stored(Mon, ("06:00", "A"), ("18:00", "Feierabend"));
+        var context = new PlausibilityContext([day], Mon, Today, Today, Mon, new TargetHoursConfig(), PlausibilityOptions.Default);
+
+        var arbZg = PlausibilityCheck.Run(context)
+            .Where(f => f.Rule is PlausibilityRule.ArbZgMaxHours or PlausibilityRule.ArbZgBreak)
+            .ToList();
+
+        Assert.Equal(2, arbZg.Count);
+        Assert.Equal(PlausibilityRule.ArbZgMaxHours, arbZg[0].Rule);   // Error sorts first
+        Assert.Equal(PlausibilityRule.ArbZgBreak, arbZg[1].Rule);
+        Assert.Contains("§3", arbZg[0].Message);
+        Assert.Contains("§4", arbZg[1].Message);
+        Assert.Contains("§3", ArbZgHelper.CheckRules(TimeSpan.FromHours(12), TimeSpan.Zero).Message);
     }
 
     [Fact]
     public void ArbZg_AbsenceHoursAreNotWork()
     {
-        Assert.Empty(Run(PlausibilityRule.ArbZg, Stored(Mon, ("08:00", "Urlaub"), ("18:00", "Urlaub"))));
+        var day = Stored(Mon, ("08:00", "Urlaub"), ("18:00", "Urlaub"));
+        Assert.Empty(Run(PlausibilityRule.ArbZgMaxHours, day));
+        Assert.Empty(Run(PlausibilityRule.ArbZgBreak, day));
     }
 
     // ------------------------------------------------------------------ rule 4: rest period
@@ -427,32 +470,46 @@ public class PlausibilityCheckTests
     }
 
     [Fact]
-    public void Run_SkipsDisabledRules()
+    public void Run_SkipsRulesThatAreNotEnabled()
     {
         var day = Stored(Mon, ("08:00", "A"), ("12:00", "Pause"));
         var all = new PlausibilityContext([day], Mon, Mon, Today, Mon, new TargetHoursConfig(), PlausibilityOptions.Default);
-        var none = new PlausibilityContext([day], Mon, Mon, Today, Mon, new TargetHoursConfig(),
-            PlausibilityOptions.FromStored(PlausibilityOptions.SerializeDisabled(Enum.GetValues<PlausibilityRule>()), 6));
+        var none = new PlausibilityContext([day], Mon, Mon, Today, Mon, new TargetHoursConfig(), new PlausibilityOptions { Enabled = [] });
 
         Assert.NotEmpty(PlausibilityCheck.Run(all));
         Assert.Empty(PlausibilityCheck.Run(none));
     }
 
     [Fact]
-    public void Options_StoreAndParseTheDisabledRules()
+    public void Options_AlwaysRunEveryRuleAndClampTheLongBlockLimit()
     {
-        string stored = PlausibilityOptions.SerializeDisabled([PlausibilityRule.LongBlock, PlausibilityRule.NoFeierabend, PlausibilityRule.LongBlock]);
-        Assert.Equal("NoFeierabend,LongBlock", stored);
-
-        var options = PlausibilityOptions.FromStored(stored + ",NotARule", 8);
-        Assert.DoesNotContain(PlausibilityRule.NoFeierabend, options.Enabled);
-        Assert.DoesNotContain(PlausibilityRule.LongBlock, options.Enabled);
-        Assert.Equal(Enum.GetValues<PlausibilityRule>().Length - 2, options.Enabled.Count);
+        var options = PlausibilityOptions.FromStored(8);
+        Assert.Equal(Enum.GetValues<PlausibilityRule>().Length, options.Enabled.Count);
         Assert.Equal(8, options.LongBlockHours);
 
-        Assert.Equal(PlausibilityOptions.DefaultLongBlockHours, PlausibilityOptions.FromStored("", 0).LongBlockHours);
-        Assert.Equal(PlausibilityOptions.DefaultLongBlockHours, PlausibilityOptions.FromStored(null, double.NaN).LongBlockHours);
-        Assert.Equal(Enum.GetValues<PlausibilityRule>().Length, PlausibilityOptions.FromStored(null, 6).Enabled.Count);
+        Assert.Equal(PlausibilityOptions.DefaultLongBlockHours, PlausibilityOptions.FromStored(0).LongBlockHours);
+        Assert.Equal(PlausibilityOptions.DefaultLongBlockHours, PlausibilityOptions.FromStored(double.NaN).LongBlockHours);
+        Assert.Equal(24, PlausibilityOptions.FromStored(99).LongBlockHours);
+    }
+
+    [Fact]
+    public void HiddenRules_AreStoredAndParsed()
+    {
+        string stored = PlausibilityOptions.SerializeHidden([PlausibilityRule.LongBlock, PlausibilityRule.NoFeierabend, PlausibilityRule.LongBlock]);
+        Assert.Equal("NoFeierabend,LongBlock", stored);
+
+        // Unknown names and numbers are ignored.
+        Assert.Equal([PlausibilityRule.NoFeierabend, PlausibilityRule.LongBlock], PlausibilityOptions.ParseHidden(stored + ",NotARule,99"));
+        Assert.Empty(PlausibilityOptions.ParseHidden(null));
+        Assert.Empty(PlausibilityOptions.ParseHidden(""));
+    }
+
+    [Fact]
+    public void HiddenRules_TheOldCombinedArbZgRuleStandsForBothSuccessors()
+    {
+        var hidden = PlausibilityOptions.ParseHidden("MissingDay,ArbZg");
+
+        Assert.Equal([PlausibilityRule.MissingDay, PlausibilityRule.ArbZgMaxHours, PlausibilityRule.ArbZgBreak], hidden);
     }
 
     [Fact]

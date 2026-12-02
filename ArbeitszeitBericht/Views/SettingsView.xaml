@@ -391,16 +391,14 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Datenprüfung (Plausibilitätsprüfung): which rules the sidebar view "Datenprüfung" applies.
-                             The rows are built in code from PlausibilityRule (SettingsView.BuildPlausibilityRuleBoxes). -->
+                        <!-- Datenprüfung (Plausibilitätsprüfung): only the one number a rule needs. Which rules are shown is
+                             chosen in the view itself (right-click on its "Regel" column). -->
                         <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
                             <StackPanel>
                                 <TextBlock Text="Datenprüfung" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
-                                <TextBlock Text="Die Ansicht „Datenprüfung“ (Strg+5) listet Auffälligkeiten in den Zeiten eines Zeitraums. Hier legen Sie fest, welche Regeln geprüft werden." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                                <TextBlock Text="Die Ansicht „Datenprüfung“ (Strg+5) listet Auffälligkeiten in den Zeiten eines Zeitraums. Welche Regeln angezeigt werden, wählen Sie dort mit einem Rechtsklick auf die Spalte „Regel“." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
 
-                                <StackPanel x:Name="PanelPlausibilityRules"/>
-
-                                <WrapPanel Margin="0,6,0,0" VerticalAlignment="Center">
+                                <WrapPanel Margin="0,0,0,0" VerticalAlignment="Center">
                                     <TextBlock Text="„Sehr langer Block“ ab" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,4"/>
                                     <TextBox x:Name="TextPlausibilityLongBlockHours" Width="60" Margin="0,0,8,4" Padding="6,4" FontSize="12" TextAlignment="Center" LostFocus="TextPlausibilityLongBlockHours_LostFocus" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
                                     <TextBlock Text="Stunden am Stück" FontSize="12" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,0,4"/>
