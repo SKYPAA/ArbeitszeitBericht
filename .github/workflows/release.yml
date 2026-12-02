@@ -50,10 +50,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # Works both for a plain tag push (creates the release) and for a release made in the GitHub web interface
         # (creating it there also creates the tag, which starts this workflow: the zip is then added to that release).
+        #
+        # Release notes: if the repository holds release-notes/<tag>.md (e.g. release-notes/v1.20.2.0.md, written before the
+        # tag is pushed) it becomes the body of the release - also of an existing one; otherwise GitHub generates them.
         run: |
+          $notes = 'release-notes/${{ github.ref_name }}.md'
+          $haveNotes = Test-Path $notes
           gh release view '${{ github.ref_name }}' *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload '${{ github.ref_name }}' $env:ASSET --clobber
+            if ($haveNotes) { gh release edit '${{ github.ref_name }}' --notes-file $notes }
+          } elseif ($haveNotes) {
+            gh release create '${{ github.ref_name }}' $env:ASSET --title '${{ github.ref_name }}' --notes-file $notes
           } else {
             gh release create '${{ github.ref_name }}' $env:ASSET --title '${{ github.ref_name }}' --generate-notes
           }
