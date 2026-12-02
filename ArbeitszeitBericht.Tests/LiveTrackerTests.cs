@@ -291,7 +291,7 @@ public class LiveTrackerTests
     [Theory]
     [InlineData(90, false, "1:30")]
     [InlineData(90, true, "+1:30")]
-    [InlineData(-75, true, "−1:15")]
+    [InlineData(-75, true, "-1:15")]
     [InlineData(1500, false, "25:00")]
     public void FormatDuration(int minutes, bool signed, string expected)
     {
