@@ -1,0 +1,228 @@
+<UserControl x:Class="ArbeitszeitBericht.Views.PlausibilityView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
+             xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
+             mc:Ignorable="d"
+             d:DesignHeight="600" d:DesignWidth="900"
+             Foreground="{DynamicResource TextBrush}">
+
+    <UserControl.Resources>
+        <!-- Period presets (Woche / Monat / Jahr / Alle). A selection pill in the same tokens the dashboard's preset
+             pill uses, so it follows Material, Windows 98 and Aero; no sliding motion (the checked one is filled). -->
+        <Style x:Key="PlausibilityPresetStyle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="b" Background="Transparent" BorderBrush="Transparent"
+                                BorderThickness="{DynamicResource SelectedPillRimThickness}" CornerRadius="5"
+                                helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                Padding="{TemplateBinding Padding}" TextElement.Foreground="{TemplateBinding Foreground}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                                <Setter TargetName="b" Property="TextElement.Foreground" Value="{DynamicResource TextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource SelectedPillBrush}"/>
+                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource SelectedPillRimBrush}"/>
+                                <Setter TargetName="b" Property="TextElement.Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Severity filter (Fehler / Warnung / Hinweis): a toolbar face like the period stepper buttons; dimmed while its severity is hidden. -->
+        <Style x:Key="PlausibilitySeverityToggleStyle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="b" Background="{DynamicResource ToolbarFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}"
+                                BorderThickness="1" CornerRadius="6" Opacity="0.55"
+                                helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"
+                                Padding="{TemplateBinding Padding}" TextElement.Foreground="{TemplateBinding Foreground}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="b" Property="Opacity" Value="1"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                                <Setter TargetName="b" Property="Opacity" Value="1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- The severity icon of a finding row (one icon per meaning: Error / Warning / Info). -->
+        <Style x:Key="SeverityIconStyle" TargetType="local:Icon">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Fill" Value="{DynamicResource PrimaryBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Severity}" Value="Error">
+                    <Setter Property="Fill" Value="{DynamicResource ErrorBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Severity}" Value="Warning">
+                    <Setter Property="Fill" Value="{DynamicResource WarningBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="WrappedMessageStyle" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Padding="20,10" Style="{StaticResource ViewHeaderBar}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Datenprüfung" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
+                    <TextBlock Text="Listet Auffälligkeiten in den erfassten Zeiten eines Zeitraums, damit sie vor dem Bericht korrigiert werden können. Doppelklick öffnet den Tag im Editor."
+                               FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                </StackPanel>
+                <Button Grid.Column="1" x:Name="ButtonRecheck" Width="30" Height="30" Margin="12,0,0,0" VerticalAlignment="Center"
+                        Click="ButtonRecheck_Click" ToolTip="Zeitraum erneut prüfen" Cursor="Hand" Padding="0">
+                    <local:Icon Kind="Refresh" Width="14" Height="14"/>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Toolbar: period + severity filters (a WrapPanel, so a narrow window wraps it) -->
+        <WrapPanel Grid.Row="1" Margin="15,15,15,0" VerticalAlignment="Center">
+            <Border helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" Background="{DynamicResource WindowBackgroundBrush}"
+                    BorderBrush="{DynamicResource PillTrackBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="3" Margin="0,0,15,8" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="RadioPresetWoche" Content="Woche" Style="{StaticResource PlausibilityPresetStyle}" Tag="Woche" Click="RadioPreset_Click"/>
+                    <RadioButton x:Name="RadioPresetMonat" Content="Monat" Style="{StaticResource PlausibilityPresetStyle}" Tag="Monat" Click="RadioPreset_Click" IsChecked="True"/>
+                    <RadioButton x:Name="RadioPresetJahr" Content="Jahr" Style="{StaticResource PlausibilityPresetStyle}" Tag="Jahr" Click="RadioPreset_Click"/>
+                    <RadioButton x:Name="RadioPresetAlle" Content="Alle" Style="{StaticResource PlausibilityPresetStyle}" Tag="Alle" Click="RadioPreset_Click"/>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Margin="0,0,15,8" VerticalAlignment="Center">
+                <DatePicker x:Name="DatePickerFrom" Width="105" SelectedDateChanged="DatePicker_SelectedDateChanged"/>
+                <TextBlock Text="bis" VerticalAlignment="Center" Margin="6,0" Foreground="{DynamicResource SecondaryTextBrush}" FontWeight="SemiBold" FontSize="11"/>
+                <DatePicker x:Name="DatePickerTo" Width="105" SelectedDateChanged="DatePicker_SelectedDateChanged"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8" VerticalAlignment="Center">
+                <ToggleButton x:Name="ToggleError" Style="{StaticResource PlausibilitySeverityToggleStyle}" IsChecked="True" Click="SeverityToggle_Click"
+                              ToolTip="Fehler ein-/ausblenden">
+                    <StackPanel Orientation="Horizontal">
+                        <local:Icon Kind="Error" Width="14" Height="14" Fill="{DynamicResource ErrorBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TextErrorCount" Text="Fehler 0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="ToggleWarning" Style="{StaticResource PlausibilitySeverityToggleStyle}" IsChecked="True" Click="SeverityToggle_Click"
+                              ToolTip="Warnungen ein-/ausblenden">
+                    <StackPanel Orientation="Horizontal">
+                        <local:Icon Kind="Warning" Width="14" Height="14" Fill="{DynamicResource WarningBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TextWarningCount" Text="Warnung 0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="ToggleHint" Style="{StaticResource PlausibilitySeverityToggleStyle}" IsChecked="True" Click="SeverityToggle_Click"
+                              ToolTip="Hinweise ein-/ausblenden">
+                    <StackPanel Orientation="Horizontal">
+                        <local:Icon Kind="Info" Width="14" Height="14" Fill="{DynamicResource PrimaryBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TextHintCount" Text="Hinweis 0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ToggleButton>
+            </StackPanel>
+        </WrapPanel>
+
+        <!-- Findings. The DataGrid sits directly in a star row (never in a ScrollViewer or an Auto cell: performance rule 23a). -->
+        <Grid Grid.Row="2" Margin="15">
+            <DataGrid x:Name="DataGridFindings"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      HeadersVisibility="Column"
+                      GridLinesVisibility="Horizontal"
+                      SelectionMode="Single"
+                      SelectionChanged="DataGridFindings_SelectionChanged"
+                      MouseDoubleClick="DataGridFindings_MouseDoubleClick"
+                      PreviewKeyDown="DataGridFindings_PreviewKeyDown"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Art" SortMemberPath="SeverityOrder" Width="Auto" MinWidth="110">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <local:Icon Kind="{Binding IconKind}" Style="{StaticResource SeverityIconStyle}"/>
+                                    <TextBlock Text="{Binding SeverityText}" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Datum" Binding="{Binding DateText}" SortMemberPath="Date" Width="Auto" MinWidth="120"/>
+                    <DataGridTextColumn Header="Regel" Binding="{Binding RuleTitle}" Width="Auto" MinWidth="150"/>
+                    <DataGridTextColumn Header="Meldung" Binding="{Binding Message}" Width="*" MinWidth="200" ElementStyle="{StaticResource WrappedMessageStyle}"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- States shown instead of rows: no database / checking / nothing found / everything filtered out -->
+            <Border x:Name="StateHost" Visibility="Collapsed" IsHitTestVisible="False" Background="Transparent">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
+                    <local:Icon x:Name="StateIcon" Kind="Check" Width="40" Height="40" Fill="{DynamicResource SuccessBrush}" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+                    <TextBlock x:Name="StateTitle" Text="Keine Auffälligkeiten im Zeitraum" FontSize="16" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"/>
+                    <TextBlock x:Name="StateDetail" Text="" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Footer -->
+        <Border Grid.Row="3" Style="{StaticResource ViewFooterBar}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="TextFooter" Text="" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <Button Grid.Column="1" x:Name="ButtonOpenEditor" Click="ButtonOpenEditor_Click" IsEnabled="False" Style="{StaticResource SecondaryButtonStyle}" Margin="12,0,0,0" Padding="14,6">
+                    <StackPanel Orientation="Horizontal">
+                        <local:Icon Kind="Edit" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Im Editor öffnen" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

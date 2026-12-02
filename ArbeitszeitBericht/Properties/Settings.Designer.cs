@@ -619,5 +619,27 @@ namespace ArbeitszeitBericht.Properties {
                 this["DistributionThresholdUnit"] = value;
             }
         }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string PlausibilityDisabledRules {
+            get {
+                return ((string)(this["PlausibilityDisabledRules"]));
+            }
+            set {
+                this["PlausibilityDisabledRules"] = value;
+            }
+        }
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("6")]
+        public double PlausibilityLongBlockHours {
+            get {
+                return ((double)(this["PlausibilityLongBlockHours"]));
+            }
+            set {
+                this["PlausibilityLongBlockHours"] = value;
+            }
+        }
     }
 }

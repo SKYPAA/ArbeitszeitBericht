@@ -2112,6 +2112,66 @@ namespace ArbeitszeitBericht.Services
       }
     }
 
+    /// <summary>
+    /// The stored rows of every date from <paramref name="fromDate"/> to <paramref name="toDate"/> in ONE query
+    /// (the bare EntryDate text filter uses the index), grouped per date in date order, rows in start-time order.
+    /// For the plausibility check, which needs the raw rows (cap rows included), not the editor's list. A row whose
+    /// time cannot be parsed is skipped (logged). Checks <paramref name="cancellationToken"/> per row.
+    /// </summary>
+    public static List<PlausibilityDay> LoadDayRows(string directoryPath, DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default)
+    {
+      var days = new List<PlausibilityDay>();
+      if (!DatabaseExists(directoryPath)) return days;
+      InitializeDatabase(directoryPath);
+
+      using var connection = new SqliteConnection($"Data Source={GetDatabasePath(directoryPath)}");
+      connection.Open();
+
+      var command = connection.CreateCommand();
+      command.CommandText = @"
+        SELECT te.EntryDate, te.StartTime, te.EndTime, te.DurationTicks, p.Name
+        FROM   TimeEntries te
+        JOIN   Projects    p  ON p.Id = te.ProjectId
+        WHERE  te.EntryDate >= @from AND te.EntryDate <= @to
+        ORDER BY te.EntryDate, te.StartTime, te.Id";
+      command.Parameters.AddWithValue("@from", fromDate.ToString("yyyy-MM-dd"));
+      command.Parameters.AddWithValue("@to", toDate.ToString("yyyy-MM-dd"));
+
+      using var reader = command.ExecuteReader();
+      string? currentDate = null;
+      DateTime currentDay = default;
+      List<StoredRow> currentRows = [];
+
+      void Flush()
+      {
+        if (currentDate != null && currentRows.Count > 0) days.Add(new PlausibilityDay(currentDay, currentRows));
+        currentRows = [];
+      }
+
+      while (reader.Read())
+      {
+        cancellationToken.ThrowIfCancellationRequested();
+        string dateText = reader.GetString(0);
+        if (!TimeSpan.TryParse(reader.GetString(1), out var start) || !TimeSpan.TryParse(reader.GetString(2), out var end)
+            || !DateTime.TryParseExact(dateText, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var date))
+        {
+          Log.Warning($"Datenprüfung: Zeile mit ungültigem Datum/Zeit übersprungen ({dateText}).");
+          continue;
+        }
+
+        if (dateText != currentDate)
+        {
+          Flush();
+          currentDate = dateText;
+          currentDay = date.Date;
+        }
+        currentRows.Add(new StoredRow(start, end, TimeSpan.FromTicks(reader.GetInt64(3)), reader.GetString(4)));
+      }
+      Flush();
+
+      return days;
+    }
+
     public static List<TimeEntryItem> GetEntriesForDate(string directoryPath, DateTime date)
     {
       var items = new List<TimeEntryItem>();

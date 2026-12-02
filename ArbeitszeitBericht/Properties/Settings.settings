@@ -152,5 +152,11 @@
     <Setting Name="DistributionThresholdUnit" Type="System.String" Scope="User">
       <Value Profile="(Default)">Percent</Value>
     </Setting>
+    <Setting Name="PlausibilityDisabledRules" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
+    <Setting Name="PlausibilityLongBlockHours" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">6</Value>
+    </Setting>
   </Settings>
 </SettingsFile>

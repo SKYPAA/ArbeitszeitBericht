@@ -391,6 +391,23 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Datenprüfung (Plausibilitätsprüfung): which rules the sidebar view "Datenprüfung" applies.
+                             The rows are built in code from PlausibilityRule (SettingsView.BuildPlausibilityRuleBoxes). -->
+                        <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
+                            <StackPanel>
+                                <TextBlock Text="Datenprüfung" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                <TextBlock Text="Die Ansicht „Datenprüfung“ (Strg+5) listet Auffälligkeiten in den Zeiten eines Zeitraums. Hier legen Sie fest, welche Regeln geprüft werden." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+
+                                <StackPanel x:Name="PanelPlausibilityRules"/>
+
+                                <WrapPanel Margin="0,6,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="„Sehr langer Block“ ab" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,4"/>
+                                    <TextBox x:Name="TextPlausibilityLongBlockHours" Width="60" Margin="0,0,8,4" Padding="6,4" FontSize="12" TextAlignment="Center" LostFocus="TextPlausibilityLongBlockHours_LostFocus" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Stunden am Stück" FontSize="12" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Aktivitäts-Zeitleiste (KeystrokeActivityService) -->
                         <Border Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
                             <StackPanel>
@@ -1082,8 +1099,8 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
-                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Strg + 1 … 5" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
-                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Hauptübersicht, Abwesenheiten, Projekte, Soll-Zeiten, Einstellungen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Strg + 1 … 6" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Hauptübersicht, Abwesenheiten, Projekte, Soll-Zeiten, Datenprüfung, Einstellungen" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="1" Grid.Column="0" Text="Strg + Tab / Strg + Umschalt + Tab" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="1" Grid.Column="1" Text="Nächster / vorheriger Eintrag der Seitenleiste" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextWrapping="Wrap"/>
                                     <TextBlock Grid.Row="2" Grid.Column="0" Text="Alt + ← / Alt + →" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,16,6" TextWrapping="Wrap"/>

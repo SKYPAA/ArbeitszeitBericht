@@ -334,7 +334,7 @@
                                                 </Button>
 
                                                 <!-- Nav Item 4: Soll-Zeiten & Überstunden -->
-                                                <Button x:Name="NavButtonTargetHours" Click="NavButtonTargetHours_Click" Cursor="Hand" ToolTip="Soll-Zeiten &amp; Überstunden (Strg+4)">
+                                                <Button x:Name="NavButtonTargetHours" Click="NavButtonTargetHours_Click" Margin="0,0,0,2" Cursor="Hand" ToolTip="Soll-Zeiten &amp; Überstunden (Strg+4)">
                                                     <Button.Template>
                                                         <ControlTemplate TargetType="Button">
                                                             <Border x:Name="border" CornerRadius="8" Padding="8,8,4,8">
@@ -348,6 +348,45 @@
                                                                     <local:Icon x:Name="navIcon" Width="18" Height="18" Fill="{DynamicResource PrimaryBrush}" Margin="0,0,8,0"
                                                                           Kind="Clock"/>
                                                                     <TextBlock x:Name="textLabel" Text="Soll-Zeiten" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="TextBlock">
+                                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                    <Setter TargetName="navContent" Property="HorizontalAlignment" Value="Center"/>
+                                                                    <Setter TargetName="navIcon" Property="Margin" Value="0"/>
+                                                                    <Setter TargetName="border" Property="Padding" Value="6,8,6,8"/>
+                                                                </DataTrigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                </Button>
+
+                                                <!-- Nav Item 5: Datenprüfung (Plausibilitätsprüfung) -->
+                                                <Button x:Name="NavButtonPlausibility" Click="NavButtonPlausibility_Click" Cursor="Hand" ToolTip="Datenprüfung (Strg+5)">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border x:Name="border" CornerRadius="8" Padding="8,8,4,8">
+                                                            <Border.Background>
+                                                                <MultiBinding Converter="{StaticResource NavItemHoverBackgroundConverter}" ConverterParameter="Plausibility">
+                                                                    <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="IsMouseOver"/>
+                                                                    <Binding Path="ActiveNavView" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                                                </MultiBinding>
+                                                            </Border.Background>
+                                                                <StackPanel x:Name="navContent" Orientation="Horizontal" HorizontalAlignment="Left">
+                                                                    <local:Icon x:Name="navIcon" Width="18" Height="18" Fill="{DynamicResource PrimaryBrush}" Margin="0,0,8,0"
+                                                                          Kind="Check"/>
+                                                                    <TextBlock x:Name="textLabel" Text="Datenprüfung" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}">
                                                                         <TextBlock.Style>
                                                                             <Style TargetType="TextBlock">
                                                                                 <Setter Property="Visibility" Value="Visible"/>
@@ -629,7 +668,7 @@
                         <Border Grid.Row="1" Height="1" Background="{DynamicResource BorderBrush}" Margin="2,8,2,6"/>
 
                         <!-- Bottom Nav Item: Einstellungen -->
-                        <Button x:Name="NavButtonSettings" Grid.Row="2" Height="34" Click="NavButtonSettings_Click" Cursor="Hand" ToolTip="Einstellungen (Strg+5)">
+                        <Button x:Name="NavButtonSettings" Grid.Row="2" Height="34" Click="NavButtonSettings_Click" Cursor="Hand" ToolTip="Einstellungen (Strg+6)">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Grid>
@@ -1040,6 +1079,9 @@
 
                     <!-- 4. Soll-Zeiten View -->
                     <local:TargetHoursView x:Name="TargetHoursCtrl" Visibility="Collapsed" TargetHoursSaved="TargetHoursCtrl_TargetHoursSaved"/>
+
+                    <!-- 4b. Datenprüfung View -->
+                    <local:PlausibilityView x:Name="PlausibilityCtrl" Visibility="Collapsed" OpenEditorRequested="PlausibilityCtrl_OpenEditorRequested"/>
 
                     <!-- 5. Einstellungen View -->
                     <local:SettingsView x:Name="SettingsCtrl" Visibility="Collapsed" LogVisibilityChanged="SettingsCtrl_LogVisibilityChanged" DeveloperOptionsChanged="SettingsCtrl_DeveloperOptionsChanged" DatabasePathChanged="SettingsCtrl_DatabasePathChanged" BreakWarningsSettingChanged="SettingsCtrl_BreakWarningsSettingChanged" HeatMapConfigChanged="SettingsCtrl_HeatMapConfigChanged" DistributionLimitChanged="SettingsCtrl_DistributionLimitChanged"/>

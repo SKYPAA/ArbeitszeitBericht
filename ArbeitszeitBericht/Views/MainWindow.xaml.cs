@@ -1028,7 +1028,8 @@ namespace ArbeitszeitBericht.Views
           case Key.D2 or Key.NumPad2: SelectAbsenceView(); handled = true; break;
           case Key.D3 or Key.NumPad3: SelectProjectsView(); handled = true; break;
           case Key.D4 or Key.NumPad4: SelectTargetHoursView(); handled = true; break;
-          case Key.D5 or Key.NumPad5: SelectSettingsView(); handled = true; break;
+          case Key.D5 or Key.NumPad5: SelectPlausibilityView(); handled = true; break;
+          case Key.D6 or Key.NumPad6: SelectSettingsView(); handled = true; break;
           case Key.T: OpenOrSelectEditorTab(DateTime.Today); handled = true; break;
           case Key.O: DatePickerAddDay.IsDropDownOpen = true; handled = true; break;
           case Key.W: handled = CloseActiveTab(); break;
@@ -1091,7 +1092,7 @@ namespace ArbeitszeitBericht.Views
     {
       var entries = new List<(string Kind, string? TabId)>
       {
-        ("Dashboard", null), ("Absence", null), ("Projects", null), ("TargetHours", null)
+        ("Dashboard", null), ("Absence", null), ("Projects", null), ("TargetHours", null), ("Plausibility", null)
       };
       entries.AddRange(ProjectSearchTabs.Select(t => ("ProjectSearch", (string?)t.Id)));
       entries.AddRange(EditorTabs.Select(t => ("Editor", (string?)t.Id)));
@@ -1209,6 +1210,7 @@ namespace ArbeitszeitBericht.Views
         case "Absence": SelectAbsenceView(); break;
         case "Projects": SelectProjectsView(); break;
         case "TargetHours": SelectTargetHoursView(); break;
+        case "Plausibility": SelectPlausibilityView(); break;
         case "Settings": SelectSettingsView(); break;
         case "Editor":
           var editorTab = EditorTabs.FirstOrDefault(t => t.Id == entry.TabId);
@@ -1268,6 +1270,7 @@ namespace ArbeitszeitBericht.Views
       AbsenceCtrl.Visibility = Visibility.Collapsed;
       ProjectsCtrl.Visibility = Visibility.Collapsed;
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
+      PlausibilityCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
       ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
@@ -1287,6 +1290,7 @@ namespace ArbeitszeitBericht.Views
       AbsenceCtrl.Visibility = Visibility.Visible;
       ProjectsCtrl.Visibility = Visibility.Collapsed;
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
+      PlausibilityCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
       ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
@@ -1304,6 +1308,7 @@ namespace ArbeitszeitBericht.Views
       AbsenceCtrl.Visibility = Visibility.Collapsed;
       ProjectsCtrl.Visibility = Visibility.Visible;
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
+      PlausibilityCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
       ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
@@ -1342,6 +1347,7 @@ namespace ArbeitszeitBericht.Views
       AbsenceCtrl.Visibility = Visibility.Collapsed;
       ProjectsCtrl.Visibility = Visibility.Collapsed;
       TargetHoursCtrl.Visibility = Visibility.Visible;
+      PlausibilityCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
       ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
@@ -1349,6 +1355,31 @@ namespace ArbeitszeitBericht.Views
       TargetHoursCtrl.InitializeData(TextBoxDataPath.Text);
       UpdateNavSlidingIndicator(NavButtonTargetHours, animate: true);
       RecordNavHistory();
+    }
+
+    public void SelectPlausibilityView()
+    {
+      DeselectAllTabs();
+      ActiveNavView = "Plausibility";
+      GridDashboard.Visibility = Visibility.Collapsed;
+      AbsenceCtrl.Visibility = Visibility.Collapsed;
+      ProjectsCtrl.Visibility = Visibility.Collapsed;
+      TargetHoursCtrl.Visibility = Visibility.Collapsed;
+      PlausibilityCtrl.Visibility = Visibility.Visible;
+      if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
+      EditorHostGrid.Visibility = Visibility.Collapsed;
+      ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
+
+      // Checks (in the background) when the data, the database or the rule settings changed since the last check.
+      PlausibilityCtrl.InitializeData(TextBoxDataPath.Text);
+      UpdateNavSlidingIndicator(NavButtonPlausibility, animate: true);
+      RecordNavHistory();
+    }
+
+    // Double click / "Im Editor öffnen" in the data check.
+    private void PlausibilityCtrl_OpenEditorRequested(object? sender, DateTime date)
+    {
+      OpenOrSelectEditorTab(date);
     }
 
     public void SelectSettingsView()
@@ -1359,6 +1390,7 @@ namespace ArbeitszeitBericht.Views
       AbsenceCtrl.Visibility = Visibility.Collapsed;
       ProjectsCtrl.Visibility = Visibility.Collapsed;
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
+      PlausibilityCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null)
       {
         SettingsCtrl.Visibility = Visibility.Visible;
@@ -1408,6 +1440,7 @@ namespace ArbeitszeitBericht.Views
         "Absence" => NavButtonAbsence,
         "Projects" => NavButtonProjects,
         "TargetHours" => NavButtonTargetHours,
+        "Plausibility" => NavButtonPlausibility,
         _ => null
       };
 
@@ -1527,7 +1560,7 @@ namespace ArbeitszeitBericht.Views
           };
           fadeOut.Completed += (s, e) =>
           {
-            if (ActiveNavView != "Dashboard" && ActiveNavView != "Absence" && ActiveNavView != "Projects" && ActiveNavView != "TargetHours" && ActiveNavView != "Editor" && ActiveNavView != "ProjectSearch" && ActiveNavView != "Sql")
+            if (ActiveNavView != "Dashboard" && ActiveNavView != "Absence" && ActiveNavView != "Projects" && ActiveNavView != "TargetHours" && ActiveNavView != "Plausibility" && ActiveNavView != "Editor" && ActiveNavView != "ProjectSearch" && ActiveNavView != "Sql")
             {
               NavSlidingIndicator.Visibility = Visibility.Collapsed;
             }
@@ -1609,6 +1642,11 @@ namespace ArbeitszeitBericht.Views
     private void NavButtonTargetHours_Click(object sender, RoutedEventArgs e)
     {
       SelectTargetHoursView();
+    }
+
+    private void NavButtonPlausibility_Click(object sender, RoutedEventArgs e)
+    {
+      SelectPlausibilityView();
     }
 
     private void NavButtonSettings_Click(object sender, RoutedEventArgs e)
@@ -1766,6 +1804,7 @@ namespace ArbeitszeitBericht.Views
       AbsenceCtrl.Visibility = Visibility.Collapsed;
       ProjectsCtrl.Visibility = Visibility.Visible;
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
+      PlausibilityCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
       ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
@@ -1787,6 +1826,7 @@ namespace ArbeitszeitBericht.Views
       AbsenceCtrl.Visibility = Visibility.Collapsed;
       ProjectsCtrl.Visibility = Visibility.Collapsed;
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
+      PlausibilityCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       ProjectSearchHostGrid.Visibility = Visibility.Collapsed;
 
@@ -1923,6 +1963,7 @@ namespace ArbeitszeitBericht.Views
       AbsenceCtrl.Visibility = Visibility.Collapsed;
       ProjectsCtrl.Visibility = Visibility.Collapsed;
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
+      PlausibilityCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
 
@@ -2013,6 +2054,7 @@ namespace ArbeitszeitBericht.Views
       AbsenceCtrl.Visibility = Visibility.Collapsed;
       ProjectsCtrl.Visibility = Visibility.Collapsed;
       TargetHoursCtrl.Visibility = Visibility.Collapsed;
+      PlausibilityCtrl.Visibility = Visibility.Collapsed;
       if (SettingsCtrl != null) SettingsCtrl.Visibility = Visibility.Collapsed;
       EditorHostGrid.Visibility = Visibility.Collapsed;
 
@@ -2197,6 +2239,10 @@ namespace ArbeitszeitBericht.Views
     {
       // Every save in the app passes here: the edge tracker reads today's rows again.
       _edgeTracker?.Invalidate();
+
+      // The data check lists problems of the stored data: it re-checks the next time it is shown
+      // (immediately when it is on screen).
+      PlausibilityCtrl.MarkStale();
 
       if (GridDashboard.Visibility != Visibility.Visible)
       {

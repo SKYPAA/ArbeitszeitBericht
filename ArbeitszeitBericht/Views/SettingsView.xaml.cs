@@ -289,6 +289,7 @@ namespace ArbeitszeitBericht.Views
 
                 // Sync Break Warnings
                 CheckBoxEnableBreakWarnings.IsChecked = Properties.Settings.Default.EnableBreakWarnings;
+                RefreshPlausibilitySettingsUI();
 
                 // Sync TFS URL Pattern
                 TextTfsUrlPattern.Text = string.IsNullOrWhiteSpace(Properties.Settings.Default.TfsUrlPattern)
@@ -805,6 +806,77 @@ namespace ArbeitszeitBericht.Views
             Properties.Settings.Default.EnableBreakWarnings = isEnabled;
             Properties.Settings.Default.Save();
             BreakWarningsSettingChanged?.Invoke(this, isEnabled);
+        }
+
+        // ---- Datenprüfung: which rules run (the view re-reads the options each time it is shown) ----
+
+        private readonly Dictionary<Helpers.PlausibilityRule, CheckBox> _plausibilityRuleBoxes = new();
+
+        // One check box + hint per rule, built once from the rule list so the settings and the rules
+        // can never disagree about which rules exist.
+        private void BuildPlausibilityRuleBoxes()
+        {
+            if (_plausibilityRuleBoxes.Count > 0) return;
+
+            foreach (var rule in Enum.GetValues<Helpers.PlausibilityRule>())
+            {
+                var box = new CheckBox
+                {
+                    Content = Helpers.PlausibilityCheck.Title(rule),
+                    FontSize = 13,
+                    FontWeight = FontWeights.SemiBold,
+                    Tag = rule,
+                    Margin = new Thickness(0, 6, 0, 0)
+                };
+                box.Click += CheckBoxPlausibilityRule_Click;
+                _plausibilityRuleBoxes[rule] = box;
+
+                var hint = new TextBlock
+                {
+                    Text = Helpers.PlausibilityCheck.Description(rule),
+                    FontSize = 11,
+                    Margin = new Thickness(24, 2, 0, 4),
+                    TextWrapping = TextWrapping.Wrap
+                };
+                hint.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryTextBrush");
+
+                PanelPlausibilityRules.Children.Add(box);
+                PanelPlausibilityRules.Children.Add(hint);
+            }
+        }
+
+        private void RefreshPlausibilitySettingsUI()
+        {
+            BuildPlausibilityRuleBoxes();
+
+            var options = Services.PlausibilityService.OptionsFromSettings();
+            foreach (var (rule, box) in _plausibilityRuleBoxes)
+            {
+                box.IsChecked = options.Enabled.Contains(rule);
+            }
+            TextPlausibilityLongBlockHours.Text = options.LongBlockHours.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
+        }
+
+        private void CheckBoxPlausibilityRule_Click(object sender, RoutedEventArgs e)
+        {
+            var disabled = _plausibilityRuleBoxes.Where(pair => pair.Value.IsChecked != true).Select(pair => pair.Key);
+            Properties.Settings.Default.PlausibilityDisabledRules = Helpers.PlausibilityOptions.SerializeDisabled(disabled);
+            Properties.Settings.Default.Save();
+        }
+
+        private void TextPlausibilityLongBlockHours_LostFocus(object sender, RoutedEventArgs e)
+        {
+            string text = TextPlausibilityLongBlockHours.Text.Trim();
+            if (!double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out double hours)
+                && !double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hours))
+            {
+                hours = Helpers.PlausibilityOptions.DefaultLongBlockHours;
+            }
+
+            hours = Math.Clamp(hours, 0.5, 24.0);
+            TextPlausibilityLongBlockHours.Text = hours.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
+            Properties.Settings.Default.PlausibilityLongBlockHours = hours;
+            Properties.Settings.Default.Save();
         }
 
         private void TextTfsUrlPattern_LostFocus(object sender, RoutedEventArgs e)
