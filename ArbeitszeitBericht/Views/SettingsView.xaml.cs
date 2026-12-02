@@ -26,6 +26,7 @@ namespace ArbeitszeitBericht.Views
         {
             InitializeComponent();
             Loaded += SettingsView_Loaded;
+            Unloaded += (s, e) => Services.UpdateService.LatestChanged -= UpdateService_LatestChanged;
 
             // The Grabbing cursor swap on ModernHorizontalSliderStyle only lives in the
             // Thumb's ControlTemplate.Triggers (IsDragging -> CustomCursors.Grabbing), but
@@ -115,6 +116,7 @@ namespace ArbeitszeitBericht.Views
         private void SettingsView_Loaded(object sender, RoutedEventArgs e)
         {
             UpdateSettingsUI();
+            HookUpdateEvent();
 
             _isViewLoaded = true;
             Dispatcher.BeginInvoke(new Action(() =>
@@ -131,6 +133,12 @@ namespace ArbeitszeitBericht.Views
         public void ShowDatabaseTab()
         {
             if (RadioTabDb != null) RadioTabDb.IsChecked = true;
+        }
+
+        /// <summary>Switches to the "Info &amp; Diagnose" tab (version, update check), e.g. from the update toast.</summary>
+        public void ShowInfoTab()
+        {
+            if (RadioTabInfo != null) RadioTabInfo.IsChecked = true;
         }
 
         private RadioButton? GetCheckedTabRadio()
@@ -400,7 +408,279 @@ namespace ArbeitszeitBericht.Views
             TextBuildDate.Text = info.BuildDate;
             TextFramework.Text = info.Framework;
             TextOSVersion.Text = info.OS;
+
+            CheckBoxCheckUpdatesOnStartup.IsChecked = Properties.Settings.Default.CheckForUpdatesOnStartup;
+            RefreshUpdateUI();
         }
+
+        #region Update check (Info & Diagnose > Version)
+
+        private bool _updateBusy;
+        private string? _updateMessage;
+        private bool _updateMessageIsError;
+
+        private void HookUpdateEvent()
+        {
+            // -= first: Loaded fires again whenever the view is re-attached, and a double += would refresh twice.
+            Services.UpdateService.LatestChanged -= UpdateService_LatestChanged;
+            Services.UpdateService.LatestChanged += UpdateService_LatestChanged;
+        }
+
+        // The startup check ends on a background thread, possibly while this view is already shown.
+        private void UpdateService_LatestChanged()
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_updateBusy) RefreshUpdateUI();
+            }));
+        }
+
+        private void SetUpdateMessage(string? message, bool isError = false)
+        {
+            _updateMessage = message;
+            _updateMessageIsError = isError;
+            RefreshUpdateUI();
+        }
+
+        /// <summary>
+        /// Shows the state in the version box: the button checks for an update ("Nach Updates suchen") until one is
+        /// known, then it becomes the primary "Auf vX aktualisieren" button.
+        /// </summary>
+        private void RefreshUpdateUI()
+        {
+            if (ButtonCheckUpdate == null) return;
+
+            var latest = Services.UpdateService.Latest;
+            string? message = _updateMessage;
+            bool error = _updateMessageIsError;
+
+            ButtonCheckUpdate.IsEnabled = ButtonUpdateMenu.IsEnabled = !_updateBusy;
+            if (_updateBusy)
+            {
+                // keep the current look while working
+            }
+            else if (latest != null)
+            {
+                ButtonCheckUpdate.Content = CanInstallHere(latest)
+                    ? $"Auf {latest.DisplayVersion} aktualisieren"
+                    : $"Release {latest.DisplayVersion} öffnen";
+                ApplyUpdateSplitLook(primary: true);
+                message ??= $"Neue Version {latest.DisplayVersion} verfügbar";
+            }
+            else
+            {
+                ButtonCheckUpdate.Content = "Nach Updates suchen";
+                ApplyUpdateSplitLook(primary: false);
+            }
+
+            TextUpdateStatus.Text = message ?? string.Empty;
+            TextUpdateStatus.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
+            TextUpdateStatus.SetResourceReference(TextBlock.ForegroundProperty,
+                error ? "ErrorBrush" : latest != null && !_updateBusy ? "SuccessBrush" : "SecondaryTextBrush");
+        }
+
+        /// <summary>
+        /// The split button's face: the secondary look ("Nach Updates suchen") or, while an update is known, the primary
+        /// look of PrimaryButton (accent tint, accent border and text). Everything by resource reference, so it follows
+        /// the theme.
+        /// </summary>
+        private void ApplyUpdateSplitLook(bool primary)
+        {
+            UpdateSplitHost.SetResourceReference(Border.BackgroundProperty, primary ? "GlassSurfaceBrush" : "ButtonFaceBrush");
+            UpdateSplitHost.SetResourceReference(Border.BorderBrushProperty, primary ? "PrimaryButtonBorderBrush" : "GlassRimBrush");
+            UpdateSplitDivider.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, primary ? "PrimaryButtonBorderBrush" : "BorderBrush");
+            UpdateSplitTint.Visibility = UpdateSplitSheen.Visibility = primary ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var segment in new[] { ButtonCheckUpdate, ButtonUpdateMenu })
+            {
+                segment.SetResourceReference(Control.ForegroundProperty, primary ? "PrimaryButtonForegroundBrush" : "TextBrush");
+                segment.SetResourceReference(FrameworkElement.TagProperty, primary ? "PrimaryButtonTintHoverBrush" : "ControlHoverBrush");
+            }
+            ButtonCheckUpdate.FontWeight = primary ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+
+        private static string AppDirectory => Path.GetDirectoryName(Services.StartupRegistrationService.GetCurrentExecutablePath() ?? string.Empty) ?? string.Empty;
+
+        // Installing needs a zip in the release and an app folder that is not a build output / read-only.
+        private static bool CanInstallHere(Services.UpdateInfo update) =>
+            update.AssetUrl != null && AppDirectory.Length > 0 && Services.UpdateService.CanSelfUpdate(AppDirectory, out _);
+
+        private async void ButtonCheckUpdate_Click(object sender, RoutedEventArgs e)
+        {
+            if (_updateBusy) return;
+            try
+            {
+                var latest = Services.UpdateService.Latest;
+                if (latest == null)
+                {
+                    await RunUpdateCheckAsync();
+                }
+                else
+                {
+                    await RunUpdateInstallAsync(latest);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Update fehlgeschlagen");
+                _updateBusy = false;
+                SetUpdateMessage("Das Update ist fehlgeschlagen: " + ex.Message, isError: true);
+            }
+        }
+
+        private async Task RunUpdateCheckAsync()
+        {
+            _updateBusy = true;
+            SetUpdateMessage("Suche nach Updates …");
+            var result = await Services.UpdateService.Default.CheckAsync();
+            _updateBusy = false;
+
+            switch (result.Status)
+            {
+                case Services.UpdateCheckStatus.UpdateAvailable:
+                    SetUpdateMessage(null);
+                    break;
+                case Services.UpdateCheckStatus.UpToDate:
+                    SetUpdateMessage("Die App ist auf dem neuesten Stand.");
+                    break;
+                case Services.UpdateCheckStatus.NoRelease:
+                    SetUpdateMessage(result.Message);
+                    break;
+                default:
+                    SetUpdateMessage(result.Message, isError: true);
+                    break;
+            }
+        }
+
+        private async Task RunUpdateInstallAsync(Services.UpdateInfo latest)
+        {
+            if (!CanInstallHere(latest))
+            {
+                // No zip in the release, or a build started from Visual Studio: the release page is all we can offer.
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(latest.PageUrl) { UseShellExecute = true });
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "Release-Seite konnte nicht geöffnet werden");
+                    Services.ToastService.Error("Die Release-Seite konnte nicht geöffnet werden.");
+                }
+                return;
+            }
+
+            var answer = CustomMessageBox.Show(
+                $"Version {latest.DisplayVersion} installieren?" + Environment.NewLine + Environment.NewLine
+                + "Die App wird dafür beendet und danach automatisch neu gestartet. Ungespeicherte Einträge im Editor werden vorher abgefragt.",
+                "Update installieren", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
+
+            await InstallReleaseAsync(latest);
+        }
+
+        /// <summary>Downloads <paramref name="target"/> and hands it to the install script (the app closes and restarts).</summary>
+        private async Task InstallReleaseAsync(Services.UpdateInfo target)
+        {
+            string exeName = Path.GetFileName(Services.StartupRegistrationService.GetCurrentExecutablePath() ?? "ArbeitszeitBericht.exe");
+            Services.StagedUpdate staged;
+            _updateBusy = true;
+            try
+            {
+                SetUpdateMessage("Lade herunter … 0 %");
+                var progress = new Progress<double>(p => SetUpdateMessage($"Lade herunter … {(int)Math.Round(p * 100)} %"));
+                staged = await Services.UpdateService.Default.DownloadAndStageAsync(target, exeName, progress, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Version {Version} konnte nicht heruntergeladen werden", target.DisplayVersion);
+                _updateBusy = false;
+                SetUpdateMessage("Die Version konnte nicht heruntergeladen werden: " + ex.Message, isError: true);
+                return;
+            }
+
+            SetUpdateMessage("Installiere …");
+            if (!App.InstallUpdateAndExit(staged))
+            {
+                // The user cancelled closing the app (unsaved editor changes) or the script could not be prepared.
+                Services.UpdateService.DiscardStaged(staged.Directory);
+                _updateBusy = false;
+                SetUpdateMessage("Installation abgebrochen.");
+            }
+        }
+
+        private DateTime _updateMenuClosedAt = DateTime.MinValue;
+
+        // The arrow opens the menu below the whole split button. A click on the arrow while the menu is open first
+        // closes it (the click outside) and would then reopen it: the closing time tells the two apart.
+        private void ButtonUpdateMenu_Click(object sender, RoutedEventArgs e)
+        {
+            if ((DateTime.UtcNow - _updateMenuClosedAt).TotalMilliseconds < 300) return;
+
+            MenuUpdateOptions.PlacementTarget = UpdateSplitHost;
+            MenuUpdateOptions.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            MenuUpdateOptions.Closed -= MenuUpdateOptions_Closed;
+            MenuUpdateOptions.Closed += MenuUpdateOptions_Closed;
+            MenuUpdateOptions.IsOpen = true;
+        }
+
+        private void MenuUpdateOptions_Closed(object sender, RoutedEventArgs e) => _updateMenuClosedAt = DateTime.UtcNow;
+
+        private async void MenuItemDowngrade_Click(object sender, RoutedEventArgs e)
+        {
+            if (_updateBusy) return;
+            try
+            {
+                await RunDowngradeAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Rückstufen fehlgeschlagen");
+                _updateBusy = false;
+                SetUpdateMessage("Das Zurückstufen ist fehlgeschlagen: " + ex.Message, isError: true);
+            }
+        }
+
+        // Lists the older releases that have an installable zip, lets the user pick one and installs it like an update.
+        private async Task RunDowngradeAsync()
+        {
+            string reason = "Die Programmdatei wurde nicht gefunden.";
+            if (AppDirectory.Length == 0 || !Services.UpdateService.CanSelfUpdate(AppDirectory, out reason))
+            {
+                SetUpdateMessage("Zurückstufen ist hier nicht möglich: " + reason, isError: true);
+                return;
+            }
+
+            _updateBusy = true;
+            SetUpdateMessage("Suche frühere Versionen …");
+            var (releases, error) = await Services.UpdateService.Default.GetOlderReleasesAsync();
+            _updateBusy = false;
+
+            if (error != null)
+            {
+                SetUpdateMessage(error, isError: true);
+                return;
+            }
+            if (releases.Count == 0)
+            {
+                SetUpdateMessage("Es gibt keine frühere Version mit Installationspaket.");
+                return;
+            }
+
+            SetUpdateMessage(null);
+            var chosen = VersionPickerDialog.Pick(Window.GetWindow(this), releases, Services.UpdateService.CurrentVersion);
+            if (chosen != null)
+            {
+                await InstallReleaseAsync(chosen);
+            }
+        }
+
+        private void CheckBoxCheckUpdatesOnStartup_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingSettingsUI) return;
+            Properties.Settings.Default.CheckForUpdatesOnStartup = CheckBoxCheckUpdatesOnStartup.IsChecked == true;
+            Properties.Settings.Default.Save();
+        }
+
+        #endregion
 
         private void ButtonSelectDb_Click(object sender, RoutedEventArgs e)
         {
