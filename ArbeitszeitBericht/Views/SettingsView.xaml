@@ -8,6 +8,62 @@
              mc:Ignorable="d" 
              d:DesignHeight="600" d:DesignWidth="800">
     <UserControl.Resources>
+        <!-- Update split button (Info & Diagnose > Version): ONE rounded face (the border element UpdateSplitHost) with two
+             flat segments on top - the label and the drop-down arrow - that each highlight on their own. The face comes
+             from the same tokens as SecondaryButtonStyle/PrimaryButton (SettingsView.RefreshUpdateUI switches them); the
+             segments only draw the hover fill, with the corners of their outer side rounded like the face (inner radius =
+             6 - 1 px border). In Glass the face is a capsule and clips the segments (SoftCorners.ClipChild).
+             The hover brush comes in through Tag (set with SetResourceReference, so it follows the theme). -->
+        <Style x:Key="SplitSegmentBase" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Tag" Value="{DynamicResource ControlHoverBrush}"/>
+        </Style>
+        <Style x:Key="SplitLabelSegmentStyle" TargetType="Button" BasedOn="{StaticResource SplitSegmentBase}">
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="face" Background="Transparent" CornerRadius="5,0,0,5" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="face" Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="face" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SplitArrowSegmentStyle" TargetType="Button" BasedOn="{StaticResource SplitSegmentBase}">
+            <Setter Property="Padding" Value="9,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="face" Background="Transparent" CornerRadius="0,5,5,0" Padding="{TemplateBinding Padding}">
+                            <!-- Control chrome (like the combo box arrow), not a catalog icon -->
+                            <Path Data="M0,0 L9,0 L4.5,5 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="None"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="face" Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="face" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <!-- The default TabControl style (App.xaml) reserves a header row with its own
              Border/Background/Margin for the ItemsPresenter. Since this view hides the
              TabItem headers (see ItemContainerStyle below) and uses its own segmented
@@ -859,34 +915,80 @@
                                 </StackPanel>
 
                                 <WrapPanel Orientation="Horizontal" Margin="0,5,0,0">
-                                    <Border MinWidth="180" MaxWidth="220" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                    <Border Width="340" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                         <StackPanel>
                                             <TextBlock Text="Version" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                            <TextBlock x:Name="TextAppVersion" Text="v1.0.0.0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
+                                            <!-- Update check, on the level of the version: "Nach Updates suchen" until a newer release is known, then the primary "Auf vX aktualisieren" button (SettingsView.RefreshUpdateUI) -->
+                                            <Grid Margin="0,2,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="TextAppVersion" Grid.Column="0" Text="v1.0.0.0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                                <Border x:Name="UpdateSplitHost" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                        Background="{DynamicResource ButtonFaceBrush}" BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="1" CornerRadius="6"
+                                                        helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}" helpers:SoftCorners.ClipChild="True"
+                                                        Effect="{DynamicResource InputShadowEffect}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Style.Triggers>
+                                                                <!-- Performance mode: shadows off - see PerformanceState.cs -->
+                                                                <DataTrigger Binding="{Binding Source={x:Static helpers:PerformanceState.Instance}, Path=ShowShadows}" Value="False">
+                                                                    <Setter Property="Effect" Value="{x:Null}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <Grid>
+                                                        <!-- Primary look (update available): the accent tint and sheen of PrimaryButton, shown by RefreshUpdateUI -->
+                                                        <Border x:Name="UpdateSplitTint" Visibility="Collapsed" Background="{DynamicResource PrimaryButtonTintBrush}" CornerRadius="5"
+                                                                helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"/>
+                                                        <Border x:Name="UpdateSplitSheen" Visibility="Collapsed" IsHitTestVisible="False" Background="{DynamicResource GlassSheenBrush}" CornerRadius="5"
+                                                                helpers:SoftCorners.GlassMax="{DynamicResource GlassCapsuleRadius}"/>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Button x:Name="ButtonCheckUpdate" Style="{StaticResource SplitLabelSegmentStyle}" Content="Nach Updates suchen" Click="ButtonCheckUpdate_Click"/>
+                                                            <Rectangle x:Name="UpdateSplitDivider" Width="1" Margin="0,5" Fill="{DynamicResource BorderBrush}"/>
+                                                            <Button x:Name="ButtonUpdateMenu" Style="{StaticResource SplitArrowSegmentStyle}" ToolTip="Weitere Optionen" Click="ButtonUpdateMenu_Click">
+                                                                <Button.ContextMenu>
+                                                                    <ContextMenu x:Name="MenuUpdateOptions">
+                                                                        <MenuItem x:Name="MenuItemDowngrade" Header="Frühere Version installieren …" Click="MenuItemDowngrade_Click">
+                                                                            <MenuItem.Icon>
+                                                                                <local:Icon Kind="Undo"/>
+                                                                            </MenuItem.Icon>
+                                                                        </MenuItem>
+                                                                    </ContextMenu>
+                                                                </Button.ContextMenu>
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock x:Name="TextUpdateStatus" Visibility="Collapsed" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,6,0,0"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border MinWidth="180" MaxWidth="220" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                    <Border Width="340" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                         <StackPanel>
                                             <TextBlock Text="Build-Datum" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                             <TextBlock x:Name="TextBuildDate" Text="-" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border MinWidth="180" MaxWidth="220" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                    <Border Width="340" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                         <StackPanel>
                                             <TextBlock Text="Laufzeitumgebung" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                             <TextBlock x:Name="TextFramework" Text="-" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border MinWidth="180" MaxWidth="220" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                    <Border Width="340" Margin="0,0,15,10" Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                                         <StackPanel>
                                             <TextBlock Text="Betriebssystem" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryTextBrush}"/>
                                             <TextBlock x:Name="TextOSVersion" Text="-" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                     </Border>
                                 </WrapPanel>
+                                <CheckBox x:Name="CheckBoxCheckUpdatesOnStartup" Content="Beim Start nach Updates suchen (Anfrage an github.com)" FontSize="12" Margin="0,5,0,0" Click="CheckBoxCheckUpdatesOnStartup_Click"/>
                             </StackPanel>
                         </Border>
 
