@@ -1,0 +1,37 @@
+# Copies release-notes/<tag>.md into the body of the GitHub Release with that tag.
+#
+# Runs when a notes file is pushed to the default branch and can be started by hand (Actions > Release notes > Run workflow).
+# Only existing releases are edited: a notes file without a release (the next version, whose tag is not pushed yet) is
+# skipped - the Release workflow uses that file when the tag is pushed. Assets and titles are not touched.
+name: Release notes
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'release-notes/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # edit release bodies
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update release bodies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in release-notes/v*.md; do
+            tag="$(basename "$file" .md)"
+            if gh release view "$tag" > /dev/null 2>&1; then
+              gh release edit "$tag" --notes-file "$file"
+              echo "Updated $tag"
+            else
+              echo "No release for $tag - skipped"
+            fi
+          done
