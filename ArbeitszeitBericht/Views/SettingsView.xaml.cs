@@ -483,6 +483,43 @@ namespace ArbeitszeitBericht.Views
             TextUpdateStatus.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
             TextUpdateStatus.SetResourceReference(TextBlock.ForegroundProperty,
                 error ? "ErrorBrush" : latest != null && !_updateBusy ? "SuccessBrush" : "SecondaryTextBrush");
+
+            RefreshReleaseNotesUI(latest);
+        }
+
+        private string? _shownLatestNotes;
+        private string? _shownCurrentNotes;
+        private bool _currentNotesRead;
+
+        /// <summary>
+        /// The "Versionshinweise" card: the notes of the newer version the update check found, and the notes of the
+        /// running version (embedded at build time, read once). The panels are only rebuilt when their text changed -
+        /// this runs for every progress message of an update too.
+        /// </summary>
+        private void RefreshReleaseNotesUI(Services.UpdateInfo? latest)
+        {
+            if (CardReleaseNotes == null) return;
+
+            if (!_currentNotesRead)
+            {
+                _currentNotesRead = true;
+                _shownCurrentNotes = null;
+                string? embedded = Helpers.ReleaseNotesText.ReadEmbedded();
+                if (CurrentNotesBody.SetNotes(embedded)) _shownCurrentNotes = embedded;
+                TextCurrentNotesTitle.Text = $"Neu in dieser Version (v{Services.UpdateService.CurrentVersion})";
+            }
+            PanelCurrentNotes.Visibility = _shownCurrentNotes != null ? Visibility.Visible : Visibility.Collapsed;
+
+            string? latestNotes = latest?.Notes;
+            if (!string.Equals(latestNotes, _shownLatestNotes, StringComparison.Ordinal))
+            {
+                bool any = LatestNotesBody.SetNotes(latestNotes);
+                _shownLatestNotes = any ? latestNotes : null;
+            }
+            PanelLatestNotes.Visibility = _shownLatestNotes != null ? Visibility.Visible : Visibility.Collapsed;
+            if (latest != null) TextLatestNotesTitle.Text = $"Neu in {latest.DisplayVersion} (Update verfügbar)";
+
+            CardReleaseNotes.Visibility = _shownCurrentNotes != null || _shownLatestNotes != null ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>
@@ -630,34 +667,37 @@ namespace ArbeitszeitBericht.Views
 
         private void MenuUpdateOptions_Closed(object sender, RoutedEventArgs e) => _updateMenuClosedAt = DateTime.UtcNow;
 
-        private async void MenuItemDowngrade_Click(object sender, RoutedEventArgs e)
+        private async void MenuItemOtherVersion_Click(object sender, RoutedEventArgs e)
         {
             if (_updateBusy) return;
             try
             {
-                await RunDowngradeAsync();
+                await RunInstallOtherVersionAsync();
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Rückstufen fehlgeschlagen");
+                Log.Error(ex, "Installation einer anderen Version fehlgeschlagen");
                 _updateBusy = false;
-                SetUpdateMessage("Das Zurückstufen ist fehlgeschlagen: " + ex.Message, isError: true);
+                SetUpdateMessage("Die Installation einer anderen Version ist fehlgeschlagen: " + ex.Message, isError: true);
             }
         }
 
-        // Lists the older releases that have an installable zip, lets the user pick one and installs it like an update.
-        private async Task RunDowngradeAsync()
+        // Lists the releases that have an installable zip (newer and older ones), shows the notes of the selected one,
+        // lets the user pick one and installs it like an update.
+        private async Task RunInstallOtherVersionAsync()
         {
+            // A copy that cannot replace itself (build folder, read-only folder) still opens the picker, so the versions
+            // and their notes can be looked at; the dialog shows the reason and keeps "Installieren" disabled.
+            string? blockedReason = null;
             string reason = "Die Programmdatei wurde nicht gefunden.";
             if (AppDirectory.Length == 0 || !Services.UpdateService.CanSelfUpdate(AppDirectory, out reason))
             {
-                SetUpdateMessage("Zurückstufen ist hier nicht möglich: " + reason, isError: true);
-                return;
+                blockedReason = reason;
             }
 
             _updateBusy = true;
-            SetUpdateMessage("Suche frühere Versionen …");
-            var (releases, error) = await Services.UpdateService.Default.GetOlderReleasesAsync();
+            SetUpdateMessage("Suche verfügbare Versionen …");
+            var (releases, error) = await Services.UpdateService.Default.GetInstallableReleasesAsync();
             _updateBusy = false;
 
             if (error != null)
@@ -667,13 +707,13 @@ namespace ArbeitszeitBericht.Views
             }
             if (releases.Count == 0)
             {
-                SetUpdateMessage("Es gibt keine frühere Version mit Installationspaket.");
+                SetUpdateMessage("Es gibt keine andere Version mit Installationspaket.");
                 return;
             }
 
             SetUpdateMessage(null);
-            var chosen = VersionPickerDialog.Pick(Window.GetWindow(this), releases, Services.UpdateService.CurrentVersion);
-            if (chosen != null)
+            var chosen = VersionPickerDialog.Pick(Window.GetWindow(this), releases, Services.UpdateService.CurrentVersion, blockedReason);
+            if (chosen != null && blockedReason == null)
             {
                 await InstallReleaseAsync(chosen);
             }

@@ -1029,7 +1029,7 @@
                                                             <Button x:Name="ButtonUpdateMenu" Style="{StaticResource SplitArrowSegmentStyle}" ToolTip="Weitere Optionen" Click="ButtonUpdateMenu_Click">
                                                                 <Button.ContextMenu>
                                                                     <ContextMenu x:Name="MenuUpdateOptions">
-                                                                        <MenuItem x:Name="MenuItemDowngrade" Header="Frühere Version installieren …" Click="MenuItemDowngrade_Click">
+                                                                        <MenuItem x:Name="MenuItemOtherVersion" Header="Andere Version installieren …" Click="MenuItemOtherVersion_Click">
                                                                             <MenuItem.Icon>
                                                                                 <local:Icon Kind="Undo"/>
                                                                             </MenuItem.Icon>
@@ -1067,6 +1067,31 @@
                                     </Border>
                                 </WrapPanel>
                                 <CheckBox x:Name="CheckBoxCheckUpdatesOnStartup" Content="Beim Start nach Updates suchen (Anfrage an github.com)" FontSize="12" Margin="0,5,0,0" Click="CheckBoxCheckUpdatesOnStartup_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Release notes (SettingsView.RefreshReleaseNotesUI): of the newer version the update check found (GitHub release body)
+                             and of the running version (release-notes/vX.Y.Z.W.md, embedded at build time). The card is hidden while both are missing. -->
+                        <Border x:Name="CardReleaseNotes" Visibility="Collapsed" Style="{StaticResource CardBorderShadowStyle}" Padding="20" Margin="0,0,0,15">
+                            <StackPanel>
+                                <TextBlock Text="Versionshinweise" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="TextReleaseNotesSubtitle" Text="Was sich in den Versionen geändert hat." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+
+                                <StackPanel x:Name="PanelLatestNotes" Visibility="Collapsed" Margin="0,0,0,6">
+                                    <TextBlock x:Name="TextLatestNotesTitle" Text="Neu in der verfügbaren Version" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,0,6"/>
+                                    <Border Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+                                            helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}">
+                                        <local:ReleaseNotesPanel x:Name="LatestNotesBody"/>
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel x:Name="PanelCurrentNotes" Visibility="Collapsed">
+                                    <TextBlock x:Name="TextCurrentNotesTitle" Text="Neu in dieser Version" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6"/>
+                                    <Border Padding="12" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+                                            helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}">
+                                        <local:ReleaseNotesPanel x:Name="CurrentNotesBody"/>
+                                    </Border>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 

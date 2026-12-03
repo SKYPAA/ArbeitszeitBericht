@@ -4,8 +4,9 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:ArbeitszeitBericht.Views"
+        xmlns:helpers="clr-namespace:ArbeitszeitBericht.Helpers"
         mc:Ignorable="d"
-        Title="Frühere Version installieren" Height="Auto" Width="440" SizeToContent="Height"
+        Title="Andere Version installieren" Height="Auto" Width="820" SizeToContent="Height"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         WindowStyle="None"
@@ -33,17 +34,55 @@
             <local:CustomTitleBar Grid.Row="0" ShowPinButton="False" ShowMinimizeButton="False" ShowMaximizeButton="False"/>
 
             <StackPanel Grid.Row="1" Margin="20,16,20,20">
-                <TextBlock Text="Frühere Version installieren" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
+                <!-- Shown permanently (and Install disabled) when this copy of the app cannot replace itself, e.g. it runs from a build folder -->
+                <Border x:Name="BorderBlocked" Visibility="Collapsed" Margin="0,0,0,14" Padding="12,10" CornerRadius="6"
+                        Background="{DynamicResource WarningBadgeBackgroundBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1"
+                        helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <local:Icon Kind="Warning" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top" Fill="{DynamicResource WarningBrush}"/>
+                        <TextBlock x:Name="TextBlocked" Grid.Column="1" FontSize="12" TextWrapping="Wrap" LineHeight="17" Foreground="{DynamicResource TextBrush}"/>
+                    </Grid>
+                </Border>
+
+                <TextBlock Text="Andere Version installieren" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
                 <TextBlock x:Name="TextIntro" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,4,0,12" LineHeight="17"/>
 
-                <!-- One RadioButton per version, added by code (Fill) -->
-                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="220">
-                    <StackPanel x:Name="PanelVersions"/>
-                </ScrollViewer>
+                <!-- Left: one RadioButton per version (newer and older ones, newest first), added by code. Right: the release notes of the selected version. -->
+                <Grid Height="320">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="PanelVersions" Margin="0,0,6,0"/>
+                    </ScrollViewer>
+
+                    <Grid Grid.Column="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="TextNotesTitle" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" TextTrimming="CharacterEllipsis"/>
+                        <Border Grid.Row="1" Padding="12" CornerRadius="6" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                helpers:SoftCorners.GlassMax="{DynamicResource GlassFieldRadius}">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <TextBlock x:Name="TextNoNotes" Text="Zu dieser Version gibt es keine Release Notes." FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Visibility="Collapsed"/>
+                                    <local:ReleaseNotesPanel x:Name="NotesBody"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
+                </Grid>
 
                 <Border Margin="0,14,0,0" Padding="12,10" CornerRadius="6" Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
-                    <TextBlock FontSize="12" TextWrapping="Wrap" LineHeight="17" Foreground="{DynamicResource TextBrush}"
-                               Text="Die App wird beendet und mit der gewählten Version neu gestartet; ungespeicherte Einträge im Editor werden vorher abgefragt. Deine Datenbank bleibt unverändert, eine ältere Version kennt neuere Funktionen darin aber eventuell nicht. Lege bei Bedarf vorher unter Einstellungen > Daten &amp; Verknüpfungen eine Sicherung an."/>
+                    <TextBlock x:Name="TextNote" FontSize="12" TextWrapping="Wrap" LineHeight="17" Foreground="{DynamicResource TextBrush}"/>
                 </Border>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">

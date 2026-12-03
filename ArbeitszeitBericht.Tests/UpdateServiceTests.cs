@@ -124,16 +124,16 @@ public sealed class UpdateServiceTests : IDisposable
         Assert.Null(UpdateService.ParseRelease("[]"));
     }
 
-    // ---- older releases (downgrade list) ----
+    // ---- installable releases ("Andere Version installieren": newer and older ones) ----
 
     private static string Zip(string tag) =>
         Asset("app.zip", "https://github.com/SKYPAA/ArbeitszeitBericht/releases/download/" + tag + "/app.zip");
 
     [Fact]
-    public void OlderReleases_AreOnlyOlderOnesWithAZip_NewestFirst_AndNoDuplicates()
+    public void InstallableReleases_AreAllOtherVersionsWithAZip_NewestFirst_AndNoDuplicates()
     {
         string json = "[" + string.Join(",",
-            ReleaseJson("v3.0.0.0", "[" + Zip("v3.0.0.0") + "]"),                           // newer than the running 2.0
+            ReleaseJson("v3.0.0.0", "[" + Zip("v3.0.0.0") + "]", ",\"body\":\"## Neu\\n- Punkt\""),  // newer than the running 2.0: offered too
             ReleaseJson("v2.0.0.0", "[" + Zip("v2.0.0.0") + "]"),                           // the running version itself
             ReleaseJson("v1.5.0.0", "[" + Zip("v1.5.0.0") + "]", ",\"published_at\":\"2026-03-01T10:00:00Z\""),
             ReleaseJson("v1.9.0.0", "[" + Zip("v1.9.0.0") + "]"),
@@ -141,42 +141,43 @@ public sealed class UpdateServiceTests : IDisposable
             ReleaseJson("v1.9.0.0", "[" + Zip("v1.9.0.0") + "]"),                           // listed twice
             "{\"tag_name\":\"v1.7.0.0\",\"draft\":true,\"assets\":[" + Zip("v1.7.0.0") + "]}") + "]";
 
-        var list = UpdateService.ParseInstallableOlderReleases(json, new Version(2, 0, 0, 0));
+        var list = UpdateService.ParseInstallableReleases(json, new Version(2, 0, 0, 0));
 
-        Assert.Equal(new[] { new Version(1, 9, 0, 0), new Version(1, 5, 0, 0) }, list.Select(r => r.Version));
-        Assert.Equal(new DateTime(2026, 3, 1, 10, 0, 0, DateTimeKind.Utc), list[1].PublishedAt);
+        Assert.Equal(new[] { new Version(3, 0, 0, 0), new Version(1, 9, 0, 0), new Version(1, 5, 0, 0) }, list.Select(r => r.Version));
+        Assert.Equal(new DateTime(2026, 3, 1, 10, 0, 0, DateTimeKind.Utc), list[2].PublishedAt);
+        Assert.Equal("## Neu\n- Punkt", list[0].Notes);   // the notes of each release come along for the picker
         Assert.All(list, r => Assert.NotNull(r.AssetUrl));
     }
 
     [Fact]
-    public void OlderReleases_AreCapped_AndAnEmptyOrWrongResponseGivesNone()
+    public void InstallableReleases_AreCapped_AndAnEmptyOrWrongResponseGivesNone()
     {
         string many = "[" + string.Join(",", Enumerable.Range(1, 40).Select(i => ReleaseJson($"v1.{i}.0.0", "[" + Zip($"v1.{i}.0.0") + "]"))) + "]";
 
-        Assert.Equal(UpdateService.MaxOlderReleases, UpdateService.ParseInstallableOlderReleases(many, new Version(9, 0, 0, 0)).Count);
-        Assert.Empty(UpdateService.ParseInstallableOlderReleases("[]", new Version(9, 0, 0, 0)));
-        Assert.Empty(UpdateService.ParseInstallableOlderReleases("{}", new Version(9, 0, 0, 0)));
+        Assert.Equal(UpdateService.MaxListedReleases, UpdateService.ParseInstallableReleases(many, new Version(9, 0, 0, 0)).Count);
+        Assert.Empty(UpdateService.ParseInstallableReleases("[]", new Version(9, 0, 0, 0)));
+        Assert.Empty(UpdateService.ParseInstallableReleases("{}", new Version(9, 0, 0, 0)));
     }
 
     [Fact]
-    public async Task GetOlderReleases_ReadsTheListUrl_AndReportsErrors()
+    public async Task GetInstallableReleases_ReadsTheListUrl_AndReportsErrors()
     {
         var current = UpdateService.CurrentVersion;
         string older = ReleaseJson("v0.0.1", "[" + Zip("v0.0.1") + "]");
         var ok = new FakeHandler(_ => Json("[" + older + "]"));
         var service = new UpdateService(new HttpClient(ok), "https://api.example.test/latest", "https://api.example.test/list");
 
-        var (releases, error) = await service.GetOlderReleasesAsync();
+        var (releases, error) = await service.GetInstallableReleasesAsync();
 
         Assert.Null(error);
         Assert.Single(releases);
         Assert.Equal("https://api.example.test/list", ok.Requests.Single().ToString());
 
-        var (none, rateLimited) = await new UpdateService(new HttpClient(new FakeHandler(_ => Json("{}", HttpStatusCode.Forbidden))), "https://x.test/l", "https://x.test/list").GetOlderReleasesAsync();
+        var (none, rateLimited) = await new UpdateService(new HttpClient(new FakeHandler(_ => Json("{}", HttpStatusCode.Forbidden))), "https://x.test/l", "https://x.test/list").GetInstallableReleasesAsync();
         Assert.Empty(none);
         Assert.NotNull(rateLimited);
 
-        var (_, offline) = await new UpdateService(new HttpClient(new FakeHandler(_ => throw new HttpRequestException("offline"))), "https://x.test/l", "https://x.test/list").GetOlderReleasesAsync();
+        var (_, offline) = await new UpdateService(new HttpClient(new FakeHandler(_ => throw new HttpRequestException("offline"))), "https://x.test/l", "https://x.test/list").GetInstallableReleasesAsync();
         Assert.NotNull(offline);
         Assert.True(current > new Version(0, 0, 1, 0));
     }

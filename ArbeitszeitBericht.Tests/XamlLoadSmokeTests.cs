@@ -58,5 +58,21 @@ public class XamlLoadSmokeTests
     [Fact] public void Plausibility() => LoadsAndLaysOut(() => new PlausibilityView());
     // The tracker window only needs its host once it is shown; the constructor just loads the XAML.
     [Fact] public void VersionPicker() => Sta(() => { EnsureApp(); _ = new VersionPickerDialog(new[] { new Services.UpdateInfo(new Version(1, 0, 0, 0), "v1.0.0.0", "https://github.com/x/y", "a.zip", "https://github.com/x/y/a.zip", 1, null, DateTime.UtcNow) }, new Version(2, 0, 0, 0)); });
+
+    [Fact]
+    public void VersionPicker_WhenInstallIsBlocked_ShowsTheReasonAndDisablesInstall() => Sta(() =>
+    {
+        EnsureApp();
+        var releases = new[] { new Services.UpdateInfo(new Version(1, 0, 0, 0), "v1.0.0.0", "https://github.com/x/y", "a.zip", "https://github.com/x/y/a.zip", 1, null, DateTime.UtcNow) };
+
+        var blocked = new VersionPickerDialog(releases, new Version(2, 0, 0, 0), "Die App läuft aus einem Build-Ordner (Visual Studio).");
+        Assert.Equal(System.Windows.Visibility.Visible, blocked.FindName("BorderBlocked") is System.Windows.FrameworkElement b ? b.Visibility : System.Windows.Visibility.Collapsed);
+        Assert.False(((System.Windows.Controls.Button)blocked.FindName("ButtonInstall")).IsEnabled);
+        Assert.Contains("Build-Ordner", ((System.Windows.Controls.TextBlock)blocked.FindName("TextBlocked")).Text);
+
+        var normal = new VersionPickerDialog(releases, new Version(2, 0, 0, 0));
+        Assert.Equal(System.Windows.Visibility.Collapsed, ((System.Windows.FrameworkElement)normal.FindName("BorderBlocked")).Visibility);
+        Assert.True(((System.Windows.Controls.Button)normal.FindName("ButtonInstall")).IsEnabled);
+    });
     [Fact] public void EdgeTracker() => Sta(() => { EnsureApp(); _ = new EdgeTrackerWindow(new NoEdgeTrackerHost()); });
 }

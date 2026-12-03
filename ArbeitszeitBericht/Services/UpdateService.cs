@@ -16,7 +16,8 @@ namespace ArbeitszeitBericht.Services
     /// <param name="PageUrl">The release page on github.com (built from the tag, never taken from the response).</param>
     /// <param name="AssetUrl">Download URL of the zip with the built app; null when the release has no usable zip.</param>
     /// <param name="Sha256">Hex SHA-256 GitHub reports for the asset (null for older releases).</param>
-    public sealed record UpdateInfo(Version Version, string Tag, string PageUrl, string? AssetName, string? AssetUrl, long AssetSize, string? Sha256, DateTime? PublishedAt = null)
+    /// <param name="Notes">The release's notes (the markdown body of the GitHub release, cut at <see cref="UpdateService.MaxNotesLength"/>); null/empty when it has none.</param>
+    public sealed record UpdateInfo(Version Version, string Tag, string PageUrl, string? AssetName, string? AssetUrl, long AssetSize, string? Sha256, DateTime? PublishedAt = null, string? Notes = null)
     {
         public string DisplayVersion => "v" + Version;
     }
@@ -51,8 +52,10 @@ namespace ArbeitszeitBericht.Services
         public const string Repository = "ArbeitszeitBericht";
         public static string LatestReleaseApiUrl => $"https://api.github.com/repos/{Owner}/{Repository}/releases/latest";
         public static string ReleaseListApiUrl => $"https://api.github.com/repos/{Owner}/{Repository}/releases?per_page=30";
-        /// <summary>How many older versions the downgrade list offers at most.</summary>
-        public const int MaxOlderReleases = 20;
+        /// <summary>How many versions the "Andere Version installieren" list offers at most (the newest ones).</summary>
+        public const int MaxListedReleases = 30;
+        /// <summary>A release body longer than this is cut (it is shown in the settings; GitHub allows 125 000 characters).</summary>
+        public const int MaxNotesLength = 20000;
         public static string ReleasePageUrl(string tag) => $"https://github.com/{Owner}/{Repository}/releases/tag/{Uri.EscapeDataString(tag)}";
 
         private static readonly Lazy<UpdateService> DefaultInstance = new(() => new UpdateService(CreateDefaultClient(), LatestReleaseApiUrl));
@@ -199,26 +202,33 @@ namespace ArbeitszeitBericht.Services
                     System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var when)
                 ? when : null;
 
-            return new UpdateInfo(version, tag, ReleasePageUrl(tag), assetName, assetUrl, size, sha, published);
+            string? notes = root.TryGetProperty("body", out var bodyElement) && bodyElement.ValueKind == JsonValueKind.String
+                ? bodyElement.GetString()
+                : null;
+            if (string.IsNullOrWhiteSpace(notes)) notes = null;
+            else if (notes.Length > MaxNotesLength) notes = notes[..MaxNotesLength];
+
+            return new UpdateInfo(version, tag, ReleasePageUrl(tag), assetName, assetUrl, size, sha, published, notes);
         }
 
         /// <summary>
-        /// The releases of a <c>/releases</c> list that can be installed in place of the running version: older than
-        /// <paramref name="current"/>, with a zip asset; newest first, at most <see cref="MaxOlderReleases"/>.
+        /// The releases of a <c>/releases</c> list that can be installed in place of the running version: every version
+        /// except <paramref name="current"/> itself - newer and older ones - that has a zip asset; newest first, at most
+        /// <see cref="MaxListedReleases"/>. Each carries its release notes (the body).
         /// </summary>
-        public static IReadOnlyList<UpdateInfo> ParseInstallableOlderReleases(string json, Version current)
+        public static IReadOnlyList<UpdateInfo> ParseInstallableReleases(string json, Version current)
         {
             using var doc = JsonDocument.Parse(json);
             if (doc.RootElement.ValueKind != JsonValueKind.Array) return Array.Empty<UpdateInfo>();
 
             return doc.RootElement.EnumerateArray()
                 .Select(ParseRelease)
-                .Where(r => r is { AssetUrl: not null } && IsNewer(current, r.Version))
+                .Where(r => r is { AssetUrl: not null } && Normalize(r.Version) != Normalize(current))
                 .Select(r => r!)
                 .GroupBy(r => r.Version)
                 .Select(g => g.First())
                 .OrderByDescending(r => r.Version)
-                .Take(MaxOlderReleases)
+                .Take(MaxListedReleases)
                 .ToList();
         }
 
@@ -290,10 +300,11 @@ namespace ArbeitszeitBericht.Services
         }
 
         /// <summary>
-        /// Older releases that can be installed instead of the running version (the downgrade list). Never throws
-        /// (except for the caller's own cancellation); on failure <c>Error</c> says why.
+        /// The releases that can be installed instead of the running version, newer and older ones (the list of
+        /// "Andere Version installieren"). Never throws (except for the caller's own cancellation); on failure
+        /// <c>Error</c> says why.
         /// </summary>
-        public async Task<(IReadOnlyList<UpdateInfo> Releases, string? Error)> GetOlderReleasesAsync(CancellationToken cancellationToken = default)
+        public async Task<(IReadOnlyList<UpdateInfo> Releases, string? Error)> GetInstallableReleasesAsync(CancellationToken cancellationToken = default)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(15));
@@ -310,7 +321,7 @@ namespace ArbeitszeitBericht.Services
                 }
 
                 string json = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
-                return (ParseInstallableOlderReleases(json, CurrentVersion), null);
+                return (ParseInstallableReleases(json, CurrentVersion), null);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
